@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\RolesHistoryReportService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * Roles History (2026-12-01): every user's gold balance, OUT / IN / TOTAL,
+ * optionally for one role. The app route is for heads only (head.only),
+ * because it lists everyone's balances (BalanceVisibility); the console's
+ * is AdminReportController::rolesHistory. Both use this respond(). The
+ * Customers and Employees pages (2026-12-02) are the same sheet for the
+ * CUSTOMER and EMPLOYEE roles.
+ */
+class RolesHistoryReportController extends Controller
+{
+    public function index(Request $request, RolesHistoryReportService $reports): JsonResponse
+    {
+        return self::respond($request, $reports);
+    }
+
+    /** The company group's Customers page (2026-12-02): the CUSTOMER role, with order totals. */
+    public function customers(Request $request, RolesHistoryReportService $reports): JsonResponse
+    {
+        return self::respondCustomers($request, $reports);
+    }
+
+    /** The company group's Employees page (2026-12-02): the EMPLOYEE role. */
+    public function employees(Request $request, RolesHistoryReportService $reports): JsonResponse
+    {
+        return self::respondEmployees($request, $reports);
+    }
+
+    public static function respondCustomers(Request $request, RolesHistoryReportService $reports): JsonResponse
+    {
+        return self::sheet($request, 'Customers fetched successfully.', fn () => $reports->customers());
+    }
+
+    public static function respondEmployees(Request $request, RolesHistoryReportService $reports): JsonResponse
+    {
+        return self::sheet($request, 'Employees fetched successfully.', fn () => $reports->employees());
+    }
+
+    private static function sheet(Request $request, string $message, callable $run): JsonResponse
+    {
+        try {
+            return response()->json(['success' => true, 'message' => $message, 'data' => $run()], 200);
+        } catch (\Throwable $e) {
+            Log::error('RolesHistoryReportController failed', ['path' => $request->path(), 'error' => $e->getMessage()]);
+
+            return response()->json(['success' => false, 'message' => 'Failed to compile the report.'], 500);
+        }
+    }
+
+    public static function respond(Request $request, RolesHistoryReportService $reports): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'role_id' => 'nullable|integer|exists:roles,id',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => 'Validation error', 'errors' => $validator->errors()], 422);
+        }
+
+        try {
+            return response()->json([
+                'success' => true,
+                'message' => 'Roles history fetched successfully.',
+                'data' => $reports->report($request->filled('role_id') ? $request->integer('role_id') : null),
+            ], 200);
+        } catch (\Throwable $e) {
+            Log::error('RolesHistoryReportController failed', ['path' => $request->path(), 'error' => $e->getMessage()]);
+
+            return response()->json(['success' => false, 'message' => 'Failed to compile the report.'], 500);
+        }
+    }
+}

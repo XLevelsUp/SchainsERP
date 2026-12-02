@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Http\Controllers\Api\RolesHistoryReportController;
 use App\Http\Controllers\Controller;
+use App\Services\RolesHistoryReportService;
 use App\Models\StockDetails;
 use App\Rules\HeadUser;
 use App\Services\ItemHistoryReportService;
@@ -102,6 +104,48 @@ class AdminReportController extends Controller
         return $this->respond($request, false, 'Item conversion group history fetched successfully.',
             fn (?int $headId) => $history->conversionGroups(
                 ItemHistoryFilters::from($request), $headId === null ? null : $history->scopeFor($headId)));
+    }
+
+    /** Roles History (2026-12-01): every user's balance, OUT / IN / TOTAL, optionally one role. */
+    public function rolesHistory(Request $request, RolesHistoryReportService $rolesHistory): JsonResponse
+    {
+        return RolesHistoryReportController::respond($request, $rolesHistory);
+    }
+
+    /** The company group's Customers page (2026-12-02): the CUSTOMER role, with order totals. */
+    public function customers(Request $request, RolesHistoryReportService $rolesHistory): JsonResponse
+    {
+        return RolesHistoryReportController::respondCustomers($request, $rolesHistory);
+    }
+
+    /** The company group's Employees page (2026-12-02): the EMPLOYEE role. */
+    public function employees(Request $request, RolesHistoryReportService $rolesHistory): JsonResponse
+    {
+        return RolesHistoryReportController::respondEmployees($request, $rolesHistory);
+    }
+
+    /** The Completed History Report (2026-12-02): every user's, with the User / date filters. */
+    public function completeHistory(Request $request, \App\Services\CompleteHistoryReportService $reports): JsonResponse
+    {
+        return \App\Http\Controllers\Api\CompleteHistoryReportController::respond($request, $reports);
+    }
+
+    /** Closing Stock (2026-12-02): the day's report. */
+    public function closingStock(Request $request, \App\Services\ClosingStockReportService $reports): JsonResponse
+    {
+        return \App\Http\Controllers\Api\ClosingStockController::respond($request, $reports);
+    }
+
+    /** Closing Stock's Per Gram Price; the audit log (LogAdminAction) records it. */
+    public function closingStockPerGramPrice(Request $request, \App\Services\ClosingStockReportService $reports): JsonResponse
+    {
+        return \App\Http\Controllers\Api\ClosingStockController::respondPerGramPrice($request, $reports, null, (int) $request->user()->id);
+    }
+
+    /** Closing Stock's Item Settings; the audit log (LogAdminAction) records it. */
+    public function closingStockItemSettings(Request $request, \App\Services\ClosingStockReportService $reports): JsonResponse
+    {
+        return \App\Http\Controllers\Api\ClosingStockController::respondItemSettings($request, $reports, null, (int) $request->user()->id);
     }
 
     public function idWise(Request $request): JsonResponse

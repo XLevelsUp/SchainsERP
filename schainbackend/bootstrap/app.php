@@ -27,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'act.as.head' => \App\Http\Middleware\EnsureCanActAsHead::class,
             'head.only' => \App\Http\Middleware\EnsureHead::class,
+            // The company group's pages: an admin's special password on every load (2026-12-02).
+            'company.password' => \App\Http\Middleware\EnsureCompanyPassword::class,
             // Admin console (routes/admin.php).
             'admin.session' => \App\Http\Middleware\EnsureAdminSession::class,
             'admin.audit' => \App\Http\Middleware\LogAdminAction::class,

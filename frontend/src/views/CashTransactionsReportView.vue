@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { queryDate, queryOneOf } from '@/lib/routeQuery'
 import { Download, Printer } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
@@ -61,12 +63,16 @@ const typeOptions: { value: CashTransactionReportType; label: string }[] = [
   { value: 'IN_CASH_CONVERTER', label: 'In Cash Converter' },
 ]
 
+// Closing Stock's Per Day Expense ⓘ opens this page on EXPENSE and one day
+// (?type=EXPENSE&from_date=&to_date=, 2026-12-02).
+const route = useRoute()
+
 const filters = reactive({
   category_id: null as number | null,
-  type: null as CashTransactionReportType | null,
+  type: queryOneOf(route.query.type, typeOptions.map((o) => o.value)),
   bank_id: null as number | null,
-  from_date: '',
-  to_date: '',
+  from_date: queryDate(route.query.from_date) ?? '',
+  to_date: queryDate(route.query.to_date) ?? '',
   // Bank-statement reconciliation date, independent of the transaction date
   // above — a transaction entered on the 3rd can carry a bank entry date of
   // the 5th, and operators reconcile on the latter.

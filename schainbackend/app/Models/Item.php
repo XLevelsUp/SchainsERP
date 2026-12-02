@@ -28,6 +28,8 @@ class Item extends Model
         'is_no_barcode',
         // The order in every item dropdown and list (2026-11-24).
         'order_no',
+        // Closing Stock's Item Settings (2026-12-02): null = never set (0%).
+        'closing_stock_touch',
     ];
 
     protected $casts = [
@@ -40,6 +42,7 @@ class Item extends Model
         'is_barcode' => 'boolean',
         'is_no_barcode' => 'boolean',
         'order_no' => 'integer',
+        'closing_stock_touch' => 'decimal:3',
     ];
 
     /**

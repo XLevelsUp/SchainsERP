@@ -46,6 +46,8 @@ class LogAdminAction
         'admin.phone-book.destroy' => ['PHONE_BOOK_DELETE', 'phone_book', 'phone_book'],
         'admin.account.password' => ['ADMIN_PASSWORD_CHANGE', 'admins', null],
         'admin.account.special-password' => ['ADMIN_SPECIAL_PASSWORD_CHANGE', 'admins', null],
+        'admin.reports.closing-stock.per-gram-price' => ['CLOSING_STOCK_RATE_UPDATE', 'system_settings', null],
+        'admin.reports.closing-stock.item-settings' => ['CLOSING_STOCK_ITEM_SETTINGS', 'items', null],
     ];
 
     /** Account changes carry secrets only; their body is never stored. */

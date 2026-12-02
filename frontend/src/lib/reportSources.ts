@@ -11,6 +11,12 @@ import type {
   OneDayActionQuery,
   OneDayActionResult,
   Role,
+  BalanceSheet,
+  ClosingStockItemSetting,
+  ClosingStockResult,
+  CompleteHistoryQuery,
+  CompleteHistoryResult,
+  RolesHistoryResult,
   UserDetailListItem,
 } from '@/types'
 
@@ -58,4 +64,34 @@ export interface ItemConversionGroupSource {
 
 export interface IdWiseSource {
   fetch: (stockId: number) => Promise<IdWiseReportResult>
+}
+
+// Roles History (2026-12-01): the balances (each load with the special
+// password, 2026-12-02) and the Role filter's roles.
+export interface RolesHistorySource {
+  fetch: (roleId: number | null, specialPassword: string) => Promise<RolesHistoryResult>
+  loadRoles: () => Promise<Role[]>
+}
+
+// The company group's Customers and Employees pages (2026-12-02): each load
+// with the special password.
+export interface CompanySheetSource {
+  fetch: (specialPassword: string) => Promise<BalanceSheet>
+}
+export type CustomersSource = CompanySheetSource
+export type EmployeesSource = CompanySheetSource
+
+// The Completed History Report (2026-12-02): each load with the special
+// password; the User filter's users.
+export interface CompleteHistorySource {
+  fetch: (query: CompleteHistoryQuery, specialPassword: string) => Promise<CompleteHistoryResult>
+  loadUsers: () => Promise<UserDetailListItem[]>
+}
+
+// Closing Stock (2026-12-02): each request with the special password; the
+// two settings answer with the refreshed report for the date.
+export interface ClosingStockSource {
+  fetch: (date: string, specialPassword: string) => Promise<ClosingStockResult>
+  setPerGramPrice: (date: string, perGramPrice: string, specialPassword: string) => Promise<ClosingStockResult>
+  setItemSettings: (date: string, items: ClosingStockItemSetting[], specialPassword: string) => Promise<ClosingStockResult>
 }

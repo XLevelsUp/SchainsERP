@@ -8,6 +8,9 @@ export interface NavLink {
   icon: Component
   // Shown only to a user with this permission (lib/appPermissions.ts).
   permission?: AppPermission
+  // App only: shown to HEAD users alone (pages listing everyone's
+  // balances, BalanceVisibility). Roles History, 2026-12-01.
+  headOnly?: boolean
 }
 
 export interface NavGroup {

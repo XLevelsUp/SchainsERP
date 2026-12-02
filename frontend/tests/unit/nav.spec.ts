@@ -11,7 +11,7 @@ const group = (items: NavItem[], label: string) => {
   return found
 }
 
-const COMPANY_CHILDREN = ['Roles History', 'Customers', 'Employees', 'Retailers', 'Customer FITEM']
+const COMPANY_CHILDREN = ['Roles History', 'Customers', 'Employees', 'Retailers', 'Customer FITEM', 'Completed History Report', 'Closing Stock']
 
 describe('the side menus (2026-11-24)', () => {
   it('orders the app menu as agreed, the company group named from the setting, the rest under More', () => {
@@ -35,6 +35,8 @@ describe('the side menus (2026-11-24)', () => {
       ['Employees', '/company/employees'],
       ['Retailers', '/company/retailers'],
       ['Customer FITEM', '/company/customer-fitem'],
+      ['Completed History Report', '/company/completed-history'],
+      ['Closing Stock', '/company/closing-stock'],
     ])
     // Nothing became unreachable; Items moved to the console (2026-11-24).
     expect(group(items, 'More').children.map((c) => c.to)).toEqual(
@@ -100,5 +102,34 @@ describe('the side menus (2026-11-24)', () => {
     expect(companyNameFrom('')).toBe(DEFAULT_COMPANY_NAME)
     expect(companyNameFrom(null)).toBe(DEFAULT_COMPANY_NAME)
     expect(companyNameFrom([1])).toBe(DEFAULT_COMPANY_NAME)
+  })
+})
+
+describe('Roles History (2026-12-01)', () => {
+  const companyLinks = (items: NavItem[]) => {
+    const found = items.find((i) => i.type === 'group' && i.label === 'X')
+    return found && found.type === 'group' ? found.children.map((c) => c.label) : []
+  }
+
+  it('shows the app links to heads only, since they list everyone\'s balances (Customers and Employees too, 2026-12-02)', () => {
+    expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true, true))).toEqual([
+      'Roles History',
+      'Customers',
+      'Employees',
+      'Retailers',
+      'Customer FITEM',
+      'Completed History Report',
+      'Closing Stock',
+    ])
+    expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true, false))).toEqual(['Retailers', 'Customer FITEM'])
+    // Left out, isHead counts as false.
+    expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true))).not.toContain('Roles History')
+  })
+
+  it('gives the console link no head rule: admins see every user', () => {
+    const company = buildAdminNavItems('X').find((i) => i.type === 'group' && i.label === 'X')
+    const link = company && company.type === 'group' ? company.children.find((c) => c.label === 'Roles History') : undefined
+    expect(link?.to).toBe('/admin/company/roles-history')
+    expect(link?.headOnly).toBeUndefined()
   })
 })

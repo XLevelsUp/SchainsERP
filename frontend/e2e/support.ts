@@ -9,6 +9,9 @@ export const adminCredentials = {
   password: process.env.E2E_ADMIN_PASSWORD ?? '',
 }
 
+// The company group's pages ask for it on every load (2026-12-02). Optional.
+export const adminSpecialPassword = process.env.E2E_ADMIN_SPECIAL_PASSWORD ?? ''
+
 export const appCredentials = {
   user: process.env.E2E_APP_USER ?? '',
   password: process.env.E2E_APP_PASSWORD ?? '',
@@ -58,6 +61,216 @@ export async function signInToAdminConsole(page: Page) {
 
   const origin = new URL(page.url()).origin
   adminSession = (await page.context().storageState()).origins.find((o) => o.origin === origin)?.localStorage ?? null
+}
+
+/**
+ * A company group page's special password prompt (2026-12-02). With the
+ * password configured it's entered; without it the prompt is cancelled and
+ * the page must stay locked. Returns whether the page was unlocked.
+ */
+export async function answerCompanyPrompt(page: Page): Promise<boolean> {
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel(/special password/i)).toBeVisible()
+  if (!adminSpecialPassword) {
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByTestId('company-locked')).toBeVisible()
+    await expect(page.getByTestId('company-locked').getByRole('button', { name: 'Enter special password' })).toBeVisible()
+    return false
+  }
+  await dialog.getByLabel(/special password/i).fill(adminSpecialPassword)
+  await dialog.locator('button[type="submit"]').click()
+  await expect(dialog).toHaveCount(0)
+  return true
+}
+
+/**
+ * Roles History (2026-12-01), in both logins: asks for the special password
+ * on opening and on every load after (2026-12-02); then the Role filter, the
+ * OUT / TOTAL / IN summary above and below, the OUT and IN tables. Per(%)
+ * only once a role is picked; the heading follows the role. Read-only.
+ */
+export async function expectRolesHistoryPage(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Roles History' }).first()).toBeVisible()
+  await expect(page.locator('#rh_role')).toBeVisible()
+  // Nothing is shown before the password.
+  await expect(page.getByTestId('rh-summary-top')).toHaveCount(0)
+  if (!(await answerCompanyPrompt(page))) return
+
+  await expect(page.getByTestId('rh-title')).toHaveText('All users')
+  const top = page.getByTestId('rh-summary-top')
+  for (const label of ['OUT', 'TOTAL', 'IN']) await expect(top.getByText(label, { exact: true })).toBeVisible()
+  await expect(page.getByTestId('rh-summary-bottom')).toBeVisible()
+  for (const side of ['out', 'in']) {
+    const table = page.getByTestId(`rh-${side}`)
+    await expect(table.getByRole('columnheader', { name: 'UserName' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Grams' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Purity' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Date' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: 'Per(%)' })).toHaveCount(0)
+    await expect(table.getByRole('columnheader', { name: 'Action' })).toHaveCount(0)
+  }
+
+  // A role change is a new load: the password again. Then Per(%) and the heading.
+  await pick(page, 'rh_role', 'EMPLOYEE')
+  await answerCompanyPrompt(page)
+  await expect(page.getByTestId('rh-title')).toHaveText('Employee users')
+  await expect(page.getByTestId('rh-out').getByRole('columnheader', { name: 'Per(%)' })).toBeVisible()
+
+  // Refresh asks again; cancelling keeps what's shown.
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByRole('dialog').getByLabel(/special password/i)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByTestId('rh-title')).toHaveText('Employee users')
+}
+
+/**
+ * The company group's Customers page (2026-12-02), in both logins: the
+ * special password on opening and on Refresh; no filters; OUT / IN tables
+ * with Name, Grams, Purity, Order Wgt, Pcs., Date. Read-only.
+ */
+export async function expectCustomersPage(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Customers' }).first()).toBeVisible()
+  await expect(page.getByTestId('cu-summary-top')).toHaveCount(0)
+  if (!(await answerCompanyPrompt(page))) return
+
+  await expect(page.getByTestId('cu-title')).toHaveText('Customers')
+  const top = page.getByTestId('cu-summary-top')
+  for (const label of ['OUT', 'TOTAL', 'IN']) await expect(top.getByText(label, { exact: true })).toBeVisible()
+  await expect(page.getByTestId('cu-summary-bottom')).toBeVisible()
+  for (const side of ['out', 'in']) {
+    const table = page.getByTestId(`cu-${side}`)
+    for (const name of ['Name', 'Grams', 'Purity', 'Order Wgt', 'Pcs.', 'Date']) {
+      await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible()
+    }
+    for (const name of ['UserName', 'Per(%)', 'Action']) {
+      await expect(table.getByRole('columnheader', { name, exact: true })).toHaveCount(0)
+    }
+  }
+
+  // Refresh is a new load: the password again; cancelling keeps what's shown.
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByRole('dialog').getByLabel(/special password/i)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByTestId('cu-out')).toBeVisible()
+}
+
+/**
+ * The company group's Employees page (2026-12-02), in both logins: the
+ * special password on opening and on Refresh; no filters; OUT / IN tables
+ * with Name, Grams, Purity, Per(%), Date (no order columns). Read-only.
+ */
+export async function expectEmployeesPage(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Employees' }).first()).toBeVisible()
+  await expect(page.getByTestId('em-summary-top')).toHaveCount(0)
+  if (!(await answerCompanyPrompt(page))) return
+
+  await expect(page.getByTestId('em-title')).toHaveText('Employees')
+  const top = page.getByTestId('em-summary-top')
+  for (const label of ['OUT', 'TOTAL', 'IN']) await expect(top.getByText(label, { exact: true })).toBeVisible()
+  await expect(page.getByTestId('em-summary-bottom')).toBeVisible()
+  for (const side of ['out', 'in']) {
+    const table = page.getByTestId(`em-${side}`)
+    for (const name of ['Name', 'Grams', 'Purity', 'Per(%)', 'Date']) {
+      await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible()
+    }
+    for (const name of ['UserName', 'Order Wgt', 'Pcs.', 'Action']) {
+      await expect(table.getByRole('columnheader', { name, exact: true })).toHaveCount(0)
+    }
+  }
+
+  // Refresh is a new load: the password again; cancelling keeps what's shown.
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByRole('dialog').getByLabel(/special password/i)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByTestId('em-out')).toBeVisible()
+}
+
+/**
+ * The Completed History Report (2026-12-02), in both logins: the special
+ * password on opening and on Search; the User / From Date / To Date filters
+ * (To = today); the TOTAL above and below; the legacy columns. Read-only.
+ */
+export async function expectCompletedHistoryPage(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Completed History Report' }).first()).toBeVisible()
+  await expect(page.locator('#chr_user')).toBeVisible()
+  await expect(page.locator('#chr_from_date')).toHaveValue('')
+  const today = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  await expect(page.locator('#chr_to_date')).toHaveValue(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`)
+  await expect(page.getByTestId('chr-summary-top')).toHaveCount(0)
+  if (!(await answerCompanyPrompt(page))) return
+
+  await expect(page.getByTestId('chr-summary-top')).toContainText('Amount')
+  await expect(page.getByTestId('chr-summary-bottom')).toBeVisible()
+  const table = page.getByTestId('chr-table')
+  for (const name of [
+    'Complete ID', 'User Name', 'From Stock Id', 'To Stock Id', 'Closing Grams', 'Closing Purity',
+    'Rate', 'Hallmark', 'Amount', 'Added By', 'Added At',
+  ]) {
+    await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible()
+  }
+
+  // Search is a new load: the password again; cancelling keeps what's shown.
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByRole('dialog').getByLabel(/special password/i)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(table).toBeVisible()
+}
+
+/**
+ * Closing Stock (2026-12-02): opens on today, Save Page / Add Initial Stock
+ * waiting for their rules, every section after the password. Read-only: the
+ * settings modals open and are cancelled (the dev database is shared).
+ */
+export async function expectClosingStockPage(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Closing Stock' }).first()).toBeVisible()
+  const today = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  await expect(page.locator('#cs_date')).toHaveValue(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`)
+  await expect(page.getByTestId('cs-save-page')).toBeDisabled()
+  await expect(page.getByTestId('cs-add-initial-stock')).toBeDisabled()
+  await expect(page.getByTestId('cs-closing-table')).toHaveCount(0)
+  if (!(await answerCompanyPrompt(page))) return
+
+  const closing = page.getByTestId('cs-closing-table')
+  for (const name of [
+    'Daily Wastage', 'Daily Gold Wastage', 'Per Day Expense', 'Per Day Salary', 'Stone Stock', 'Gms Stone Out',
+    'Complete History Closing Purity', 'Total', 'Answer', 'Prev Day Stock', 'Closing Stock',
+  ]) {
+    await expect(closing.getByRole('rowheader', { name, exact: true })).toBeVisible()
+  }
+  await expect(page.getByTestId('cs-pending-note')).toBeVisible()
+  const comparison = page.getByTestId('cs-comparison-table')
+  for (const name of ['Role Wise Cash Report', 'Role Wise Gold Report', 'Actual Closing Stock']) {
+    await expect(comparison.getByRole('rowheader', { name, exact: true })).toBeVisible()
+  }
+  const heads = page.getByTestId('cs-head-wise-table')
+  await expect(heads.getByRole('columnheader', { name: 'Heads', exact: true })).toBeVisible()
+  for (const name of ['Total', 'Touch', 'Answer', 'Grand Total']) {
+    await expect(heads.getByRole('rowheader', { name, exact: true })).toBeVisible()
+  }
+  await expect(page.getByTestId('cs-role-cash-table').getByRole('rowheader', { name: 'BANK', exact: true })).toBeVisible()
+  await expect(page.getByTestId('cs-role-gold-table').getByRole('columnheader', { name: 'Gold Total' })).toBeVisible()
+
+  // The gear opens Item Settings, one field per item; cancelled, nothing saved.
+  await page.getByTestId('cs-item-settings').click()
+  const items = page.getByRole('dialog', { name: 'Item Settings' })
+  await expect(items).toBeVisible()
+  await expect(items.locator('input').first()).toBeVisible()
+  await items.getByRole('button', { name: 'Cancel' }).click()
+  await expect(items).toHaveCount(0)
+
+  // Per Gram Price: one field; cancelled.
+  await page.getByTestId('cs-per-gram-price').click()
+  const rate = page.getByRole('dialog', { name: 'Per Gram Price' })
+  await expect(rate.locator('#cs_rate')).toBeVisible()
+  await rate.getByRole('button', { name: 'Cancel' }).click()
+
+  // Refresh is a new load: the password again; cancelling keeps what's shown.
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByRole('dialog').getByLabel(/special password/i)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(closing).toBeVisible()
 }
 
 /** Picks an option in a BaseSelect (a button that opens a teleported listbox). */

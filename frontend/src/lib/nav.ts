@@ -27,36 +27,47 @@ import {
   UserRound,
   Shuffle,
   Repeat,
+  ClipboardCheck,
+  Scale,
 } from 'lucide-vue-next'
 import type { AppPermission } from '@/types'
-import type { NavGroup, NavItem } from '@/types/nav'
+import type { NavGroup, NavItem, NavLink } from '@/types/nav'
 
 // The sidebar a signed-in user gets (lib/appPermissions.ts): a link behind a
 // permission they don't have is left out, and so is a group left empty.
+// A head-only link (headOnly) is left out for anyone but a HEAD.
 export function visibleNavItems(
   items: NavItem[],
   can: (permission: AppPermission) => boolean,
+  isHead = false,
 ): NavItem[] {
+  const shown = (link: NavLink) => (!link.permission || can(link.permission)) && (!link.headOnly || isHead)
   return items.flatMap((item): NavItem[] => {
     if (item.type === 'link') {
-      return !item.permission || can(item.permission) ? [item] : []
+      return shown(item) ? [item] : []
     }
-    const children = item.children.filter((c) => !c.permission || can(c.permission))
+    const children = item.children.filter(shown)
     return children.length ? [{ ...item, children }] : []
   })
 }
 
 /**
  * The company group, in both logins (2026-11-24): headed with the company
- * name (the `company_name` setting). Its pages aren't built yet; each opens
- * ComingSoonView. `base` is '' in the app and '/admin' in the console.
+ * name (the `company_name` setting). `base` is '' in the app and '/admin' in
+ * the console. Roles History (2026-12-01), Customers and Employees
+ * (2026-12-02) are built, heads only in the app (everyone's balances); the rest open
+ * ComingSoonView until their screens come (COMING_SOON_PAGES).
  */
 export const COMPANY_PAGES = [
-  { slug: 'roles-history', label: 'Roles History', icon: History },
-  { slug: 'customers', label: 'Customers', icon: Users },
-  { slug: 'employees', label: 'Employees', icon: UserRound },
+  { slug: 'roles-history', label: 'Roles History', icon: History, headOnly: true },
+  { slug: 'customers', label: 'Customers', icon: Users, headOnly: true },
+  { slug: 'employees', label: 'Employees', icon: UserRound, headOnly: true },
   { slug: 'retailers', label: 'Retailers', icon: Store },
   { slug: 'customer-fitem', label: 'Customer FITEM', icon: Package },
+  // 2026-12-02: a new page in the group, every user's records (heads only in the app).
+  { slug: 'completed-history', label: 'Completed History Report', icon: ClipboardCheck, headOnly: true },
+  // 2026-12-02: the day's closing stock, everyone's balances (heads only in the app).
+  { slug: 'closing-stock', label: 'Closing Stock', icon: Scale, headOnly: true },
 ] as const
 
 export function companyGroup(companyName: string, base: '' | '/admin'): NavGroup {
@@ -64,9 +75,22 @@ export function companyGroup(companyName: string, base: '' | '/admin'): NavGroup
     type: 'group',
     label: companyName,
     icon: Building2,
-    children: COMPANY_PAGES.map((p) => ({ type: 'link', label: p.label, to: `${base}/company/${p.slug}`, icon: p.icon })),
+    children: COMPANY_PAGES.map(
+      (p): NavLink => ({
+        type: 'link',
+        label: p.label,
+        to: `${base}/company/${p.slug}`,
+        icon: p.icon,
+        // The console's admins see every page.
+        ...(base === '' && 'headOnly' in p ? { headOnly: true } : {}),
+      }),
+    ),
   }
 }
+
+/** The company pages still waiting for their screens (Customers, Employees built 2026-12-02). */
+const BUILT_COMPANY_PAGES: readonly string[] = ['roles-history', 'customers', 'employees', 'completed-history', 'closing-stock']
+export const COMING_SOON_PAGES = COMPANY_PAGES.filter((p) => !BUILT_COMPANY_PAGES.includes(p.slug))
 
 /**
  * The app's sidebar, in the order agreed on 2026-11-24: Stocks, Cash

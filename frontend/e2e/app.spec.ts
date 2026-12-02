@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { appCredentials, expectItemHistoryPage, expectOneDayActionPage, shot } from './support'
+import { answerCompanyPrompt, appCredentials, expectItemHistoryPage, expectOneDayActionPage, expectCompletedHistoryPage, expectClosingStockPage, expectCustomersPage, expectEmployeesPage, expectRolesHistoryPage, shot } from './support'
 
 // The operational app: its sign-in, and that pages need a session and the
 // right permission. Read-only.
@@ -45,7 +45,9 @@ test.describe('signed in', () => {
     await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
     await sidebar.getByRole('link', { name: 'Customer FITEM' }).click()
     await expect(page).toHaveURL(/\/company\/customer-fitem$/)
-    await expect(page.getByText("This page isn't built yet.")).toBeVisible()
+    // Every company page asks for an admin's special password (2026-12-02).
+    if (await answerCompanyPrompt(page)) await expect(page.getByText("This page isn't built yet.")).toBeVisible()
+    else await expect(page.getByText("This page isn't built yet.")).toHaveCount(0)
 
     // More opens itself while one of its pages (e.g. the Dashboard) is open.
     const more = sidebar.getByRole('button', { name: 'More', exact: true })
@@ -103,5 +105,126 @@ test.describe('signed in', () => {
       }
     }
     await shot(page, testInfo, 'app-item-history-permissions')
+  })
+
+  // Roles History (2026-12-01) lists everyone's balances: heads only.
+  test('Roles History opens for a head and stays closed to anyone else', async ({ page }, testInfo) => {
+    await page.goto('/login')
+    await page.locator('#app_user_name').fill(appCredentials.user)
+    await page.locator('#app_password').fill(appCredentials.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).not.toHaveURL(/\/login/)
+    const sidebar = page.getByRole('navigation').first()
+    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
+    await expect(sidebar.getByRole('link', { name: 'Customers', exact: true })).toBeVisible()
+
+    const link = sidebar.getByRole('link', { name: 'Roles History', exact: true })
+    if (await link.count()) {
+      await link.click()
+      await expect(page).toHaveURL(/\/company\/roles-history$/)
+      await expectRolesHistoryPage(page)
+      await shot(page, testInfo, 'app-roles-history')
+    } else {
+      await page.goto('/company/roles-history')
+      await expect(page).not.toHaveURL(/\/company\/roles-history$/)
+      await expect(page.getByRole('heading', { name: 'Roles History' })).toHaveCount(0)
+      await shot(page, testInfo, 'app-roles-history-refused')
+    }
+  })
+
+  // Customers (2026-12-02) lists every customer's balance: heads only.
+  test('Customers opens for a head and stays closed to anyone else', async ({ page }, testInfo) => {
+    await page.goto('/login')
+    await page.locator('#app_user_name').fill(appCredentials.user)
+    await page.locator('#app_password').fill(appCredentials.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).not.toHaveURL(/\/login/)
+    const sidebar = page.getByRole('navigation').first()
+    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
+    await expect(sidebar.getByRole('link', { name: 'Employees', exact: true })).toBeVisible()
+
+    const link = sidebar.getByRole('link', { name: 'Customers', exact: true })
+    if (await link.count()) {
+      await link.click()
+      await expect(page).toHaveURL(/\/company\/customers$/)
+      await expectCustomersPage(page)
+      await shot(page, testInfo, 'app-customers')
+    } else {
+      await page.goto('/company/customers')
+      await expect(page).not.toHaveURL(/\/company\/customers$/)
+      await shot(page, testInfo, 'app-customers-refused')
+    }
+  })
+
+  // Employees (2026-12-02) lists every employee's balance: heads only.
+  test('Employees opens for a head and stays closed to anyone else', async ({ page }, testInfo) => {
+    await page.goto('/login')
+    await page.locator('#app_user_name').fill(appCredentials.user)
+    await page.locator('#app_password').fill(appCredentials.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).not.toHaveURL(/\/login/)
+    const sidebar = page.getByRole('navigation').first()
+    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
+    await expect(sidebar.getByRole('link', { name: 'Retailers', exact: true })).toBeVisible()
+
+    const link = sidebar.getByRole('link', { name: 'Employees', exact: true })
+    if (await link.count()) {
+      await link.click()
+      await expect(page).toHaveURL(/\/company\/employees$/)
+      await expectEmployeesPage(page)
+      await shot(page, testInfo, 'app-employees')
+    } else {
+      await page.goto('/company/employees')
+      await expect(page).not.toHaveURL(/\/company\/employees$/)
+      await shot(page, testInfo, 'app-employees-refused')
+    }
+  })
+
+  // The Completed History Report (2026-12-02): every user's records, heads only.
+  test('the Completed History Report opens for a head and stays closed to anyone else', async ({ page }, testInfo) => {
+    await page.goto('/login')
+    await page.locator('#app_user_name').fill(appCredentials.user)
+    await page.locator('#app_password').fill(appCredentials.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).not.toHaveURL(/\/login/)
+    const sidebar = page.getByRole('navigation').first()
+    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
+    await expect(sidebar.getByRole('link', { name: 'Retailers', exact: true })).toBeVisible()
+
+    const link = sidebar.getByRole('link', { name: 'Completed History Report', exact: true })
+    if (await link.count()) {
+      await link.click()
+      await expect(page).toHaveURL(/\/company\/completed-history$/)
+      await expectCompletedHistoryPage(page)
+      await shot(page, testInfo, 'app-completed-history')
+    } else {
+      await page.goto('/company/completed-history')
+      await expect(page).not.toHaveURL(/\/company\/completed-history$/)
+      await shot(page, testInfo, 'app-completed-history-refused')
+    }
+  })
+
+  // Closing Stock (2026-12-02): everyone's balances, heads only.
+  test('Closing Stock opens for a head and stays closed to anyone else', async ({ page }, testInfo) => {
+    await page.goto('/login')
+    await page.locator('#app_user_name').fill(appCredentials.user)
+    await page.locator('#app_password').fill(appCredentials.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).not.toHaveURL(/\/login/)
+    const sidebar = page.getByRole('navigation').first()
+    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
+    await expect(sidebar.getByRole('link', { name: 'Retailers', exact: true })).toBeVisible()
+
+    const link = sidebar.getByRole('link', { name: 'Closing Stock', exact: true })
+    if (await link.count()) {
+      await link.click()
+      await expect(page).toHaveURL(/\/company\/closing-stock$/)
+      await expectClosingStockPage(page)
+      await shot(page, testInfo, 'app-closing-stock')
+    } else {
+      await page.goto('/company/closing-stock')
+      await expect(page).not.toHaveURL(/\/company\/closing-stock$/)
+      await shot(page, testInfo, 'app-closing-stock-refused')
+    }
   })
 })

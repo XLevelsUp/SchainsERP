@@ -6,6 +6,9 @@ declare module 'vue-router' {
     // App pages only: the signed-in user needs this permission
     // (lib/appPermissions.ts), or they're sent to the dashboard.
     permission?: AppPermission
+    // App pages only: HEAD users alone, others go to the dashboard
+    // (Roles History lists everyone's balances, 2026-12-01).
+    headOnly?: boolean
     // Which session a route belongs to: the operational app (default) or the
     // admin console. Each has its own sign-in, token and layout. Set on the
     // parent record; children inherit it through the merged meta.

@@ -3,7 +3,7 @@ import AppShell from '@/components/layout/AppShell.vue'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import { adminRoutes } from '@/admin/routes'
 import { authGuard } from './guards'
-import { COMPANY_PAGES } from '@/lib/nav'
+import { COMING_SOON_PAGES } from '@/lib/nav'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -156,12 +156,48 @@ const router = createRouter({
           component: () => import('@/views/MetalPickerTestView.vue'),
         },
         { path: 'pages', name: 'pages', component: () => import('@/views/PagesView.vue') },
-        // The company group's pages (2026-11-24): not built yet.
-        ...COMPANY_PAGES.map((p) => ({
+        // The company group's pages (2026-11-24). Roles History (2026-12-01)
+        // lists everyone's balances, so heads only.
+        {
+          path: 'company/roles-history',
+          name: 'company-roles-history',
+          meta: { headOnly: true },
+          component: () => import('@/views/RolesHistoryView.vue'),
+        },
+        // Customers (2026-12-02): every customer's balance, so heads only.
+        {
+          path: 'company/customers',
+          name: 'company-customers',
+          meta: { headOnly: true },
+          component: () => import('@/views/CompanyCustomersView.vue'),
+        },
+        // Employees (2026-12-02): every employee's balance, so heads only.
+        {
+          path: 'company/employees',
+          name: 'company-employees',
+          meta: { headOnly: true },
+          component: () => import('@/views/CompanyEmployeesView.vue'),
+        },
+        // The Completed History Report (2026-12-02): every user's, so heads only.
+        {
+          path: 'company/completed-history',
+          name: 'company-completed-history',
+          meta: { headOnly: true },
+          component: () => import('@/views/CompanyCompletedHistoryView.vue'),
+        },
+        // Closing Stock (2026-12-02): everyone's balances, so heads only.
+        {
+          path: 'company/closing-stock',
+          name: 'company-closing-stock',
+          meta: { headOnly: true },
+          component: () => import('@/views/CompanyClosingStockView.vue'),
+        },
+        // Not built yet; each asks for the special password on opening (2026-12-02).
+        ...COMING_SOON_PAGES.map((p) => ({
           path: `company/${p.slug}`,
           name: `company-${p.slug}`,
           meta: { title: p.label },
-          component: () => import('@/views/ComingSoonView.vue'),
+          component: () => import('@/views/CompanyComingSoonPage.vue'),
         })),
       ],
     },

@@ -7,7 +7,16 @@ import type {
   ItemsObcbSource,
   OneDayActionSource,
   ReportHead,
+  RolesHistorySource,
+  CustomersSource,
+  EmployeesSource,
+  CompleteHistorySource,
+  ClosingStockSource,
 } from '@/lib/reportSources'
+import { createClosingStockApi } from '@/lib/closingStock'
+import { createCompleteHistoryApi } from '@/lib/completeHistory'
+import { createCustomersReportApi, createEmployeesReportApi, createRolesHistoryApi } from '@/lib/rolesHistory'
+import { adminApi } from './adminApi'
 import { itemsApi, rolesApi, userDetailsApi } from './resources'
 import { adminItemHistoryApi, adminOneDayActionApi, adminStockReportsApi } from './reportsApi'
 
@@ -45,6 +54,38 @@ export const adminItemChangeHistorySource: ItemChangeHistorySource = {
 export const adminItemConversionGroupSource: ItemConversionGroupSource = {
   fetch: adminItemHistoryApi.getConversionGroups,
   loadItems: lookups.loadItems,
+}
+
+// Roles History (2026-12-01): every user's balance, optionally one role.
+const adminRolesHistoryApi = createRolesHistoryApi(adminApi, '/reports')
+
+export const adminRolesHistorySource: RolesHistorySource = {
+  fetch: adminRolesHistoryApi.get,
+  loadRoles: () => rolesApi.list(),
+}
+
+// The company group's Customers page (2026-12-02).
+export const adminCustomersSource: CustomersSource = {
+  fetch: createCustomersReportApi(adminApi, '/reports').get,
+}
+
+// The company group's Employees page (2026-12-02).
+export const adminEmployeesSource: EmployeesSource = {
+  fetch: createEmployeesReportApi(adminApi, '/reports').get,
+}
+
+// The Completed History Report (2026-12-02): every user's.
+export const adminCompleteHistorySource: CompleteHistorySource = {
+  fetch: createCompleteHistoryApi(adminApi, '/reports').get,
+  loadUsers: lookups.loadUsers,
+}
+
+// Closing Stock (2026-12-02): the console's own requests, with the admin's special password.
+const adminClosingStockApi = createClosingStockApi(adminApi, '/reports')
+export const adminClosingStockSource: ClosingStockSource = {
+  fetch: adminClosingStockApi.get,
+  setPerGramPrice: adminClosingStockApi.setPerGramPrice,
+  setItemSettings: adminClosingStockApi.setItemSettings,
 }
 
 export const adminIdWiseSource: IdWiseSource = {

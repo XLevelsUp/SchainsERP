@@ -119,7 +119,7 @@ async function request<T>(
 export interface ApiClient {
   get<T>(path: string, headers?: Record<string, string>): Promise<T>
   post<T>(path: string, data: unknown, headers?: Record<string, string>): Promise<T>
-  put<T>(path: string, data: unknown): Promise<T>
+  put<T>(path: string, data: unknown, headers?: Record<string, string>): Promise<T>
   delete<T>(path: string): Promise<T>
   postForm<T>(path: string, data: FormData, headers?: Record<string, string>): Promise<T>
 }
@@ -134,8 +134,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       request<T>(config, path, { method: 'GET', headers }),
     post: <T>(path: string, data: unknown, headers?: Record<string, string>) =>
       request<T>(config, path, { method: 'POST', body: JSON.stringify(data), headers }),
-    put: <T>(path: string, data: unknown) =>
-      request<T>(config, path, { method: 'PUT', body: JSON.stringify(data) }),
+    put: <T>(path: string, data: unknown, headers?: Record<string, string>) =>
+      request<T>(config, path, { method: 'PUT', body: JSON.stringify(data), headers }),
     delete: <T>(path: string) => request<T>(config, path, { method: 'DELETE' }),
     postForm: <T>(path: string, data: FormData, headers?: Record<string, string>) =>
       request<T>(config, path, { method: 'POST', body: data, headers }),

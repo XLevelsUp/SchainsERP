@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import AdminShell from './components/AdminShell.vue'
-import { COMPANY_PAGES } from '@/lib/nav'
+import { COMING_SOON_PAGES } from '@/lib/nav'
 
 // Same addresses as the app's report screens, under /admin.
 const REPORT_PATHS = {
@@ -56,12 +56,43 @@ export const adminRoutes: RouteRecordRaw[] = [
         name: 'admin-customer-touch',
         component: () => import('./views/CustomerTouchAdminView.vue'),
       },
-      // Not built yet: the company group's pages and Salary.
-      ...COMPANY_PAGES.map((p) => ({
+      // Roles History (2026-12-01): every user's balance.
+      {
+        path: 'company/roles-history',
+        name: 'admin-company-roles-history',
+        component: () => import('./views/reports/AdminRolesHistoryPage.vue'),
+      },
+      // Customers (2026-12-02): every customer's balance.
+      {
+        path: 'company/customers',
+        name: 'admin-company-customers',
+        component: () => import('./views/reports/AdminCustomersPage.vue'),
+      },
+      // Employees (2026-12-02): every employee's balance.
+      {
+        path: 'company/employees',
+        name: 'admin-company-employees',
+        component: () => import('./views/reports/AdminEmployeesPage.vue'),
+      },
+      // The Completed History Report (2026-12-02): every user's records.
+      {
+        path: 'company/completed-history',
+        name: 'admin-company-completed-history',
+        component: () => import('./views/reports/AdminCompletedHistoryPage.vue'),
+      },
+      // Closing Stock (2026-12-02): every head's and role's figures.
+      {
+        path: 'company/closing-stock',
+        name: 'admin-company-closing-stock',
+        component: () => import('./views/reports/AdminClosingStockPage.vue'),
+      },
+      // Not built yet: the rest of the company group's pages and Salary.
+      // Each asks for the special password on opening (2026-12-02).
+      ...COMING_SOON_PAGES.map((p) => ({
         path: `company/${p.slug}`,
         name: `admin-company-${p.slug}`,
         meta: { title: p.label },
-        component: () => import('@/views/ComingSoonView.vue'),
+        component: () => import('./views/AdminCompanyComingSoonPage.vue'),
       })),
       {
         path: 'salary',

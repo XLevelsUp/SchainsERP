@@ -37,6 +37,10 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:api', 'app.session'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
+        // The company group's pages that load nothing yet ask for an admin's
+        // special password on opening (2026-12-02).
+        Route::post('/company/verify-password', [\App\Http\Controllers\Api\CompanyAccessController::class, 'verify'])
+            ->middleware('company.password');
 
         // Administration (BACKEND_TODO §26, agreed 2026-11-12): anyone signed
         // in may read these (the screens' pickers need them); only a HEAD may
@@ -208,4 +212,24 @@ Route::prefix('v1/stock')->middleware(['auth:api', 'app.session'])->group(functi
         ->middleware('user.permission:is_item_change_need_shown');
     Route::get('reports/item-conversion-groups', [ItemHistoryReportController::class, 'conversionGroups'])
         ->middleware('user.permission:is_item_conversion_need_shown');
+
+    // Roles History (2026-12-01): everyone's balances, so heads only. Like
+    // every company group page, each load needs the special password (2026-12-02).
+    Route::get('reports/roles-history', [\App\Http\Controllers\Api\RolesHistoryReportController::class, 'index'])
+        ->middleware(['head.only', 'company.password']);
+    // The company group's Customers and Employees pages (2026-12-02): same rules.
+    Route::get('reports/customers', [\App\Http\Controllers\Api\RolesHistoryReportController::class, 'customers'])
+        ->middleware(['head.only', 'company.password']);
+    Route::get('reports/employees', [\App\Http\Controllers\Api\RolesHistoryReportController::class, 'employees'])
+        ->middleware(['head.only', 'company.password']);
+    // The Completed History Report (2026-12-02), a company group page: same rules.
+    Route::get('reports/complete-history', [\App\Http\Controllers\Api\CompleteHistoryReportController::class, 'index'])
+        ->middleware(['head.only', 'company.password']);
+    // Closing Stock (2026-12-02), a company group page: same rules, also for
+    // its two settings (each answers with the refreshed report).
+    Route::middleware(['head.only', 'company.password'])->group(function () {
+        Route::get('reports/closing-stock', [\App\Http\Controllers\Api\ClosingStockController::class, 'index']);
+        Route::put('reports/closing-stock/per-gram-price', [\App\Http\Controllers\Api\ClosingStockController::class, 'updatePerGramPrice']);
+        Route::put('reports/closing-stock/item-settings', [\App\Http\Controllers\Api\ClosingStockController::class, 'updateItemSettings']);
+    });
 });

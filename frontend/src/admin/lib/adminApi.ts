@@ -1,5 +1,6 @@
 import { API_BASE_URL, createApiClient, type ApiClient } from '@/lib/api'
 import { adminSession } from '@/lib/authSession'
+import { SPECIAL_PASSWORD_HEADER } from '@/lib/companyPassword'
 
 /*
 |--------------------------------------------------------------------------
@@ -19,8 +20,9 @@ export const ADMIN_BASE_URL = `${API_BASE_URL}/admin`
 
 export const adminApi = createApiClient({ baseUrl: ADMIN_BASE_URL, session: adminSession })
 
-// The header RequireSpecialPassword reads (App\Support\AdminAccess).
-export const SPECIAL_PASSWORD_HEADER = 'X-Special-Password'
+// The header RequireSpecialPassword reads (App\Support\AdminAccess); shared
+// with the company group's pages (lib/companyPassword.ts).
+export { SPECIAL_PASSWORD_HEADER }
 
 /**
  * A one-off client for a single sensitive change (assigning heads, deleting

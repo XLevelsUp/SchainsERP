@@ -11,6 +11,25 @@ use Illuminate\Support\Facades\Log;
 class SystemSettingController extends Controller
 {
     /**
+     * Settings changed only from their own screen, where the special password
+     * is asked (2026-12-02): Closing Stock's Per Gram Price.
+     */
+    private const MANAGED_ELSEWHERE = [\App\Services\ClosingStockReportService::PER_GRAM_PRICE_KEY];
+
+    private function managedElsewhere(string $key): ?JsonResponse
+    {
+        if (! in_array($key, self::MANAGED_ELSEWHERE, true)) {
+            return null;
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'This setting is changed from the Closing Stock page.',
+            'errors' => ['setting_key' => ['This setting is changed from the Closing Stock page.']],
+        ], 422);
+    }
+
+    /**
      * Display a listing of all system settings.
      */
     public function index(): JsonResponse
@@ -38,7 +57,7 @@ class SystemSettingController extends Controller
     {
         try {
             $validated = $request->validate([
-                'setting_key' => 'required|string|unique:system_settings,setting_key|max:255',
+                'setting_key' => ['required', 'string', 'unique:system_settings,setting_key', 'max:255', \Illuminate\Validation\Rule::notIn(self::MANAGED_ELSEWHERE)],
                 'setting_value' => 'required|array',
                 'description' => 'nullable|string',
             ]);
@@ -96,6 +115,10 @@ class SystemSettingController extends Controller
      */
     public function update(Request $request, string $key): JsonResponse
     {
+        if ($blocked = $this->managedElsewhere($key)) {
+            return $blocked;
+        }
+
         try {
             $setting = SystemSetting::where('setting_key', $key)->firstOrFail();
 
@@ -136,6 +159,10 @@ class SystemSettingController extends Controller
      */
     public function destroy(string $key): JsonResponse
     {
+        if ($blocked = $this->managedElsewhere($key)) {
+            return $blocked;
+        }
+
         try {
             $setting = SystemSetting::where('setting_key', $key)->firstOrFail();
             $setting->delete();

@@ -13,8 +13,9 @@ const auth = useAuthStore()
 // Heads the company group in the menu (the `company_name` setting).
 const companyName = useCompanyName(api)
 
-// Only what the signed-in user's permissions allow (lib/appPermissions.ts).
-const visibleNav = computed(() => visibleNavItems(buildNavItems(companyName.value), auth.can))
+// Only what the signed-in user's permissions (lib/appPermissions.ts) and
+// role (head-only links) allow.
+const visibleNav = computed(() => visibleNavItems(buildNavItems(companyName.value), auth.can, auth.isHead))
 
 // auth.logout() revokes the token server-side before clearing the local
 // session, and never rejects — so the redirect below always runs.

@@ -1,9 +1,15 @@
 import { expect, test } from '@playwright/test'
 import {
   adminCredentials,
+  answerCompanyPrompt,
   badgeCount,
   expectItemHistoryPage,
   expectOneDayActionPage,
+  expectCustomersPage,
+  expectEmployeesPage,
+  expectCompletedHistoryPage,
+  expectClosingStockPage,
+  expectRolesHistoryPage,
   pick,
   shot,
   signInToAdminConsole,
@@ -298,13 +304,50 @@ test.describe('signed in', () => {
     ])
 
     await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
-    for (const name of ['Roles History', 'Customers', 'Employees', 'Retailers', 'Customer FITEM']) {
+    for (const name of ['Roles History', 'Customers', 'Employees', 'Retailers', 'Customer FITEM', 'Completed History Report', 'Closing Stock']) {
       await expect(sidebar.getByRole('link', { name, exact: true })).toBeVisible()
     }
-    await sidebar.getByRole('link', { name: 'Roles History' }).click()
-    await expect(page.getByRole('heading', { name: 'Roles History' })).toBeVisible()
-    await expect(page.getByText("This page isn't built yet.")).toBeVisible()
+    // Every company page asks for the special password on opening (2026-12-02).
+    await sidebar.getByRole('link', { name: 'Retailers', exact: true }).click()
+    await expect(page.getByTestId('company-locked').getByRole('heading', { name: 'Retailers' })).toBeVisible()
+    await shot(page, testInfo, 'admin-company-password-prompt')
+    if (await answerCompanyPrompt(page)) await expect(page.getByText("This page isn't built yet.")).toBeVisible()
+    else await expect(page.getByText("This page isn't built yet.")).toHaveCount(0)
     await shot(page, testInfo, 'admin-menu')
+    // Moving to another company page asks again.
+    await sidebar.getByRole('link', { name: 'Customer FITEM', exact: true }).click()
+    await expect(page.getByRole('dialog').getByLabel(/special password/i)).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+
+    // Roles History is built (2026-12-01): every user's balance.
+    await sidebar.getByRole('link', { name: 'Roles History' }).click()
+    await expect(page).toHaveURL(/\/admin\/company\/roles-history$/)
+    await expectRolesHistoryPage(page)
+    await shot(page, testInfo, 'admin-roles-history')
+
+    // Customers is built (2026-12-02): every customer's balance.
+    await sidebar.getByRole('link', { name: 'Customers', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/company\/customers$/)
+    await expectCustomersPage(page)
+    await shot(page, testInfo, 'admin-customers')
+
+    // Employees is built (2026-12-02): every employee's balance.
+    await sidebar.getByRole('link', { name: 'Employees', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/company\/employees$/)
+    await expectEmployeesPage(page)
+    await shot(page, testInfo, 'admin-employees')
+
+    // The Completed History Report (2026-12-02): every user's records.
+    await sidebar.getByRole('link', { name: 'Completed History Report', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/company\/completed-history$/)
+    await expectCompletedHistoryPage(page)
+    await shot(page, testInfo, 'admin-completed-history')
+
+    // Closing Stock (2026-12-02): every head's and role's figures.
+    await sidebar.getByRole('link', { name: 'Closing Stock', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/company\/closing-stock$/)
+    await expectClosingStockPage(page)
+    await shot(page, testInfo, 'admin-closing-stock')
 
     await sidebar.getByRole('link', { name: 'Salary' }).click()
     await expect(page.getByRole('heading', { name: 'Salary' })).toBeVisible()

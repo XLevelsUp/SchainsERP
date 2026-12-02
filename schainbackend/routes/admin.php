@@ -142,7 +142,37 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
         // or one head's (with its mapped employees) when head_id is given.
         Route::get('item-changes', [AdminReportController::class, 'itemChanges'])->name('item-changes');
         Route::get('item-conversion-groups', [AdminReportController::class, 'itemConversionGroups'])->name('item-conversion-groups');
+        // Roles History (2026-12-01): every user's balance, optionally one role.
+        // Like every company group page, each load needs the special password (2026-12-02).
+        Route::get('roles-history', [AdminReportController::class, 'rolesHistory'])
+            ->middleware('special.password')
+            ->name('roles-history');
+        // The company group's Customers page (2026-12-02): same rules.
+        Route::get('customers', [AdminReportController::class, 'customers'])
+            ->middleware('special.password')
+            ->name('customers');
+        Route::get('employees', [AdminReportController::class, 'employees'])
+            ->middleware('special.password')
+            ->name('employees');
+        // The Completed History Report (2026-12-02): same rules.
+        Route::get('complete-history', [AdminReportController::class, 'completeHistory'])
+            ->middleware('special.password')
+            ->name('complete-history');
+        // Closing Stock (2026-12-02): same rules, also for its two settings.
+        Route::middleware('special.password')->group(function () {
+            Route::get('closing-stock', [AdminReportController::class, 'closingStock'])->name('closing-stock');
+            Route::put('closing-stock/per-gram-price', [AdminReportController::class, 'closingStockPerGramPrice'])
+                ->name('closing-stock.per-gram-price');
+            Route::put('closing-stock/item-settings', [AdminReportController::class, 'closingStockItemSettings'])
+                ->name('closing-stock.item-settings');
+        });
     });
+
+    // The company group's pages that load nothing yet ask for the special
+    // password on opening (2026-12-02).
+    Route::post('company/verify-password', [\App\Http\Controllers\Api\CompanyAccessController::class, 'verify'])
+        ->middleware('special.password')
+        ->name('company.verify-password');
 
     // System settings, read-only here (e.g. company_name for the menu); heads
     // change them in the app's System Settings.

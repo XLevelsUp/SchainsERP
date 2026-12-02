@@ -22,4 +22,10 @@ export const authGuard: NavigationGuardWithThis<undefined> = (to) => {
   if (realm === 'app' && to.meta.permission && isAuthenticated && !useAuthStore().can(to.meta.permission)) {
     return { name: REALMS.app.homeRoute }
   }
+
+  // A head-only app page (Roles History, 2026-12-01): everyone else goes to
+  // the dashboard. The endpoint refuses them too (head.only).
+  if (realm === 'app' && to.meta.headOnly && isAuthenticated && !useAuthStore().isHead) {
+    return { name: REALMS.app.homeRoute }
+  }
 }
