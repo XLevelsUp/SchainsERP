@@ -3,6 +3,7 @@ import {
   BookUser,
   CalendarClock,
   ChartBar,
+  Droplets,
   Gem,
   Hand,
   HandCoins,
@@ -20,7 +21,7 @@ import type { NavItem } from '@/types/nav'
  * The admin console's sidebar, in the order agreed on 2026-11-24: Roles,
  * Phone Book, Users, ID Wise, One Day Action Report, (2026-11-25) Item
  * Conversion Group History, Item Change History, Consolidated Report,
- * Items OB CB, the company group, Customer Touch, Salary — then Head
+ * Items OB CB, (2026-12-03) Wastage Report, Gold Wastage Report, the company group, Customer Touch, Salary — then Head
  * Employee Mappings and My account. Salary and the company group's pages
  * aren't built yet (ComingSoonView).
  */
@@ -41,6 +42,9 @@ export function buildAdminNavItems(companyName: string): NavItem[] {
     { type: 'link', label: 'Item Change History', to: '/admin/item-change-history', icon: Repeat },
     { type: 'link', label: 'Consolidated Report', to: '/admin/consolidated-report', icon: ChartBar },
     { type: 'link', label: 'Items OB CB', to: '/admin/items-obcb-report', icon: ChartBar },
+    // 2026-12-03: every entry with wastage (Closing Stock's two wastage lines).
+    { type: 'link', label: 'Wastage Report', to: '/admin/wastage-report', icon: Droplets },
+    { type: 'link', label: 'Gold Wastage Report', to: '/admin/gold-wastage-report', icon: Droplets },
     companyGroup(companyName, '/admin'),
     { type: 'link', label: 'Customer Touch', to: '/admin/customer-touch', icon: Hand },
     // The Items page (2026-11-24), console only.

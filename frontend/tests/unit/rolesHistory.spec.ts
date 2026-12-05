@@ -89,6 +89,23 @@ describe('the Customers export (2026-12-02)', () => {
   })
 })
 
+describe('the Retailers export (2026-12-02)', () => {
+  it('has Name, Phone, Purity and Cash Total, no Grams column', () => {
+    const retailer = row({ name: 'AJITH ANNACHI', grams: null, purity: '3.612', phone_no: '8825791020', cash: '0.00' })
+    const csv = balanceSheetCsv(
+      {
+        out: { rows: [retailer], count: 1, grams: '0.0000', purity: '3.6120', cash: '0.00' },
+        in: { rows: [], count: 0, grams: '0.0000', purity: '0.0000', cash: '-200.00' },
+        total: { grams: '0.0000', purity: '3.6120', cash: '-200.00' },
+      },
+      { withoutGrams: true, withPhone: true, withCash: true },
+    ).split('\n')
+    expect(csv[0]).toBe('"Side","S.No.","Name","Phone","Purity","Cash Total","Date"')
+    expect(csv[1]).toBe('"OUT","1","AJITH ANNACHI","8825791020","3.612","0.00","2026-12-01 15:48:00"')
+    expect(csv.at(-1)).toBe('"TOTAL","","","","3.6120","-200.00"')
+  })
+})
+
 describe('the Employees figures (2026-12-02)', () => {
   it('shows Grams / Purity to 4 decimals and Per(%) to 1, like the legacy screen', () => {
     expect(formatBalance('96.5399', 4)).toBe('96.5399')

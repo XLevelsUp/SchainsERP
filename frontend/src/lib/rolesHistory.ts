@@ -1,6 +1,6 @@
 import { api as appApi, type ApiClient, type ApiResponse } from './api'
 import { specialPasswordHeaders } from './companyPassword'
-import type { BalanceSheet, BalanceSheetRow, CustomersResult, EmployeesResult, RolesHistoryResult } from '@/types'
+import type { BalanceSheet, BalanceSheetRow, CustomersResult, EmployeesResult, RetailersResult, RolesHistoryResult } from '@/types'
 
 // The company group's balance sheets (Roles History 2026-12-01, Customers
 // 2026-12-02): the requests, the number formats and the CSV,
@@ -47,6 +47,19 @@ export function createEmployeesReportApi(client: ApiClient, prefix: string) {
 
 export const employeesReportApi = createEmployeesReportApi(appApi, '/stock/reports')
 
+// The company group's Retailers page (2026-12-02): the PURCHASE role, with
+// phone and cash.
+export function createRetailersReportApi(client: ApiClient, prefix: string) {
+  return {
+    get: (specialPassword: string) =>
+      client
+        .get<ApiResponse<RetailersResult>>(`${prefix}/retailers`, specialPasswordHeaders(specialPassword))
+        .then((r) => r.data),
+  }
+}
+
+export const retailersReportApi = createRetailersReportApi(appApi, '/stock/reports')
+
 /**
  * A balance as the legacy screen shows it: up to `places` decimals, trailing
  * zeros dropped, blank for a column the user doesn't track. A tiny negative
@@ -76,13 +89,21 @@ export interface BalanceSheetColumns {
   withPercent?: boolean
   withOrders?: boolean
   withVendor?: boolean
+  // Retailers (2026-12-02): no Grams column; the phone under the name; Cash Total.
+  withoutGrams?: boolean
+  withPhone?: boolean
+  withCash?: boolean
 }
 
 /** One file, both tables; the Side column says which (OUT / IN), then the totals. */
 export function balanceSheetCsv(sheet: BalanceSheet, columns: BalanceSheetColumns): string {
-  const { withRole = false, withPercent = false, withOrders = false, withVendor = false } = columns
+  const {
+    withRole = false, withPercent = false, withOrders = false, withVendor = false,
+    withoutGrams = false, withPhone = false, withCash = false,
+  } = columns
   const header = [
-    'Side', 'S.No.', withRole ? 'UserName' : 'Name', ...(withRole ? ['Role'] : []), 'Grams', 'Purity',
+    'Side', 'S.No.', withRole ? 'UserName' : 'Name', ...(withPhone ? ['Phone'] : []), ...(withRole ? ['Role'] : []),
+    ...(withoutGrams ? [] : ['Grams']), 'Purity', ...(withCash ? ['Cash Total'] : []),
     ...(withPercent ? ['Per(%)'] : []), ...(withOrders ? ['Order Wgt', 'Pcs.'] : []), 'Date',
     ...(withVendor ? ['Outside Vendor'] : []),
   ]
@@ -90,16 +111,19 @@ export function balanceSheetCsv(sheet: BalanceSheet, columns: BalanceSheetColumn
     side,
     index + 1,
     row.name,
+    ...(withPhone ? [row.phone_no ?? ''] : []),
     ...(withRole ? [row.role_name] : []),
-    row.grams ?? '',
+    ...(withoutGrams ? [] : [row.grams ?? '']),
     row.purity ?? '',
+    ...(withCash ? [row.cash ?? ''] : []),
     ...(withPercent ? [row.percent] : []),
     ...(withOrders ? [row.order_weight ?? '', row.order_pcs ?? ''] : []),
     row.last_txn_date ?? '',
     ...(withVendor ? [row.is_outside_vendor ? 'YES' : 'NO'] : []),
   ]
   const totals = (label: string, t: BalanceSheet['total']) => [
-    label, '', '', ...(withRole ? [''] : []), t.grams, t.purity,
+    label, '', '', ...(withPhone ? [''] : []), ...(withRole ? [''] : []), ...(withoutGrams ? [] : [t.grams]), t.purity,
+    ...(withCash ? [t.cash ?? ''] : []),
     // Per(%) has no total; it's padded only to keep order totals in line.
     ...(withPercent && withOrders ? [''] : []), ...(withOrders ? [t.order_weight ?? '', t.order_pcs ?? ''] : []),
   ]

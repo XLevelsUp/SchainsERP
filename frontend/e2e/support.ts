@@ -186,6 +186,76 @@ export async function expectEmployeesPage(page: Page) {
 }
 
 /**
+ * The Wastage Report / Gold Wastage Report (2026-12-03), in both logins:
+ * Item, From / To Date (today on opening; GOLD picked on the Gold page when
+ * it exists), OUT / TOTAL / IN with the four figures, the legacy columns.
+ * Read-only: only searches.
+ */
+export async function expectWastagePage(page: Page, kind: 'fitem' | 'gold') {
+  const title = kind === 'fitem' ? 'Wastage Report' : 'Gold Wastage Report'
+  const prefix = kind === 'fitem' ? 'ws' : 'gw'
+  await expect(page.getByRole('heading', { name: title }).first()).toBeVisible()
+  const today = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const iso = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`
+  await expect(page.locator(`#${prefix}_from_date`)).toHaveValue(iso)
+  await expect(page.locator(`#${prefix}_to_date`)).toHaveValue(iso)
+  await expect(page.locator(`#${prefix}_item`)).toBeVisible()
+  if (kind === 'gold') await expect(page.locator('#gw_item')).toContainText(/GOLD|Every item/)
+
+  const top = page.getByTestId(`${prefix}-summary-top`)
+  await expect(top).toBeVisible()
+  for (const label of ['Grams', 'Purity', 'Wastage', 'Wastage Purity']) {
+    await expect(top.getByText(label, { exact: true }).first()).toBeVisible()
+  }
+  await expect(page.getByTestId(`${prefix}-summary-bottom`)).toBeVisible()
+  for (const side of ['out', 'in']) {
+    const table = page.getByTestId(`${prefix}-${side}`)
+    for (const name of ['ID', 'Item', 'Grams', 'Touch', 'MTouch', 'Purity', 'Wastage', 'Wastage Purity', 'Given By', 'Given To', 'Remarks', 'Added At']) {
+      await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible()
+    }
+  }
+  // Search again over a wider range: still read-only.
+  await page.locator(`#${prefix}_from_date`).fill(`${today.getFullYear()}-01-01`)
+  await page.getByTestId(`${prefix}-search`).click()
+  await expect(page.getByTestId(`${prefix}-title`)).toContainText(title)
+  await expect(page.getByText(new RegExp(`${today.getFullYear()}-01-01 to ${iso}`))).toBeVisible()
+}
+
+/**
+ * Retailers (2026-12-02), in both logins: the password on opening and on
+ * Refresh; OUT / TOTAL / IN with Purity and Cash Total; the legacy columns
+ * (Name & Phone, Purity, Cash Total, Date), no Grams. Read-only.
+ */
+export async function expectRetailersPage(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Retailers' }).first()).toBeVisible()
+  await expect(page.getByTestId('rt-summary-top')).toHaveCount(0)
+  if (!(await answerCompanyPrompt(page))) return
+
+  await expect(page.getByTestId('rt-title')).toHaveText('Retailers')
+  const top = page.getByTestId('rt-summary-top')
+  for (const label of ['OUT', 'TOTAL', 'IN']) await expect(top.getByText(label, { exact: true })).toBeVisible()
+  await expect(top.getByText('Cash Total').first()).toBeVisible()
+  await expect(top.getByText('Grams')).toHaveCount(0)
+  await expect(page.getByTestId('rt-summary-bottom')).toBeVisible()
+  for (const side of ['out', 'in']) {
+    const table = page.getByTestId(`rt-${side}`)
+    for (const name of ['S.No.', 'Name & Phone', 'Purity', 'Cash Total', 'Date']) {
+      await expect(table.getByRole('columnheader', { name, exact: true })).toBeVisible()
+    }
+    for (const name of ['Grams', 'Per(%)', 'Order Wgt', 'Pcs.']) {
+      await expect(table.getByRole('columnheader', { name, exact: true })).toHaveCount(0)
+    }
+  }
+
+  // Refresh is a new load: the password again; cancelling keeps what's shown.
+  await page.getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByRole('dialog').getByLabel(/special password/i)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByTestId('rt-out')).toBeVisible()
+}
+
+/**
  * The Completed History Report (2026-12-02), in both logins: the special
  * password on opening and on Search; the User / From Date / To Date filters
  * (To = today); the TOTAL above and below; the legacy columns. Read-only.
@@ -240,6 +310,9 @@ export async function expectClosingStockPage(page: Page) {
     await expect(closing.getByRole('rowheader', { name, exact: true })).toBeVisible()
   }
   await expect(page.getByTestId('cs-pending-note')).toBeVisible()
+  // The two wastage lines link to their reports on the day (2026-12-03).
+  await expect(page.getByTestId('cs-daily-wastage').getByRole('link', { name: "Open the day's Wastage Report" })).toBeVisible()
+  await expect(page.getByTestId('cs-daily-gold-wastage').getByRole('link', { name: "Open the day's Gold Wastage Report" })).toBeVisible()
   const comparison = page.getByTestId('cs-comparison-table')
   for (const name of ['Role Wise Cash Report', 'Role Wise Gold Report', 'Actual Closing Stock']) {
     await expect(comparison.getByRole('rowheader', { name, exact: true })).toBeVisible()

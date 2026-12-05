@@ -222,6 +222,14 @@ Route::prefix('v1/stock')->middleware(['auth:api', 'app.session'])->group(functi
         ->middleware(['head.only', 'company.password']);
     Route::get('reports/employees', [\App\Http\Controllers\Api\RolesHistoryReportController::class, 'employees'])
         ->middleware(['head.only', 'company.password']);
+    Route::get('reports/retailers', [\App\Http\Controllers\Api\RolesHistoryReportController::class, 'retailers'])
+        ->middleware(['head.only', 'company.password']);
+    // The Wastage Report and Gold Wastage Report (2026-12-03): every entry
+    // with wastage, so heads only; not company pages (no special password).
+    Route::get('reports/wastage', [\App\Http\Controllers\Api\WastageReportController::class, 'wastage'])
+        ->middleware('head.only');
+    Route::get('reports/gold-wastage', [\App\Http\Controllers\Api\WastageReportController::class, 'goldWastage'])
+        ->middleware('head.only');
     // The Completed History Report (2026-12-02), a company group page: same rules.
     Route::get('reports/complete-history', [\App\Http\Controllers\Api\CompleteHistoryReportController::class, 'index'])
         ->middleware(['head.only', 'company.password']);

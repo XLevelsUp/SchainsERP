@@ -28,8 +28,14 @@ const props = defineProps<{
 }>()
 
 const nameLabel = computed(() => (props.columns.withRole ? 'UserName' : 'Name'))
+const nameHeading = computed(() => (props.columns.withPhone ? `${nameLabel.value} & Phone` : nameLabel.value))
 const columnCount = computed(
-  () => 5 + (props.columns.withPercent ? 1 : 0) + (props.columns.withOrders ? 2 : 0),
+  () =>
+    5 +
+    (props.columns.withPercent ? 1 : 0) +
+    (props.columns.withOrders ? 2 : 0) +
+    (props.columns.withCash ? 1 : 0) -
+    (props.columns.withoutGrams ? 1 : 0),
 )
 const userCount = computed(() => props.sheet.out.count + props.sheet.in.count)
 
@@ -42,9 +48,9 @@ const sections = computed(
 )
 
 const summary = computed(() => [
-  { key: 'out', label: 'OUT', grams: props.sheet.out.grams, purity: props.sheet.out.purity },
-  { key: 'total', label: 'TOTAL', grams: props.sheet.total.grams, purity: props.sheet.total.purity },
-  { key: 'in', label: 'IN', grams: props.sheet.in.grams, purity: props.sheet.in.purity },
+  { key: 'out', label: 'OUT', grams: props.sheet.out.grams, purity: props.sheet.out.purity, cash: props.sheet.out.cash },
+  { key: 'total', label: 'TOTAL', grams: props.sheet.total.grams, purity: props.sheet.total.purity, cash: props.sheet.total.cash },
+  { key: 'in', label: 'IN', grams: props.sheet.in.grams, purity: props.sheet.in.purity, cash: props.sheet.in.cash },
 ])
 
 function shown(value: string | null | undefined, places = 3): string {
@@ -81,11 +87,14 @@ function shown(value: string | null | undefined, places = 3): string {
         >
           {{ tile.label }}
         </div>
-        <div class="mt-1 text-sm tabular-nums text-slate-700">
+        <div v-if="!columns.withoutGrams" class="mt-1 text-sm tabular-nums text-slate-700">
           Grams <span class="font-semibold text-slate-900">{{ shown(tile.grams, places ?? 3) }}</span>
         </div>
-        <div class="text-sm tabular-nums text-slate-700">
+        <div class="text-sm tabular-nums text-slate-700" :class="{ 'mt-1': columns.withoutGrams }">
           Purity <span class="font-semibold text-gold-700">{{ shown(tile.purity, places ?? 3) }}</span>
+        </div>
+        <div v-if="columns.withCash" class="text-sm tabular-nums text-slate-700">
+          Cash Total <span class="font-semibold text-slate-900">{{ shown(tile.cash, 2) }}</span>
         </div>
       </div>
     </div>
@@ -116,9 +125,10 @@ function shown(value: string | null | undefined, places = 3): string {
             <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
               <tr>
                 <th scope="col" class="px-2.5 py-2 text-right">S.No.</th>
-                <th scope="col" class="px-2.5 py-2 text-left">{{ nameLabel }}</th>
-                <th scope="col" class="px-2.5 py-2 text-right">Grams</th>
+                <th scope="col" class="px-2.5 py-2 text-left">{{ nameHeading }}</th>
+                <th v-if="!columns.withoutGrams" scope="col" class="px-2.5 py-2 text-right">Grams</th>
                 <th scope="col" class="px-2.5 py-2 text-right">Purity</th>
+                <th v-if="columns.withCash" scope="col" class="px-2.5 py-2 text-right">Cash Total</th>
                 <th v-if="columns.withPercent" scope="col" class="px-2.5 py-2 text-right">Per(%)</th>
                 <th v-if="columns.withOrders" scope="col" class="px-2.5 py-2 text-right">Order Wgt</th>
                 <th v-if="columns.withOrders" scope="col" class="px-2.5 py-2 text-right">Pcs.</th>
@@ -142,9 +152,15 @@ function shown(value: string | null | undefined, places = 3): string {
                   <span v-if="columns.withRole && !columns.withPercent" class="ml-1 text-[11px] font-normal text-slate-400">
                     {{ row.role_name }}
                   </span>
+                  <div v-if="columns.withPhone && row.phone_no" class="text-xs font-normal tabular-nums text-slate-500">
+                    {{ row.phone_no }}
+                  </div>
                 </td>
-                <td class="px-2.5 py-1.5 text-right tabular-nums">{{ formatBalance(row.grams, places ?? 3) }}</td>
+                <td v-if="!columns.withoutGrams" class="px-2.5 py-1.5 text-right tabular-nums">
+                  {{ formatBalance(row.grams, places ?? 3) }}
+                </td>
                 <td class="px-2.5 py-1.5 text-right tabular-nums">{{ formatBalance(row.purity, places ?? 3) }}</td>
+                <td v-if="columns.withCash" class="px-2.5 py-1.5 text-right tabular-nums">{{ shown(row.cash, 2) }}</td>
                 <td v-if="columns.withPercent" class="px-2.5 py-1.5 text-right tabular-nums text-slate-600">
                   {{ shown(row.percent, percentPlaces ?? 3) }}
                 </td>
@@ -157,8 +173,9 @@ function shown(value: string | null | undefined, places = 3): string {
               <tr>
                 <td class="px-2.5 py-2" />
                 <td class="px-2.5 py-2">Total</td>
-                <td class="px-2.5 py-2 text-right tabular-nums">{{ shown(section.data.grams, 4) }}</td>
+                <td v-if="!columns.withoutGrams" class="px-2.5 py-2 text-right tabular-nums">{{ shown(section.data.grams, 4) }}</td>
                 <td class="px-2.5 py-2 text-right tabular-nums">{{ shown(section.data.purity, 4) }}</td>
+                <td v-if="columns.withCash" class="px-2.5 py-2 text-right tabular-nums">{{ shown(section.data.cash, 2) }}</td>
                 <td v-if="columns.withPercent" class="px-2.5 py-2" />
                 <td v-if="columns.withOrders" class="px-2.5 py-2 text-right tabular-nums">
                   {{ shown(section.data.order_weight, 4) }}
@@ -175,8 +192,13 @@ function shown(value: string | null | undefined, places = 3): string {
     <div class="mt-4 grid gap-3 sm:grid-cols-3" :data-testid="`${testPrefix}-summary-bottom`">
       <div v-for="tile in summary" :key="tile.key" class="rounded-lg bg-white px-4 py-2 text-center text-sm tabular-nums">
         <span class="font-semibold text-slate-700">{{ tile.label }}</span>
-        · Grams <span class="font-semibold text-inflow-700">{{ shown(tile.grams, places ?? 3) }}</span>
+        <template v-if="!columns.withoutGrams">
+          · Grams <span class="font-semibold text-inflow-700">{{ shown(tile.grams, places ?? 3) }}</span>
+        </template>
         · Purity <span class="font-semibold text-gold-700">{{ shown(tile.purity, places ?? 3) }}</span>
+        <template v-if="columns.withCash">
+          · Cash Total <span class="font-semibold text-slate-900">{{ shown(tile.cash, 2) }}</span>
+        </template>
       </div>
     </div>
   </div>

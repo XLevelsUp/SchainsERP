@@ -18,6 +18,9 @@ import type {
   CompleteHistoryResult,
   RolesHistoryResult,
   UserDetailListItem,
+  WastageKind,
+  WastageReportQuery,
+  WastageReportResult,
 } from '@/types'
 
 // Where a report screen gets its data (2026-11-24). The app's screens use
@@ -80,6 +83,7 @@ export interface CompanySheetSource {
 }
 export type CustomersSource = CompanySheetSource
 export type EmployeesSource = CompanySheetSource
+export type RetailersSource = CompanySheetSource
 
 // The Completed History Report (2026-12-02): each load with the special
 // password; the User filter's users.
@@ -94,4 +98,10 @@ export interface ClosingStockSource {
   fetch: (date: string, specialPassword: string) => Promise<ClosingStockResult>
   setPerGramPrice: (date: string, perGramPrice: string, specialPassword: string) => Promise<ClosingStockResult>
   setItemSettings: (date: string, items: ClosingStockItemSetting[], specialPassword: string) => Promise<ClosingStockResult>
+}
+
+// The Wastage Report and the Gold Wastage Report (2026-12-03).
+export interface WastageReportSource {
+  fetch: (kind: WastageKind, query: WastageReportQuery) => Promise<WastageReportResult>
+  loadItems: () => Promise<Item[]>
 }

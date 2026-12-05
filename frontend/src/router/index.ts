@@ -105,6 +105,20 @@ const router = createRouter({
           name: 'id-wise-report',
           component: () => import('@/views/IdWiseReportView.vue'),
         },
+        // The Wastage Report and Gold Wastage Report (2026-12-03): every
+        // entry with wastage, so heads only.
+        {
+          path: 'wastage-report',
+          name: 'wastage-report',
+          meta: { headOnly: true },
+          component: () => import('@/views/WastageReportView.vue'),
+        },
+        {
+          path: 'gold-wastage-report',
+          name: 'gold-wastage-report',
+          meta: { headOnly: true },
+          component: () => import('@/views/GoldWastageReportView.vue'),
+        },
         {
           path: 'one-day-action',
           name: 'one-day-action',
@@ -177,6 +191,13 @@ const router = createRouter({
           name: 'company-employees',
           meta: { headOnly: true },
           component: () => import('@/views/CompanyEmployeesView.vue'),
+        },
+        // Retailers (2026-12-02): every retailer's balance, so heads only.
+        {
+          path: 'company/retailers',
+          name: 'company-retailers',
+          meta: { headOnly: true },
+          component: () => import('@/views/CompanyRetailersView.vue'),
         },
         // The Completed History Report (2026-12-02): every user's, so heads only.
         {

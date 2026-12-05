@@ -35,7 +35,10 @@ use Illuminate\Support\Facades\DB;
  * CUSTOMER role (matched by name), plus each customer's order totals: Order
  * Wgt (order_grand_total) and Pcs. (order_grand_no_of_pcs), as stored on
  * the user. See customers(). The Employees page (2026-12-02) is the sheet
- * for the EMPLOYEE role, figures to 4 decimals. See employees().
+ * for the EMPLOYEE role, figures to 4 decimals. See employees(). The
+ * Retailers page (2026-12-02) is the sheet for the PURCHASE role, with each
+ * retailer's phone and cash balance (rak_cash_balance, cash only, agreed),
+ * sorted by purity. See retailers().
  */
 class RolesHistoryReportService
 {
@@ -74,6 +77,20 @@ class RolesHistoryReportService
     }
 
     /**
+     * The company group's Retailers page (2026-12-02): every PURCHASE-role
+     * user, active or not. Columns as the legacy screen: Name & Phone,
+     * Purity, Cash Total (rak_cash_balance, cash only, agreed), Date. The
+     * side still follows the purity sign; each user's cash counts in the
+     * table they're in. OUT is sorted by purity high -> low, IN low -> high.
+     */
+    public function retailers(): array
+    {
+        $roles = $this->roles(fn ($q) => $q->whereRaw('upper(role) = ?', ['PURCHASE']));
+
+        return $this->sheet($roles, false, 3, true);
+    }
+
+    /**
      * Role names by id (as text). Roles are looked up first and matched as
      * text: user_details.role_id is a varchar and roles.id a bigint, which
      * PostgreSQL won't compare in a join (see HeadUsers). Names are matched
@@ -87,7 +104,7 @@ class RolesHistoryReportService
     }
 
     /** The OUT / IN tables and the totals for these roles' users. */
-    private function sheet($roles, bool $withOrders, int $places = 3): array
+    private function sheet($roles, bool $withOrders, int $places = 3, bool $retail = false): array
     {
         $users = $roles->isEmpty() ? collect() : DB::table('user_details')
             ->where('is_delete', false)
@@ -95,21 +112,21 @@ class RolesHistoryReportService
             ->get([
                 'user_id', 'name', 'user_name', 'category_name', 'role_id',
                 'grams_grand_total', 'purity_grand_total', 'last_txn_date', 'is_outside_vendor',
-                'order_grand_total', 'order_grand_no_of_pcs',
+                'order_grand_total', 'order_grand_no_of_pcs', 'phone_no', 'rak_cash_balance',
             ]);
 
         $sides = ['out' => [], 'in' => []];
         foreach ($users as $user) {
             $user->role_name = $roles[(string) $user->role_id] ?? null;
-            $row = $this->row($user, $withOrders, $places);
+            $row = $this->row($user, $withOrders, $places, $retail);
             $sides[$row['side']][] = $row;
         }
 
-        usort($sides['out'], fn (array $a, array $b) => $this->compare($b, $a) ?: strcmp($a['name'], $b['name']));
-        usort($sides['in'], fn (array $a, array $b) => $this->compare($a, $b) ?: strcmp($a['name'], $b['name']));
+        usort($sides['out'], fn (array $a, array $b) => $this->compare($b, $a, $retail) ?: strcmp($a['name'], $b['name']));
+        usort($sides['in'], fn (array $a, array $b) => $this->compare($a, $b, $retail) ?: strcmp($a['name'], $b['name']));
 
-        $out = $this->section($sides['out'], $withOrders);
-        $in = $this->section($sides['in'], $withOrders);
+        $out = $this->section($sides['out'], $withOrders, $retail);
+        $in = $this->section($sides['in'], $withOrders, $retail);
 
         $total = [
             'grams' => $this->round(bcadd($out['grams_raw'], $in['grams_raw'], self::SCALE), 4),
@@ -119,14 +136,17 @@ class RolesHistoryReportService
             $total['order_weight'] = $this->round(bcadd($out['order_weight_raw'], $in['order_weight_raw'], self::SCALE), 4);
             $total['order_pcs'] = $out['order_pcs'] + $in['order_pcs'];
         }
-        foreach (['grams_raw', 'purity_raw', 'order_weight_raw'] as $key) {
+        if ($retail) {
+            $total['cash'] = $this->round(bcadd($out['cash_raw'], $in['cash_raw'], self::SCALE), 2);
+        }
+        foreach (['grams_raw', 'purity_raw', 'order_weight_raw', 'cash_raw'] as $key) {
             unset($out[$key], $in[$key]);
         }
 
         return ['out' => $out, 'in' => $in, 'total' => $total];
     }
 
-    private function row(object $user, bool $withOrders, int $places): array
+    private function row(object $user, bool $withOrders, int $places, bool $retail = false): array
     {
         $category = strtoupper((string) $user->category_name);
         $grams = $category === 'PURITY' ? null : $this->decimal($user->grams_grand_total);
@@ -162,25 +182,36 @@ class RolesHistoryReportService
                 'order_weight' => $this->round($this->decimal($user->order_grand_total), 3),
                 'order_pcs' => (int) ($user->order_grand_no_of_pcs ?? 0),
             ] : []),
+            ...($retail ? [
+                'phone_no' => $user->phone_no,
+                'cash' => $this->round($this->decimal($user->rak_cash_balance), 2),
+            ] : []),
             // Exact values for the sort and the totals; not sent.
             '_grams' => $grams ?? '0',
             '_purity' => $purity ?? '0',
             '_order_weight' => $this->decimal($user->order_grand_total),
+            '_cash' => $this->decimal($user->rak_cash_balance),
         ];
     }
 
-    private function compare(array $a, array $b): int
+    private function compare(array $a, array $b, bool $byPurity = false): int
     {
+        if ($byPurity) {
+            return bccomp($a['_purity'], $b['_purity'], self::SCALE);
+        }
+
         return bccomp($a['_grams'], $b['_grams'], self::SCALE) ?: bccomp($a['_purity'], $b['_purity'], self::SCALE);
     }
 
-    private function section(array $rows, bool $withOrders): array
+    private function section(array $rows, bool $withOrders, bool $retail = false): array
     {
         $grams = '0';
         $purity = '0';
         $orderWeight = '0';
         $orderPcs = 0;
+        $cash = '0';
         foreach ($rows as $row) {
+            $cash = bcadd($cash, $row['_cash'], self::SCALE);
             $grams = bcadd($grams, $row['_grams'], self::SCALE);
             $purity = bcadd($purity, $row['_purity'], self::SCALE);
             $orderWeight = bcadd($orderWeight, $row['_order_weight'], self::SCALE);
@@ -189,7 +220,7 @@ class RolesHistoryReportService
 
         return [
             'rows' => array_map(function (array $row) {
-                unset($row['side'], $row['_grams'], $row['_purity'], $row['_order_weight']);
+                unset($row['side'], $row['_grams'], $row['_purity'], $row['_order_weight'], $row['_cash']);
 
                 return $row;
             }, $rows),
@@ -197,7 +228,9 @@ class RolesHistoryReportService
             'grams' => $this->round($grams, 4),
             'purity' => $this->round($purity, 4),
             ...($withOrders ? ['order_weight' => $this->round($orderWeight, 4), 'order_pcs' => $orderPcs] : []),
+            ...($retail ? ['cash' => $this->round($cash, 2)] : []),
             'grams_raw' => $grams,
+            'cash_raw' => $cash,
             'purity_raw' => $purity,
             'order_weight_raw' => $orderWeight,
         ];

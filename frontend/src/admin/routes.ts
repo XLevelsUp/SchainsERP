@@ -50,6 +50,17 @@ export const adminRoutes: RouteRecordRaw[] = [
         component: () => import('./views/reports/AdminReportPage.vue'),
         props: { report },
       })),
+      // The Wastage Report and Gold Wastage Report (2026-12-03).
+      {
+        path: 'wastage-report',
+        name: 'admin-wastage-report',
+        component: () => import('./views/reports/AdminWastageReportPage.vue'),
+      },
+      {
+        path: 'gold-wastage-report',
+        name: 'admin-gold-wastage-report',
+        component: () => import('./views/reports/AdminGoldWastageReportPage.vue'),
+      },
       { path: 'items', name: 'admin-items', component: () => import('./views/ItemsView.vue') },
       {
         path: 'customer-touch',
@@ -73,6 +84,12 @@ export const adminRoutes: RouteRecordRaw[] = [
         path: 'company/employees',
         name: 'admin-company-employees',
         component: () => import('./views/reports/AdminEmployeesPage.vue'),
+      },
+      // Retailers (2026-12-02): every retailer's balance.
+      {
+        path: 'company/retailers',
+        name: 'admin-company-retailers',
+        component: () => import('./views/reports/AdminRetailersPage.vue'),
       },
       // The Completed History Report (2026-12-02): every user's records.
       {

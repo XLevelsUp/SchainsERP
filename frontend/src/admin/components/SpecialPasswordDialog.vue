@@ -66,8 +66,7 @@ function cancel() {
         id="special_password_confirm"
         v-model="password"
         label="Special password"
-        type="password"
-        autocomplete="off"
+        secret
         required
         :error="localError || error"
       />

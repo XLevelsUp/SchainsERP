@@ -27,7 +27,8 @@ import {
 import { todayDateInputValue } from '@/lib/date'
 import { downloadCsv } from '@/lib/rolesHistory'
 import type { ClosingStockSource } from '@/lib/reportSources'
-import type { ClosingStockItemSetting, ClosingStockPendingLine, ClosingStockResult } from '@/types'
+import { wastagePath } from '@/lib/wastageReport'
+import type { ClosingStockItemSetting, ClosingStockPendingLine, ClosingStockResult, WastageKind } from '@/types'
 
 /*
 |--------------------------------------------------------------------------
@@ -164,6 +165,10 @@ function expenseLink(day: string): RouteLocationRaw | null {
   // The console has no cash transactions page.
   return isConsole.value ? null : { path: '/cash-transactions-report', query: { type: 'EXPENSE', from_date: day, to_date: day } }
 }
+// The Wastage Report / Gold Wastage Report on the day (2026-12-03).
+function wastageLink(kind: WastageKind, day: string): RouteLocationRaw {
+  return { path: wastagePath(kind, base.value), query: { from_date: day, to_date: day } }
+}
 function completeHistoryLink(day: string): RouteLocationRaw {
   return { path: `${base.value}/company/completed-history`, query: { date: day } }
 }
@@ -235,8 +240,8 @@ onMounted(() => run({ kind: 'load' }))
         class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
         data-testid="cs-pending-note"
       >
-        Still to come: Daily Wastage and Daily Gold Wastage (with the Wastage Report pages), Stone Stock, Gms Stone Out,
-        the fifth Answer term, and Save Page / Add Initial Stock. Until then they count as 0, so Prev Day Stock is 0.
+        Still to come: Stone Stock, Gms Stone Out, the fifth Answer term, and Save Page / Add Initial Stock. Until
+        then they count as 0, so Prev Day Stock is 0.
       </div>
       <p
         v-if="!r.per_gram_price"
@@ -256,18 +261,26 @@ onMounted(() => run({ kind: 'load' }))
             <tbody class="divide-y divide-slate-100">
               <tr>
                 <th scope="row" class="w-1/3 px-3 py-2 text-left font-medium text-slate-700">Daily Wastage</th>
-                <td class="px-3 py-2 tabular-nums">
+                <td class="px-3 py-2 tabular-nums" data-testid="cs-daily-wastage">
                   {{ pendingText(r.closing.daily_wastage) }}
-                  <span class="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">pending</span>
-                  <Info class="ml-1 inline h-4 w-4 text-slate-300" aria-label="Wastage Report (coming soon)" />
+                  <RouterLink
+                    :to="wastageLink('fitem', r.date)"
+                    class="ml-1 inline-flex align-middle text-sky-600 hover:text-sky-800"
+                    title="The day's Wastage Report"
+                    aria-label="Open the day's Wastage Report"
+                  ><Info class="h-4 w-4" /></RouterLink>
                 </td>
               </tr>
               <tr>
                 <th scope="row" class="px-3 py-2 text-left font-medium text-slate-700">Daily Gold Wastage</th>
-                <td class="px-3 py-2 tabular-nums">
+                <td class="px-3 py-2 tabular-nums" data-testid="cs-daily-gold-wastage">
                   {{ pendingText(r.closing.daily_gold_wastage) }}
-                  <span class="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">pending</span>
-                  <Info class="ml-1 inline h-4 w-4 text-slate-300" aria-label="Gold Wastage Report (coming soon)" />
+                  <RouterLink
+                    :to="wastageLink('gold', r.date)"
+                    class="ml-1 inline-flex align-middle text-sky-600 hover:text-sky-800"
+                    title="The day's Gold Wastage Report (GOLD)"
+                    aria-label="Open the day's Gold Wastage Report"
+                  ><Info class="h-4 w-4" /></RouterLink>
                 </td>
               </tr>
               <tr>

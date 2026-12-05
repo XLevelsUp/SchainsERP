@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Validator;
  * because it lists everyone's balances (BalanceVisibility); the console's
  * is AdminReportController::rolesHistory. Both use this respond(). The
  * Customers and Employees pages (2026-12-02) are the same sheet for the
- * CUSTOMER and EMPLOYEE roles.
+ * CUSTOMER and EMPLOYEE roles, and Retailers the PURCHASE role.
  */
 class RolesHistoryReportController extends Controller
 {
@@ -34,6 +34,17 @@ class RolesHistoryReportController extends Controller
     public function employees(Request $request, RolesHistoryReportService $reports): JsonResponse
     {
         return self::respondEmployees($request, $reports);
+    }
+
+    /** The company group's Retailers page (2026-12-02): the PURCHASE role, with phone and cash. */
+    public function retailers(Request $request, RolesHistoryReportService $reports): JsonResponse
+    {
+        return self::respondRetailers($request, $reports);
+    }
+
+    public static function respondRetailers(Request $request, RolesHistoryReportService $reports): JsonResponse
+    {
+        return self::sheet($request, 'Retailers fetched successfully.', fn () => $reports->retailers());
     }
 
     public static function respondCustomers(Request $request, RolesHistoryReportService $reports): JsonResponse

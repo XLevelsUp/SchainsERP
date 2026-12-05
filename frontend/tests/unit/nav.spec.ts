@@ -44,6 +44,16 @@ describe('the side menus (2026-11-24)', () => {
     )
   })
 
+  it('shows the Wastage Reports under More to heads only (2026-12-03)', () => {
+    const more = (isHead: boolean) => {
+      const found = visibleNavItems(buildNavItems('X'), () => true, isHead).find((i) => i.type === 'group' && i.label === 'More')
+      return found && found.type === 'group' ? found.children.map((c) => c.to) : []
+    }
+    expect(more(true)).toEqual(expect.arrayContaining(['/wastage-report', '/gold-wastage-report']))
+    expect(more(false)).not.toContain('/wastage-report')
+    expect(more(false)).not.toContain('/gold-wastage-report')
+  })
+
   it('no longer offers Items in the app', () => {
     const more = group(buildNavItems('X'), 'More')
     expect(more.children.map((c) => c.to)).not.toContain('/items')
@@ -85,6 +95,8 @@ describe('the side menus (2026-11-24)', () => {
       'Item Change History',
       'Consolidated Report',
       'Items OB CB',
+      'Wastage Report',
+      'Gold Wastage Report',
       'NIHAA JEWELS',
       'Customer Touch',
       'Items',
@@ -121,7 +133,8 @@ describe('Roles History (2026-12-01)', () => {
       'Completed History Report',
       'Closing Stock',
     ])
-    expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true, false))).toEqual(['Retailers', 'Customer FITEM'])
+    // Retailers too (2026-12-02): every retailer's balance.
+    expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true, false))).toEqual(['Customer FITEM'])
     // Left out, isHead counts as false.
     expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true))).not.toContain('Roles History')
   })

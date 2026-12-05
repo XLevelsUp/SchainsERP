@@ -1247,8 +1247,7 @@ const errorFor = (prefix: string) =>
               id="user_special_password"
               v-model="specialPassword"
               label="Special password"
-              type="password"
-              autocomplete="off"
+              secret
               :placeholder="sendsHeads ? 'Required to assign heads' : 'Required for the opening balances'"
               required
               :error="fieldErrors.special_password"

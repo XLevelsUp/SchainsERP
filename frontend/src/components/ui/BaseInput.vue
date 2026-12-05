@@ -34,6 +34,12 @@ const props = withDefaults(
     // Opt-in filter for what the field keeps as the user types or pastes,
     // e.g. phoneDigits (lib/phone.ts). Characters it drops never show.
     sanitize?: (value: string) => string
+    // A second password typed to confirm an action (the special password,
+    // 2026-12-05). Masked like a password, but not a password field, so the
+    // browser and password managers don't offer to save it as the login
+    // password or fill it in. Browsers that can't mask a text field
+    // (no -webkit-text-security) fall back to a password field.
+    secret?: boolean
   }>(),
   {
     modelValue: '',
@@ -49,6 +55,7 @@ const props = withDefaults(
     step: undefined,
     clearable: false,
     sanitize: undefined,
+    secret: false,
   },
 )
 
@@ -66,6 +73,30 @@ function handleInput(event: Event) {
     if (kept !== el.value) el.value = kept
   }
   emit('update:modelValue', el.value)
+}
+
+const masksText = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('-webkit-text-security', 'disc')
+
+const effectiveType = computed(() => (props.secret ? (masksText ? 'text' : 'password') : props.type))
+const effectiveAutocomplete = computed(() => (props.secret ? (masksText ? 'off' : 'new-password') : props.autocomplete))
+// Tell the common password managers to leave a secret field alone.
+const secretAttrs = computed(() =>
+  props.secret
+    ? {
+        'data-lpignore': 'true',
+        'data-1p-ignore': 'true',
+        'data-bwignore': 'true',
+        'data-form-type': 'other',
+        spellcheck: false,
+        autocapitalize: 'off',
+        autocorrect: 'off',
+      }
+    : {},
+)
+
+// A secret can't be copied out of the field as plain text.
+function blockCopy(event: Event) {
+  if (props.secret) event.preventDefault()
 }
 
 const effectiveStep = computed(() => props.step ?? (props.type === 'number' ? '0.001' : undefined))
@@ -100,23 +131,26 @@ const showClear = computed(
       />
       <input
         :id="id"
-        :type="type"
+        :type="effectiveType"
         :value="modelValue"
         :placeholder="placeholder"
         :required="required"
-        :autocomplete="autocomplete"
+        :autocomplete="effectiveAutocomplete"
         :step="effectiveStep"
-        v-bind="$attrs"
+        v-bind="{ ...secretAttrs, ...$attrs }"
         class="w-full rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
         :class="[
           error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20' : '',
           size === 'sm' ? 'px-2.5 py-1.5' : 'px-3 py-2',
           icon ? (size === 'sm' ? 'pl-8' : 'pl-9') : '',
           showClear ? (size === 'sm' ? 'pr-7' : 'pr-9') : '',
+          secret ? 'secret-input' : '',
         ]"
         :aria-invalid="Boolean(error)"
         :aria-describedby="error && id ? `${id}-error` : undefined"
         @input="handleInput"
+        @copy="blockCopy"
+        @cut="blockCopy"
       />
       <button
         v-if="showClear"
@@ -132,3 +166,9 @@ const showClear = computed(
     <p v-if="error" :id="id ? `${id}-error` : undefined" class="text-sm text-red-600">{{ error }}</p>
   </div>
 </template>
+
+<style scoped>
+.secret-input {
+  -webkit-text-security: disc;
+}
+</style>

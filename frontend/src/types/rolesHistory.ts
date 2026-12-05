@@ -21,6 +21,9 @@ export interface BalanceSheetRow {
   // Customers only: the stored order totals (Order Wgt, Pcs.).
   order_weight?: string
   order_pcs?: number
+  // Retailers only (2026-12-02): the phone and the cash balance (2 decimals).
+  phone_no?: string | null
+  cash?: string
 }
 
 export interface BalanceSheetSection {
@@ -30,12 +33,13 @@ export interface BalanceSheetSection {
   purity: string
   order_weight?: string
   order_pcs?: number
+  cash?: string
 }
 
 export interface BalanceSheet {
   out: BalanceSheetSection
   in: BalanceSheetSection
-  total: { grams: string; purity: string; order_weight?: string; order_pcs?: number }
+  total: { grams: string; purity: string; order_weight?: string; order_pcs?: number; cash?: string }
 }
 
 export interface RolesHistoryResult extends BalanceSheet {
@@ -47,6 +51,9 @@ export type CustomersResult = BalanceSheet
 
 /** The Employees page (2026-12-02): the EMPLOYEE role, figures to 4 decimals. */
 export type EmployeesResult = BalanceSheet
+
+/** The Retailers page (2026-12-02): the PURCHASE role, with phone and cash, sorted by purity. */
+export type RetailersResult = BalanceSheet
 
 // The Roles History names, kept for its callers.
 export type RolesHistoryRow = BalanceSheetRow

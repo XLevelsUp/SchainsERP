@@ -337,8 +337,7 @@ onMounted(async () => {
           id="head_mapping_special_password"
           v-model="specialPassword"
           label="Special password"
-          type="password"
-          autocomplete="off"
+          secret
           placeholder="Required to assign heads"
           required
           :error="specialPasswordError"

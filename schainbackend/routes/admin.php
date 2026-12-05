@@ -154,6 +154,12 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
         Route::get('employees', [AdminReportController::class, 'employees'])
             ->middleware('special.password')
             ->name('employees');
+        // The Wastage Report and Gold Wastage Report (2026-12-03): no special password.
+        Route::get('wastage', [AdminReportController::class, 'wastage'])->name('wastage');
+        Route::get('gold-wastage', [AdminReportController::class, 'goldWastage'])->name('gold-wastage');
+        Route::get('retailers', [AdminReportController::class, 'retailers'])
+            ->middleware('special.password')
+            ->name('retailers');
         // The Completed History Report (2026-12-02): same rules.
         Route::get('complete-history', [AdminReportController::class, 'completeHistory'])
             ->middleware('special.password')

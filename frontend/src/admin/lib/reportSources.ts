@@ -10,12 +10,15 @@ import type {
   RolesHistorySource,
   CustomersSource,
   EmployeesSource,
+  RetailersSource,
   CompleteHistorySource,
   ClosingStockSource,
+  WastageReportSource,
 } from '@/lib/reportSources'
+import { createWastageReportApi } from '@/lib/wastageReport'
 import { createClosingStockApi } from '@/lib/closingStock'
 import { createCompleteHistoryApi } from '@/lib/completeHistory'
-import { createCustomersReportApi, createEmployeesReportApi, createRolesHistoryApi } from '@/lib/rolesHistory'
+import { createCustomersReportApi, createEmployeesReportApi, createRetailersReportApi, createRolesHistoryApi } from '@/lib/rolesHistory'
 import { adminApi } from './adminApi'
 import { itemsApi, rolesApi, userDetailsApi } from './resources'
 import { adminItemHistoryApi, adminOneDayActionApi, adminStockReportsApi } from './reportsApi'
@@ -74,6 +77,11 @@ export const adminEmployeesSource: EmployeesSource = {
   fetch: createEmployeesReportApi(adminApi, '/reports').get,
 }
 
+// The company group's Retailers page (2026-12-02).
+export const adminRetailersSource: RetailersSource = {
+  fetch: createRetailersReportApi(adminApi, '/reports').get,
+}
+
 // The Completed History Report (2026-12-02): every user's.
 export const adminCompleteHistorySource: CompleteHistorySource = {
   fetch: createCompleteHistoryApi(adminApi, '/reports').get,
@@ -112,4 +120,10 @@ export function useReportHeads() {
 
   onMounted(load)
   return { heads, error, reload: load }
+}
+
+// The Wastage Report and the Gold Wastage Report (2026-12-03): every entry.
+export const adminWastageSource: WastageReportSource = {
+  fetch: createWastageReportApi(adminApi, '/reports').get,
+  loadItems: lookups.loadItems,
 }

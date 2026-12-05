@@ -7,6 +7,8 @@ import {
   expectOneDayActionPage,
   expectCustomersPage,
   expectEmployeesPage,
+  expectRetailersPage,
+  expectWastagePage,
   expectCompletedHistoryPage,
   expectClosingStockPage,
   expectRolesHistoryPage,
@@ -299,7 +301,7 @@ test.describe('signed in', () => {
     const top = (await sidebar.locator(':scope > a, :scope > div > button').allInnerTexts()).map((t) => t.trim())
     expect(top).toEqual([
       'Roles', 'Phone Book', 'Users', 'ID Wise', 'One Day Action Report', 'Item Conversion Group History',
-      'Item Change History', 'Consolidated Report', 'Items OB CB',
+      'Item Change History', 'Consolidated Report', 'Items OB CB', 'Wastage Report', 'Gold Wastage Report',
       'NIHAA JEWELS', 'Customer Touch', 'Items', 'Salary', 'Head Employee Mappings', 'My account',
     ])
 
@@ -308,16 +310,17 @@ test.describe('signed in', () => {
       await expect(sidebar.getByRole('link', { name, exact: true })).toBeVisible()
     }
     // Every company page asks for the special password on opening (2026-12-02).
-    await sidebar.getByRole('link', { name: 'Retailers', exact: true }).click()
-    await expect(page.getByTestId('company-locked').getByRole('heading', { name: 'Retailers' })).toBeVisible()
+    await sidebar.getByRole('link', { name: 'Customer FITEM', exact: true }).click()
+    await expect(page.getByTestId('company-locked').getByRole('heading', { name: 'Customer FITEM' })).toBeVisible()
     await shot(page, testInfo, 'admin-company-password-prompt')
     if (await answerCompanyPrompt(page)) await expect(page.getByText("This page isn't built yet.")).toBeVisible()
     else await expect(page.getByText("This page isn't built yet.")).toHaveCount(0)
     await shot(page, testInfo, 'admin-menu')
-    // Moving to another company page asks again.
-    await sidebar.getByRole('link', { name: 'Customer FITEM', exact: true }).click()
-    await expect(page.getByRole('dialog').getByLabel(/special password/i)).toBeVisible()
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    // Moving to another company page asks again: Retailers (built 2026-12-02).
+    await sidebar.getByRole('link', { name: 'Retailers', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/company\/retailers$/)
+    await expectRetailersPage(page)
+    await shot(page, testInfo, 'admin-retailers')
 
     // Roles History is built (2026-12-01): every user's balance.
     await sidebar.getByRole('link', { name: 'Roles History' }).click()
@@ -375,6 +378,16 @@ test.describe('signed in', () => {
     await expect(page.getByRole('heading', { name: 'Consolidated Report' })).toBeVisible()
     await expect(page.getByText('Outward movements').first()).toBeVisible()
     await shot(page, testInfo, 'admin-consolidated')
+
+    // The Wastage Reports (2026-12-03): every entry with wastage.
+    await sidebar.getByRole('link', { name: 'Wastage Report', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/wastage-report$/)
+    await expectWastagePage(page, 'fitem')
+    await shot(page, testInfo, 'admin-wastage')
+    await sidebar.getByRole('link', { name: 'Gold Wastage Report', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/gold-wastage-report$/)
+    await expectWastagePage(page, 'gold')
+    await shot(page, testInfo, 'admin-gold-wastage')
 
     await sidebar.getByRole('link', { name: 'One Day Action Report' }).click()
     await expect(page.getByRole('heading', { name: 'One Day Action Report' })).toBeVisible()
@@ -501,6 +514,14 @@ test.describe('signed in', () => {
     await expect(dialog.getByText('Deactivate role')).toBeVisible()
     await expect(dialog.getByText(/Users with this role can't sign in/)).toBeVisible()
     await expect(dialog.getByLabel(/special password/i)).toBeVisible()
+    // Masked, but not a password field: the browser mustn't offer to save it
+    // as the login password (2026-12-05).
+    const secret = dialog.getByLabel(/special password/i)
+    await expect(secret).toHaveAttribute('type', 'text')
+    await expect(secret).toHaveAttribute('autocomplete', 'off')
+    await secret.fill('typed-secret')
+    expect(await secret.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security'))).toBe('disc')
+    await expect(dialog.locator('input[type="password"]')).toHaveCount(0)
     await shot(page, testInfo, 'admin-roles-status-confirm')
 
     await dialog.getByRole('button', { name: 'Cancel' }).click()

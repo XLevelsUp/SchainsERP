@@ -170,8 +170,7 @@ async function saveSpecialPassword() {
             id="current_special_password"
             v-model="specialForm.current_special_password"
             label="Current special password"
-            type="password"
-            autocomplete="off"
+            secret
             required
             :error="specialErrors.current_special_password"
           />
@@ -179,8 +178,7 @@ async function saveSpecialPassword() {
             id="new_special_password"
             v-model="specialForm.special_password"
             label="New special password"
-            type="password"
-            autocomplete="off"
+            secret
             required
             :error="specialErrors.special_password"
           />
@@ -188,8 +186,7 @@ async function saveSpecialPassword() {
             id="new_special_password_confirmation"
             v-model="specialForm.special_password_confirmation"
             label="Confirm new special password"
-            type="password"
-            autocomplete="off"
+            secret
             required
             :error="specialErrors.special_password_confirmation"
           />

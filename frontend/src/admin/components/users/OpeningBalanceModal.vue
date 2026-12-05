@@ -113,8 +113,7 @@ function handleSave() {
           id="ob_special_password"
           v-model="specialPassword"
           label="Special password"
-          type="password"
-          autocomplete="off"
+          secret
           required
           :error="passwordError"
         />

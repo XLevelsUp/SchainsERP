@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\DB;
  * changes a balance.
  *
  * Closing Stock section (pure gold):
- *  - Daily Wastage, Daily Gold Wastage: 0 and pending until the Wastage
- *    Report pages are built; the lines will read the same rule (agreed).
+ *  - Daily Wastage, Daily Gold Wastage (2026-12-03): the day's Wastage
+ *    Report / Gold Wastage Report (GOLD item) TOTAL wastage purity, grams in
+ *    brackets (WastageReportService::dailyLine).
  *  - Per Day Expense: the day's EXPENSE cash entries (every head, every
  *    category), as Cash Transaction History filtered to EXPENSE shows them.
  *  - Per Day Salary: per_day_salary of every active salary person.
@@ -55,6 +56,10 @@ class ClosingStockReportService
 
     /** Roles listed first, as on the legacy screen; the rest follow by id. */
     private const ROLE_ORDER = ['HEAD', 'EMPLOYEE', 'CUSTOMER'];
+
+    public function __construct(private readonly WastageReportService $wastage)
+    {
+    }
 
     public function report(string $date): array
     {
@@ -112,8 +117,12 @@ class ClosingStockReportService
         $cashPurity = $rate === null ? null : $this->round(bcdiv(bcadd($expense, $salary, self::SCALE), $rate, self::SCALE), 3);
         $total = $cashPurity === null ? null : $this->round(bcadd($cashPurity, $complete, self::SCALE), 3);
 
+        $day = $from->toDateString();
+        $dailyWastage = $this->wastage->dailyLine('fitem', $day);
+        $dailyGoldWastage = $this->wastage->dailyLine('gold', $day);
+
         // The fifth term of the legacy Answer is still to come (pending).
-        $terms = [$pending['purity'], $pending['purity'], $pending['purity'], $pending['purity'], '0.000'];
+        $terms = [$dailyWastage['purity'], $dailyGoldWastage['purity'], $pending['purity'], $pending['purity'], '0.000'];
         $wastage = $this->round(array_reduce($terms, fn ($sum, $t) => bcadd($sum, $t, self::SCALE), '0'), 3);
         $answer = $total === null ? null : $this->round(bcsub($wastage, $total, self::SCALE), 3);
 
@@ -121,8 +130,8 @@ class ClosingStockReportService
         $closingStock = $answer === null ? null : $this->round(bcadd($prev, $answer, self::SCALE), 3);
 
         return [
-            'daily_wastage' => $pending,
-            'daily_gold_wastage' => $pending,
+            'daily_wastage' => $dailyWastage,
+            'daily_gold_wastage' => $dailyGoldWastage,
             'per_day_expense' => $this->round($expense, 2),
             'per_day_salary' => $this->round($salary, 2),
             'stone_stock' => $pending,

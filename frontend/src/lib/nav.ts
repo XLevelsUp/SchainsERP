@@ -29,6 +29,7 @@ import {
   Repeat,
   ClipboardCheck,
   Scale,
+  Droplets,
 } from 'lucide-vue-next'
 import type { AppPermission } from '@/types'
 import type { NavGroup, NavItem, NavLink } from '@/types/nav'
@@ -62,7 +63,8 @@ export const COMPANY_PAGES = [
   { slug: 'roles-history', label: 'Roles History', icon: History, headOnly: true },
   { slug: 'customers', label: 'Customers', icon: Users, headOnly: true },
   { slug: 'employees', label: 'Employees', icon: UserRound, headOnly: true },
-  { slug: 'retailers', label: 'Retailers', icon: Store },
+  // 2026-12-02: every retailer's (PURCHASE role) balance, so heads only in the app.
+  { slug: 'retailers', label: 'Retailers', icon: Store, headOnly: true },
   { slug: 'customer-fitem', label: 'Customer FITEM', icon: Package },
   // 2026-12-02: a new page in the group, every user's records (heads only in the app).
   { slug: 'completed-history', label: 'Completed History Report', icon: ClipboardCheck, headOnly: true },
@@ -88,8 +90,8 @@ export function companyGroup(companyName: string, base: '' | '/admin'): NavGroup
   }
 }
 
-/** The company pages still waiting for their screens (Customers, Employees built 2026-12-02). */
-const BUILT_COMPANY_PAGES: readonly string[] = ['roles-history', 'customers', 'employees', 'completed-history', 'closing-stock']
+/** The company pages still waiting for their screens (Customers, Employees, Retailers built 2026-12-02). */
+const BUILT_COMPANY_PAGES: readonly string[] = ['roles-history', 'customers', 'employees', 'retailers', 'completed-history', 'closing-stock']
 export const COMING_SOON_PAGES = COMPANY_PAGES.filter((p) => !BUILT_COMPANY_PAGES.includes(p.slug))
 
 /**
@@ -152,6 +154,9 @@ export function buildNavItems(companyName: string): NavItem[] {
         { type: 'link', label: 'Gold To Cash', to: '/gold-to-cash', icon: CircleDollarSign },
         { type: 'link', label: 'Stock Auto Entry', to: '/stock-auto-entry', icon: ArrowLeftRight },
         { type: 'link', label: 'Cash Transactions Report', to: '/cash-transactions-report', icon: ChartBar },
+        // 2026-12-03: every entry with wastage, so heads only.
+        { type: 'link', label: 'Wastage Report', to: '/wastage-report', icon: Droplets, headOnly: true },
+        { type: 'link', label: 'Gold Wastage Report', to: '/gold-wastage-report', icon: Droplets, headOnly: true },
         { type: 'link', label: 'Metal Live', to: '/metal-live', icon: Activity },
         { type: 'link', label: 'Daywise Grand', to: '/daywise-grand', icon: CalendarRange },
         { type: 'link', label: 'Orders', to: '/orders', icon: ClipboardList },

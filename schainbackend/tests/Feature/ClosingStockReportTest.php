@@ -188,8 +188,10 @@ class ClosingStockReportTest extends TestCase
         $this->assertSame('0.250', $closing['complete_history_purity']);
         $this->assertSame('0.587', $closing['cash_purity']);
         $this->assertSame('0.837', $closing['total']);
-        // Wastage, stone and the fifth term are pending (0): Answer = 0 - Total.
-        $this->assertTrue($closing['daily_wastage']['pending']);
+        // No wastage entries here (WastageReportTest covers them); stone and
+        // the fifth term are pending (0): Answer = 0 - Total.
+        $this->assertSame(['purity' => '0.000', 'grams' => '0.000', 'pending' => false], $closing['daily_wastage']);
+        $this->assertTrue($closing['stone_stock']['pending']);
         $this->assertSame('-0.837', $closing['answer']);
         $this->assertSame('0.000', $closing['prev_day_stock']);
         $this->assertSame('-0.837', $closing['closing_stock']);

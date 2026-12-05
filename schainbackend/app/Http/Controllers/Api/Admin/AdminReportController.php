@@ -124,6 +124,24 @@ class AdminReportController extends Controller
         return RolesHistoryReportController::respondEmployees($request, $rolesHistory);
     }
 
+    /** The Wastage Report (2026-12-03): every FITEM entry with wastage. */
+    public function wastage(Request $request, \App\Services\WastageReportService $reports): JsonResponse
+    {
+        return \App\Http\Controllers\Api\WastageReportController::respond($request, $reports, 'fitem');
+    }
+
+    /** The Gold Wastage Report (2026-12-03): every other item's entries with wastage. */
+    public function goldWastage(Request $request, \App\Services\WastageReportService $reports): JsonResponse
+    {
+        return \App\Http\Controllers\Api\WastageReportController::respond($request, $reports, 'gold');
+    }
+
+    /** The company group's Retailers page (2026-12-02): the PURCHASE role. */
+    public function retailers(Request $request, RolesHistoryReportService $rolesHistory): JsonResponse
+    {
+        return RolesHistoryReportController::respondRetailers($request, $rolesHistory);
+    }
+
     /** The Completed History Report (2026-12-02): every user's, with the User / date filters. */
     public function completeHistory(Request $request, \App\Services\CompleteHistoryReportService $reports): JsonResponse
     {
