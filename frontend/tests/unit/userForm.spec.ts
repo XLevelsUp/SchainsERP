@@ -10,13 +10,14 @@ import {
   sameIds,
   userToForm,
 } from '@/admin/lib/userForm'
-import { profileForRole, profileHas } from '@/admin/lib/userFormProfiles'
+import { profileForRole, profileHas, roleOffered } from '@/admin/lib/userFormProfiles'
 import type { UserDetail, UserFormProfile, UserFormProfileCatalog } from '@/types'
 
 const profile = (role: string, sections: UserFormProfile['sections'], extra: Partial<UserFormProfile> = {}) =>
   ({
     role,
     is_default: false,
+    assignable: true,
     lock_role_on_edit: false,
     signs_in: true,
     default_category: null,
@@ -34,6 +35,7 @@ const catalog: UserFormProfileCatalog = {
   default: {
     role: null,
     is_default: true,
+    assignable: true,
     lock_role_on_edit: false,
     signs_in: true,
     default_category: null,
@@ -45,7 +47,7 @@ const catalog: UserFormProfileCatalog = {
   },
   by_role_id: {
     '3': profile('HEAD', ['head_users', 'salary']),
-    '7': profile('ADMIN', ['heads'], { lock_role_on_edit: true }),
+    '7': profile('ADMIN', ['heads'], { lock_role_on_edit: true, assignable: false }),
     '1': profile('CUSTOMER', ['heads', 'items'], {
       signs_in: false,
       default_category: 'PURITY',
@@ -53,6 +55,17 @@ const catalog: UserFormProfileCatalog = {
     }),
   },
 }
+
+describe('the Role dropdown', () => {
+  it('never offers ADMIN for a new user or a role change, but keeps it for a user who has it', () => {
+    expect(roleOffered(catalog, '7', null)).toBe(false)
+    expect(roleOffered(catalog, '7', '3')).toBe(false)
+    expect(roleOffered(catalog, '7', '7')).toBe(true)
+    expect(roleOffered(catalog, '3', null)).toBe(true)
+    // A role the catalog doesn't know gets the default profile: offered.
+    expect(roleOffered(catalog, '99', null)).toBe(true)
+  })
+})
 
 describe('the CUSTOMER profile', () => {
   it("carries the customer's defaults and no sign-in; other roles sign in", () => {

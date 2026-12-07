@@ -8,8 +8,10 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Creates an admin console account. There is deliberately no screen for
- * this: admins manage users, so whoever runs the server creates admins.
+ * Creates THE admin console account. The admin is a single person, the top
+ * of the hierarchy (admin > heads > employees, customers, salary, purchase),
+ * so this refuses once an admin exists. There is deliberately no screen for
+ * it: whoever runs the server creates the admin.
  *
  *   php artisan admin:create admin --name="Office Admin"
  *
@@ -34,6 +36,12 @@ class CreateAdmin extends Command
         }
         if (Admin::where('user_name', $userName)->exists()) {
             $this->error("An admin named \"{$userName}\" already exists. Use admin:reset-password to change its passwords.");
+            return self::FAILURE;
+        }
+        // The admin is one person, the top of the hierarchy (agreed
+        // 2026-12-05): a second console account is refused.
+        if (($existing = Admin::orderBy('id')->value('user_name')) !== null) {
+            $this->error("The admin already exists (\"{$existing}\"); there is only one. Use admin:reset-password to change its passwords.");
             return self::FAILURE;
         }
 

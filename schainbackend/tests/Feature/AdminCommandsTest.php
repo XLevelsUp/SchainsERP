@@ -44,6 +44,16 @@ class AdminCommandsTest extends TestCase
         $this->artisan('admin:create', ['user_name' => 'taken'])->assertFailed();
     }
 
+    public function test_admin_create_refuses_a_second_admin(): void
+    {
+        // The admin is a single person (agreed 2026-12-05).
+        $this->makeAdmin('admin');
+        $this->artisan('admin:create', ['user_name' => 'office'])
+            ->expectsOutputToContain('there is only one')
+            ->assertFailed();
+        $this->assertSame(1, Admin::count());
+    }
+
     public function test_reset_password_replaces_the_special_password_and_signs_out(): void
     {
         $admin = $this->makeAdmin('office');

@@ -220,6 +220,7 @@ export const ROLE_ONLY_SECTIONS: UserFormSection[] = ['head_users', 'additional_
 export const FULL_USER_FORM_PROFILE: UserFormProfile = {
   role: null,
   is_default: true,
+  assignable: true,
   lock_role_on_edit: false,
   signs_in: true,
   default_category: null,

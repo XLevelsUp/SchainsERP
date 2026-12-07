@@ -49,6 +49,25 @@ class ApplyUserFormProfile
         }
 
         $profile = UserFormProfiles::forRoleId($roleId);
+
+        // No user is created with, or moved to, a role nobody may be given
+        // (ADMIN: the admin is the single console login). A user already
+        // holding it can still be edited.
+        if (!$profile['assignable']) {
+            $currentRoleId = $request->route('user_detail')
+                ? UserDetail::where('user_id', $request->route('user_detail'))->value('role_id')
+                : null;
+            if ($currentRoleId === null || (int) $currentRoleId !== (int) $roleId) {
+                $message = 'The admin is the console login; no user can be given the ' . $profile['role'] . ' role.';
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $message,
+                    'errors' => ['role_id' => [$message]],
+                ], 422);
+            }
+        }
+
         $drop = UserFormProfiles::disallowedInputs($profile);
 
         if ($drop !== []) {

@@ -22,6 +22,18 @@ export function profileForRole(
   return catalog.by_role_id[String(roleId)] ?? catalog.default
 }
 
+// Whether the Role dropdown offers a role: a role nobody may be given
+// (ADMIN, the admin being the console login) only stays for a user who
+// already holds it. Unknown to the catalog = the default, assignable.
+export function roleOffered(
+  catalog: UserFormProfileCatalog | null,
+  roleId: string | number,
+  currentRoleId: string | number | null | undefined,
+): boolean {
+  if (currentRoleId !== null && currentRoleId !== undefined && String(currentRoleId) === String(roleId)) return true
+  return profileForRole(catalog, roleId)?.assignable ?? true
+}
+
 export function profileHas(profile: UserFormProfile | null, section: UserFormSection): boolean {
   return profile?.sections.includes(section) ?? false
 }

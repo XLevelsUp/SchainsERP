@@ -20,7 +20,8 @@ use App\Models\Role;
  *
  * A role with no profile below gets DEFAULT: every section and every flag,
  * i.e. the full form as it was before profiles existed. Roles are added here
- * as their field sets are agreed. ADMIN follows the legacy admin user form.
+ * as their field sets are agreed. ADMIN follows the legacy admin user form,
+ * but no user can be given it (assignable false): the admin is the console.
  */
 final class UserFormProfiles
 {
@@ -102,6 +103,8 @@ final class UserFormProfiles
      * Profiles by role name (upper case, as roles are stored).
      * lock_role_on_edit: the role can't be changed once the user exists (the
      * legacy ADMIN form shows it greyed out; the HEAD form lets it change).
+     * assignable (default true): false when no user may be created with the
+     * role or moved to it (ADMIN: the admin is the console login).
      * signs_in (default true): false for records that never sign in
      * (CUSTOMER): the form has no Name or Password; ApplyUserFormProfile
      * copies the user name into the name and sets a random password.
@@ -182,8 +185,12 @@ final class UserFormProfiles
             ],
         ],
 
-        // The legacy admin user form.
+        // The legacy admin user form. No user gets the ADMIN role (agreed
+        // 2026-12-05): the admin is the single console login, the top of the
+        // hierarchy. The profile stays only so a user already holding the
+        // role can still be opened and edited.
         'ADMIN' => [
+            'assignable' => false,
             'lock_role_on_edit' => true,
             'sections' => [
                 'heads',
@@ -275,6 +282,7 @@ final class UserFormProfiles
             return [
                 'role' => $key !== '' ? $key : null,
                 'is_default' => true,
+                'assignable' => true,
                 'lock_role_on_edit' => false,
                 'signs_in' => true,
                 'default_category' => null,
@@ -289,6 +297,7 @@ final class UserFormProfiles
         return [
             'role' => $key,
             'is_default' => false,
+            'assignable' => (bool) ($profile['assignable'] ?? true),
             'lock_role_on_edit' => (bool) ($profile['lock_role_on_edit'] ?? false),
             'signs_in' => (bool) ($profile['signs_in'] ?? true),
             'default_category' => $profile['default_category'] ?? null,

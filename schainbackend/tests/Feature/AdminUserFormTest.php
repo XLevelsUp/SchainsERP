@@ -127,6 +127,8 @@ class AdminUserFormTest extends TestCase
             $admin['sections'],
         );
         $this->assertTrue($admin['lock_role_on_edit']);
+        // No user can be given the ADMIN role (the admin is the console).
+        $this->assertFalse($admin['assignable']);
         $this->assertSame([
             'is_delivery_item_shown', 'is_delivery_chk_need_shown', 'is_wa_delivery_stock_needed',
             'is_cashamt_thermal_shown', 'is_customer_touch_need_shown', 'is_remainder_shown',
@@ -136,6 +138,7 @@ class AdminUserFormTest extends TestCase
         $head = $data['by_role_id'][(string) $this->headRole->id];
         $this->assertFalse($head['is_default']);
         $this->assertFalse($head['lock_role_on_edit']);
+        $this->assertTrue($head['assignable']);
         $this->assertSame(
             ['head_users', 'items', 'balances', 'image', 'profile_image', 'proof', 'salary', 'joining_date', 'report_password', 'flags'],
             $head['sections'],
@@ -158,42 +161,39 @@ class AdminUserFormTest extends TestCase
         $this->assertSame($data['flags'], $employee['flags']);
     }
 
-    public function test_an_admin_role_user_gets_only_what_its_profile_allows(): void
+    public function test_no_user_can_be_given_the_admin_role(): void
     {
+        // The admin is the single console login, the top of the hierarchy
+        // (agreed 2026-12-05): no user is created as ADMIN or moved to it.
         $this->signInToAdminConsoleAs($this->admin);
 
-        // Flags outside the profile are ignored whichever way they're sent;
-        // the backend's defaults apply, as for any create that omits them
-        // (the three calculation engines default on, everything else off —
-        // the same as the column defaults, so as the legacy form did).
-        $this->postJson('/api/v1/admin/user-details', $this->payload($this->adminRole->id, 'adm', [
-            'is_remainder_shown' => true,      // in the ADMIN profile
-            'is_gold_cal_enabled' => false,    // not in it (default on)
-            'is_act_as_head_enabled' => true,  // not in it (default off)
-            'remarks' => 'dropped',           // section not in it
-            // A section the profile leaves out, so it's dropped — and doesn't
-            // ask for the special password either.
-            'cash_head_mappings' => [['head_id' => $this->head->user_id]],
-        ]))->assertStatus(201);
+        $this->postJson('/api/v1/admin/user-details', $this->payload($this->adminRole->id, 'adm'))
+            ->assertStatus(422)->assertJsonValidationErrors(['role_id']);
+        $this->assertFalse(UserDetail::where('user_name', 'new_adm')->exists());
 
-        $user = UserDetail::where('user_name', 'new_adm')->firstOrFail();
-        // Not every flag has a boolean cast on the model, hence (bool).
-        $this->assertTrue((bool) $user->is_remainder_shown);
-        $this->assertTrue((bool) $user->is_gold_cal_enabled);
-        $this->assertFalse((bool) $user->is_act_as_head_enabled);
-        $this->assertNull($user->remarks);
-        $this->assertFalse(CashHeadEmployeeMapping::where('employee_id', $user->user_id)->exists());
+        $this->putJson('/api/v1/admin/user-details/' . $this->employee->user_id, $this->editBase($this->employee) + [
+            'role_id' => $this->adminRole->id,
+        ])->assertStatus(422)->assertJsonValidationErrors(['role_id']);
+        $this->assertSame($this->employeeRole->id, $this->employee->fresh()->role_id);
+    }
 
-        // Editing enforces the same profile: a flag outside it stays as it was.
+    public function test_a_user_already_holding_the_admin_role_is_edited_within_its_profile(): void
+    {
+        // E.g. one brought over from the legacy data: it can still be edited,
+        // and its profile is enforced (a flag outside it stays as it was).
+        $user = $this->makeUser('legacy_admin', $this->adminRole->id, '9400000009');
+        $this->signInToAdminConsoleAs($this->admin);
+
         $this->putJson('/api/v1/admin/user-details/' . $user->user_id, $this->editBase($user) + [
-            'is_gold_cal_enabled' => false,
-            'is_act_as_head_enabled' => true,
-            'is_delivery_item_shown' => true,
+            'is_act_as_head_enabled' => true,  // not in the ADMIN profile
+            'is_delivery_item_shown' => true,  // in it
+            'remarks' => 'dropped',            // section not in it
         ])->assertOk();
         $user->refresh();
-        $this->assertTrue((bool) $user->is_gold_cal_enabled);
         $this->assertFalse((bool) $user->is_act_as_head_enabled);
         $this->assertTrue((bool) $user->is_delivery_item_shown);
+        $this->assertNull($user->remarks);
+        $this->assertSame($this->adminRole->id, $user->role_id);
     }
 
     public function test_roles_without_a_profile_keep_the_full_form(): void
@@ -214,7 +214,7 @@ class AdminUserFormTest extends TestCase
     {
         $this->signInToAdminConsoleAs($this->admin);
 
-        $this->postJson('/api/v1/admin/user-details', $this->payload($this->adminRole->id, 'ct', [
+        $this->postJson('/api/v1/admin/user-details', $this->payload($this->employeeRole->id, 'ct', [
             'joining_date' => '2026-11-01',
             'customer_touch_mappings' => [
                 ['customer_touch_id' => $this->touch91->item_id, 'is_active' => true],

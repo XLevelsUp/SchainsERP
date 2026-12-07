@@ -40,7 +40,7 @@ import {
   sameIds,
   userToForm,
 } from '../../lib/userForm'
-import { profileForRole } from '../../lib/userFormProfiles'
+import { profileForRole, roleOffered } from '../../lib/userFormProfiles'
 import { isValidPhone, PHONE_ERROR, PHONE_LENGTH, phoneDigits } from '@/lib/phone'
 import { addDecimal, OPENING_FIELD_LABELS, pendingFor, unitOf } from '@/lib/openingBalance'
 import { useToastStore } from '@/stores/toast'
@@ -194,6 +194,8 @@ const roleLocked = computed(
 const roleOptions = computed(() =>
   props.roles
     .filter((r) => isRoleActive(r) || String(r.id) === initialRoleId.value)
+    // No user gets the ADMIN role: the admin is the console login.
+    .filter((r) => roleOffered(props.catalog, r.id, initialRoleId.value))
     .map((r) => ({ value: String(r.id), label: r.role })),
 )
 

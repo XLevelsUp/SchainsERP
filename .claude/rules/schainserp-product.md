@@ -17,7 +17,11 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 ## Two realms, two sign-ins
 
 * **App:** `/login`, for `user_details` accounts (heads, employees, customers, ...). API in `routes/api.php`.
-* **Admin console:** `/admin/login`, for accounts in the `admins` table, which are not heads. API in `routes/admin.php`; frontend in `frontend/src/admin/`. Admins are created with `php artisan admin:create`.
+* **Admin console:** `/admin/login`, for accounts in the `admins` table, which are not heads. API in `routes/admin.php`; frontend in `frontend/src/admin/`.
+  * **The admin is one person, the top of the hierarchy** (agreed 2026-12-05): the single `admin` console login. Below it: **heads** (2nd), then **employees, customers, salary people and purchase** under their heads. The admin sees every head and manages everyone else.
+  * `php artisan admin:create` refuses once an admin exists; passwords change with `admin:reset-password` or My account.
+  * The admin holds **no gold or cash** and is never Given By / Given To (agreed 2026-12-05). Starting stock goes to a head (sample data: `head1` got 1000 g GOLD, purity 1000, ₹1,00,000 as opening balances).
+  * **No user can be given the ADMIN role**: the ADMIN profile is `assignable: false`, so create or a role change to it is a 422 (`ApplyUserFormProfile`) and the console's Role list leaves it out (`roleOffered`). A user already holding it (legacy data) can still be edited.
 * Tokens never cross: Passport providers are pinned (`users` / `admins`) and admin tokens carry the `admin` scope (`App\Support\AdminAccess`).
 
 ## What the admin console holds
@@ -91,7 +95,7 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 * The console draws the form from `GET /api/v1/admin/user-form-profiles`.
 * `ApplyUserFormProfile` enforces the profile on save.
 * A role without a profile gets the full form: every section except the role-only ones (`ROLE_ONLY_SECTIONS`: HEAD's Head users, SALARY's Additional phone, EMPLOYEE's Alloy value / Is outside vendor). Their input is dropped on save too (fixed 2026-11-25).
-* **Profiles so far: ADMIN, HEAD, CUSTOMER, SALARY and EMPLOYEE.** Add one entry per role as the user specifies it. PURCHASE and the other roles still get the full form.
+* **Profiles so far: ADMIN (not assignable, see above), HEAD, CUSTOMER, SALARY and EMPLOYEE.** Add one entry per role as the user specifies it. PURCHASE and the other roles still get the full form.
 * A profile can also set `signs_in: false` (no Name or Password on the form; the name follows the user name and a random password is set), `default_category` and `default_primary_item` (what a new user starts with), `default_flags` (permissions a new user starts with on) and `joining_date_defaults_to_today`. On create, the defaults follow a role change (`applyRoleDefaults` in `admin/lib/userForm.ts`).
   * CUSTOMER: no sign-in, PURITY, GOLD. Customers are records for tracking, not accounts.
   * SALARY: no sign-in, GRAMS, GOLD, salary person YES, joining date today, plus an Additional phone no.

@@ -33,6 +33,9 @@ export interface UserFormProfile {
   role: string | null
   // true when the role has no profile of its own: the full form.
   is_default: boolean
+  // false when no user may be created with the role or moved to it (ADMIN:
+  // the admin is the single console login, agreed 2026-12-05).
+  assignable: boolean
   // The role can't be changed once the user exists (ADMIN).
   lock_role_on_edit: boolean
   // false for records that never sign in (CUSTOMER, 2026-11-23): the form

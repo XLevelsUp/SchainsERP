@@ -48,7 +48,7 @@ test.describe('signed in', () => {
     await shot(page, testInfo, 'admin-users-list')
   })
 
-  test('the user form follows the role: HEAD, then ADMIN', async ({ page }, testInfo) => {
+  test('the user form follows the role (HEAD) and never offers ADMIN', async ({ page }, testInfo) => {
     await signInToAdminConsole(page)
     await page.getByRole('button', { name: 'New user' }).click()
     await expect(page.getByRole('heading', { name: 'New user' })).toBeVisible()
@@ -92,21 +92,13 @@ test.describe('signed in', () => {
     await phone.fill('012345678999')
     await expect(phone).toHaveValue('0123456789')
 
-    const hasAdminRole = await page.locator('#user_role').click().then(async () => {
-      const option = page.getByRole('option', { name: 'ADMIN', exact: true })
-      const count = await option.count()
-      if (count) await option.click()
-      else await page.keyboard.press('Escape')
-      return count > 0
-    })
-    if (hasAdminRole) {
-      await expect(page.getByText('ADMIN form', { exact: false })).toBeVisible()
-      for (const label of ['Head lists', 'Customer touches', 'Customer comments']) {
-        await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
-      }
-      await expect(page.getByText('Report password', { exact: true })).toHaveCount(0)
-      await shot(page, testInfo, 'admin-user-form-admin')
-    }
+    // No user gets the ADMIN role: the admin is the single console login
+    // (agreed 2026-12-05), so the Role list leaves it out.
+    await page.locator('#user_role').click()
+    await expect(page.getByRole('option', { name: 'HEAD', exact: true })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'ADMIN', exact: true })).toHaveCount(0)
+    await shot(page, testInfo, 'admin-user-form-roles')
+    await page.keyboard.press('Escape')
 
     // Leave without saving.
     await page.getByRole('button', { name: 'Cancel' }).click()
