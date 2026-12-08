@@ -5,4 +5,8 @@ export interface DataTableColumn<T> {
   // is for numeric columns (grams, amounts) so figures line up on the
   // decimal side, header included.
   align?: 'left' | 'right'
+  // The user's column setup (lib/columnPrefs.ts): `locked` can't be hidden;
+  // `pinned` can't be hidden or moved.
+  locked?: boolean
+  pinned?: 'start' | 'end'
 }

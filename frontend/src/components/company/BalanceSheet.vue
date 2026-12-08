@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
+import { totalRow } from '@/lib/columnPrefs'
+import type { TableColumnsOf } from '@/lib/useTableColumns'
 import { formatDateTime } from '@/lib/date'
-import { formatBalance, type BalanceSheetColumns } from '@/lib/rolesHistory'
-import type { BalanceSheet } from '@/types'
+import { formatBalance, type balanceSheetTableColumns, type BalanceSheetColumns } from '@/lib/rolesHistory'
+import type { BalanceSheet, BalanceSheetRow } from '@/types'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 
 /*
@@ -20,6 +23,8 @@ const props = defineProps<{
   sheet: BalanceSheet
   title: string
   columns: BalanceSheetColumns
+  // The user's columns (2026-12-08), created by the page, which also exports with them.
+  table: TableColumnsOf<ReturnType<typeof balanceSheetTableColumns>[number]>
   testPrefix: string
   refreshing?: boolean
   // Decimals shown: Grams / Purity per row (Employees: 4) and Per(%)
@@ -28,16 +33,39 @@ const props = defineProps<{
   percentPlaces?: number
 }>()
 
-const nameLabel = computed(() => (props.columns.withRole ? 'UserName' : 'Name'))
-const nameHeading = computed(() => (props.columns.withPhone ? `${nameLabel.value} & Phone` : nameLabel.value))
-const columnCount = computed(
-  () =>
-    5 +
-    (props.columns.withPercent ? 1 : 0) +
-    (props.columns.withOrders ? 2 : 0) +
-    (props.columns.withCash ? 1 : 0) -
-    (props.columns.withoutGrams ? 1 : 0),
-)
+const TOTAL_KEYS = ['grams', 'purity', 'cash', 'order_weight', 'order_pcs']
+const totalCells = computed(() => totalRow(props.table.columns, TOTAL_KEYS))
+function totalOf(data: BalanceSheet['out'], key: string): string {
+  switch (key) {
+    case 'grams':
+    case 'purity':
+    case 'order_weight':
+      return shown(data[key], 4)
+    case 'cash':
+      return shown(data.cash, 2)
+    case 'order_pcs':
+      return String(data.order_pcs ?? 0)
+    default:
+      return ''
+  }
+}
+function cellText(row: BalanceSheetRow, key: string): string {
+  switch (key) {
+    case 'grams':
+    case 'purity':
+      return formatBalance(row[key], props.places ?? 3)
+    case 'cash':
+      return shown(row.cash, 2)
+    case 'percent':
+      return shown(row.percent, props.percentPlaces ?? 3)
+    case 'order_weight':
+      return shown(row.order_weight)
+    case 'order_pcs':
+      return String(row.order_pcs ?? 0)
+    default:
+      return ''
+  }
+}
 const userCount = computed(() => props.sheet.out.count + props.sheet.in.count)
 
 const sections = computed(
@@ -67,10 +95,13 @@ function shown(value: string | null | undefined, places = 3): string {
         {{ userCount }} {{ userCount === 1 ? 'user' : 'users' }}
         <template v-if="refreshing"> · refreshing…</template>
       </span>
-      <span v-if="columns.withVendor" class="ml-auto inline-flex items-center gap-1.5 text-xs text-slate-500">
-        <span class="inline-block h-3 w-3 rounded-sm border border-rose-200 bg-rose-50" aria-hidden="true" />
-        Outside vendor
-      </span>
+      <div class="ml-auto flex items-center gap-3">
+        <span v-if="columns.withVendor" class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+          <span class="inline-block h-3 w-3 rounded-sm border border-rose-200 bg-rose-50" aria-hidden="true" />
+          Outside vendor
+        </span>
+        <ColumnPicker :table="table" />
+      </div>
     </div>
 
     <div class="mb-4 grid gap-3 sm:grid-cols-3" :data-testid="`${testPrefix}-summary-top`">
@@ -125,20 +156,20 @@ function shown(value: string | null | undefined, places = 3): string {
           <table class="min-w-full divide-y divide-slate-200 text-[13px]">
             <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
               <tr>
-                <th scope="col" class="px-2.5 py-2 text-right">S.No.</th>
-                <th scope="col" class="px-2.5 py-2 text-left">{{ nameHeading }}</th>
-                <th v-if="!columns.withoutGrams" scope="col" class="px-2.5 py-2 text-right">Grams</th>
-                <th scope="col" class="px-2.5 py-2 text-right">Purity</th>
-                <th v-if="columns.withCash" scope="col" class="px-2.5 py-2 text-right">Cash Total</th>
-                <th v-if="columns.withPercent" scope="col" class="px-2.5 py-2 text-right">Per(%)</th>
-                <th v-if="columns.withOrders" scope="col" class="px-2.5 py-2 text-right">Order Wgt</th>
-                <th v-if="columns.withOrders" scope="col" class="px-2.5 py-2 text-right">Pcs.</th>
-                <th scope="col" class="px-2.5 py-2 text-left">Date</th>
+                <th
+                  v-for="column in table.columns"
+                  :key="column.key"
+                  scope="col"
+                  class="px-2.5 py-2"
+                  :class="column.align === 'right' ? 'text-right' : 'text-left'"
+                >
+                  {{ column.label }}
+                </th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="section.data.count === 0">
-                <td :colspan="columnCount" class="px-2.5 py-8 text-center text-sm text-slate-500">No users here.</td>
+                <td :colspan="table.columns.length" class="px-2.5 py-8 text-center text-sm text-slate-500">No users here.</td>
               </tr>
               <tr
                 v-for="(row, index) in section.data.rows"
@@ -147,42 +178,43 @@ function shown(value: string | null | undefined, places = 3): string {
                 :title="columns.withVendor && row.is_outside_vendor ? 'Outside vendor' : undefined"
                 :data-outside-vendor="columns.withVendor && row.is_outside_vendor ? 'yes' : undefined"
               >
-                <td class="px-2.5 py-1.5 text-right tabular-nums text-slate-500">{{ index + 1 }}</td>
-                <td class="px-2.5 py-1.5 font-medium whitespace-nowrap text-slate-800">
-                  {{ row.name }}
-                  <span v-if="columns.withRole && !columns.withPercent" class="ml-1 text-[11px] font-normal text-slate-400">
-                    {{ row.role_name }}
-                  </span>
-                  <div v-if="columns.withPhone && row.phone_no" class="text-xs font-normal tabular-nums text-slate-500">
-                    {{ row.phone_no }}
-                  </div>
-                </td>
-                <td v-if="!columns.withoutGrams" class="px-2.5 py-1.5 text-right tabular-nums">
-                  {{ formatBalance(row.grams, places ?? 3) }}
-                </td>
-                <td class="px-2.5 py-1.5 text-right tabular-nums">{{ formatBalance(row.purity, places ?? 3) }}</td>
-                <td v-if="columns.withCash" class="px-2.5 py-1.5 text-right tabular-nums">{{ shown(row.cash, 2) }}</td>
-                <td v-if="columns.withPercent" class="px-2.5 py-1.5 text-right tabular-nums text-slate-600">
-                  {{ shown(row.percent, percentPlaces ?? 3) }}
-                </td>
-                <td v-if="columns.withOrders" class="px-2.5 py-1.5 text-right tabular-nums">{{ shown(row.order_weight) }}</td>
-                <td v-if="columns.withOrders" class="px-2.5 py-1.5 text-right tabular-nums">{{ row.order_pcs ?? 0 }}</td>
-                <td class="px-2.5 py-1.5 whitespace-nowrap text-slate-600">{{ formatDateTime(row.last_txn_date) }}</td>
+                <template v-for="column in table.columns" :key="column.key">
+                  <td v-if="column.key === 'sno'" class="px-2.5 py-1.5 text-right tabular-nums text-slate-500">
+                    {{ index + 1 }}
+                  </td>
+                  <td v-else-if="column.key === 'name'" class="px-2.5 py-1.5 font-medium whitespace-nowrap text-slate-800">
+                    {{ row.name }}
+                    <span v-if="columns.withRole && !columns.withPercent" class="ml-1 text-[11px] font-normal text-slate-400">
+                      {{ row.role_name }}
+                    </span>
+                    <div v-if="columns.withPhone && row.phone_no" class="text-xs font-normal tabular-nums text-slate-500">
+                      {{ row.phone_no }}
+                    </div>
+                  </td>
+                  <td v-else-if="column.key === 'date'" class="px-2.5 py-1.5 whitespace-nowrap text-slate-600">
+                    {{ formatDateTime(row.last_txn_date) }}
+                  </td>
+                  <td
+                    v-else
+                    class="px-2.5 py-1.5 text-right tabular-nums"
+                    :class="{ 'text-slate-600': column.key === 'percent' }"
+                  >
+                    {{ cellText(row, column.key) }}
+                  </td>
+                </template>
               </tr>
             </tbody>
             <tfoot v-if="section.data.count > 0" class="bg-slate-50 font-semibold text-slate-900">
               <tr>
-                <td class="px-2.5 py-2" />
-                <td class="px-2.5 py-2">Total</td>
-                <td v-if="!columns.withoutGrams" class="px-2.5 py-2 text-right tabular-nums">{{ shown(section.data.grams, 4) }}</td>
-                <td class="px-2.5 py-2 text-right tabular-nums">{{ shown(section.data.purity, 4) }}</td>
-                <td v-if="columns.withCash" class="px-2.5 py-2 text-right tabular-nums">{{ shown(section.data.cash, 2) }}</td>
-                <td v-if="columns.withPercent" class="px-2.5 py-2" />
-                <td v-if="columns.withOrders" class="px-2.5 py-2 text-right tabular-nums">
-                  {{ shown(section.data.order_weight, 4) }}
+                <td
+                  v-for="cell in totalCells"
+                  :key="cell.key"
+                  :colspan="cell.span"
+                  class="px-2.5 py-2"
+                  :class="totalOf(section.data, cell.key) ? 'text-right tabular-nums' : ''"
+                >
+                  <template v-if="cell.label">Total </template>{{ totalOf(section.data, cell.key) }}
                 </td>
-                <td v-if="columns.withOrders" class="px-2.5 py-2 text-right tabular-nums">{{ section.data.order_pcs ?? 0 }}</td>
-                <td class="px-2.5 py-2" />
               </tr>
             </tfoot>
           </table>

@@ -37,6 +37,10 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:api', 'app.session'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
+        // The user's own column setup for the listing tables (2026-12-08).
+        Route::get('/column-preferences', [\App\Http\Controllers\Api\ColumnPreferenceController::class, 'index']);
+        Route::put('/column-preferences/{tableKey}', [\App\Http\Controllers\Api\ColumnPreferenceController::class, 'update']);
+        Route::delete('/column-preferences/{tableKey}', [\App\Http\Controllers\Api\ColumnPreferenceController::class, 'destroy']);
         // The company group's pages that load nothing yet ask for an admin's
         // special password on opening (2026-12-02).
         Route::post('/company/verify-password', [\App\Http\Controllers\Api\CompanyAccessController::class, 'verify'])

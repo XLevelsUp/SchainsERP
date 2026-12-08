@@ -8,7 +8,9 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import { fitemBoxesApi } from '@/lib/fitemBoxesApi'
 import { itemsApi } from '@/lib/itemsApi'
@@ -26,12 +28,13 @@ const loadError = ref('')
 const searchQuery = ref('')
 
 const columns: DataTableColumn<FitemBox>[] = [
-  { key: 'box_name', label: 'Box Name' },
+  { key: 'box_name', label: 'Box Name', locked: true },
   { key: 'item_id', label: 'Item' },
   { key: 'is_active', label: 'Status' },
   { key: 'added_at', label: 'Added' },
-  { key: 'box_id', label: '' },
+  { key: 'box_id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('fitem-boxes', columns)
 
 const itemNameById = computed(() => {
   const map = new Map<number, string>()
@@ -246,8 +249,11 @@ async function handleDelete(box: FitemBox) {
     </div>
 
     <LoadingOverlay v-else :loading="isLoading">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="filteredBoxes"
       empty-message="No boxes yet. Add your first box to get started."
     >

@@ -44,7 +44,7 @@ class StockDetailsController extends Controller
             $filters['is_export'] = true;
             $result = $this->reportService->getItemsObcbReport($filters, $headId);
 
-            return \App\Support\ReportCsv::itemsObcb($result);
+            return \App\Support\ReportCsv::itemsObcb($result, columns: $request->string('columns')->toString());
 
         } catch (\Throwable $e) {
             Log::error('StockDetailsController::exportHistoryItemsObcb failed', ['error' => $e->getMessage()]);
@@ -64,7 +64,7 @@ class StockDetailsController extends Controller
             $filters['is_export'] = true;
             $result = $this->reportService->getConsolidatedReport($filters, $headId);
 
-            return \App\Support\ReportCsv::consolidated($result);
+            return \App\Support\ReportCsv::consolidated($result, columns: $request->string('columns')->toString());
 
         } catch (\Throwable $e) {
             Log::error('StockDetailsController::exportConsolidatedReport failed', ['error' => $e->getMessage()]);

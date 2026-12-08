@@ -8,7 +8,9 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import { clientsApi } from '@/lib/clientsApi'
 import { isRoleActive, rolesApi } from '@/lib/rolesApi'
@@ -24,14 +26,15 @@ const loadError = ref('')
 const searchQuery = ref('')
 
 const columns: DataTableColumn<Client>[] = [
-  { key: 'name', label: 'Name' },
+  { key: 'name', label: 'Name', locked: true },
   { key: 'user_name', label: 'Username' },
   { key: 'phone_no', label: 'Phone' },
   { key: 'category_name', label: 'Category' },
   { key: 'is_active', label: 'Status' },
   { key: 'added_at', label: 'Created' },
-  { key: 'user_id', label: '' },
+  { key: 'user_id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('clients', columns)
 
 async function loadClients() {
   isLoading.value = true
@@ -297,8 +300,11 @@ async function handleDelete(client: Client) {
     </div>
 
     <LoadingOverlay v-else :loading="isLoading">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="filteredClients"
       empty-message="No clients yet. Add your first client to get started."
     >

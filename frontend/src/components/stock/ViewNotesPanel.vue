@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Plus, Eye, Pencil, ChevronDown } from 'lucide-vue-next'
 import BaseCard from '@/components/ui/BaseCard.vue'
@@ -278,6 +280,19 @@ async function openView(row: Reminder) {
 function closeView() {
   viewingRow.value = null
 }
+
+// The user's columns (2026-12-08).
+const tableColumns = useTableColumns('view-notes', [
+  { key: 'select', label: 'Select', pinned: 'start' as const },
+  { key: 'sno', label: 'Sno', pinned: 'start' as const },
+  { key: 'description', label: 'Description', locked: true },
+  { key: 'is_completed', label: 'Is Completed' },
+  { key: 'added_by', label: 'Added By' },
+  { key: 'remainder_at', label: 'Remainder At' },
+  { key: 'assign_to', label: 'Assign To' },
+  { key: 'is_viewed', label: 'Is Viewed' },
+  { key: 'actions', label: 'Actions', pinned: 'end' as const },
+])
 </script>
 
 <template>
@@ -332,9 +347,12 @@ function closeView() {
         >
           {{ isCompleting ? 'Completing…' : 'Complete' }}
         </BaseButton>
-        <span v-if="hasLoaded" class="text-xs text-slate-500">
-          {{ reminders.length }} note{{ reminders.length === 1 ? '' : 's' }}
-        </span>
+        <div class="flex items-center gap-3">
+          <span v-if="hasLoaded" class="text-xs text-slate-500">
+            {{ reminders.length }} note{{ reminders.length === 1 ? '' : 's' }}
+          </span>
+          <ColumnPicker :table="tableColumns" />
+        </div>
       </div>
 
       <p v-if="loadError" class="px-4 py-3 text-sm text-red-700">{{ loadError }}</p>
@@ -346,28 +364,28 @@ function closeView() {
             <tr
               class="border-b border-slate-100 font-figure text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-slate-500 uppercase"
             >
-              <th scope="col" class="w-8 px-3 py-2 text-left">
+              <th
+                v-for="column in tableColumns.columns"
+                :key="column.key"
+                scope="col"
+                class="px-3 py-2"
+                :class="[column.key === 'actions' ? 'text-right' : 'text-left', column.key === 'select' ? 'w-8' : '']"
+              >
                 <input
+                  v-if="column.key === 'select'"
                   type="checkbox"
                   class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
                   aria-label="Select all notes"
                   :disabled="reminders.length === 0"
                   @change="toggleAll"
                 />
+                <template v-else>{{ column.label }}</template>
               </th>
-              <th scope="col" class="px-3 py-2 text-left">Sno</th>
-              <th scope="col" class="px-3 py-2 text-left">Description</th>
-              <th scope="col" class="px-3 py-2 text-left">Is Completed</th>
-              <th scope="col" class="px-3 py-2 text-left">Added By</th>
-              <th scope="col" class="px-3 py-2 text-left">Remainder At</th>
-              <th scope="col" class="px-3 py-2 text-left">Assign To</th>
-              <th scope="col" class="px-3 py-2 text-left">Is Viewed</th>
-              <th scope="col" class="px-3 py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="reminders.length === 0">
-              <td colspan="9" class="px-4 py-8 text-center text-slate-500">
+              <td :colspan="tableColumns.columns.length" class="px-4 py-8 text-center text-slate-500">
                 {{ loadError ? 'Could not load notes.' : 'No notes yet.' }}
               </td>
             </tr>
@@ -376,60 +394,65 @@ function closeView() {
               :key="row.id"
               :class="selectedIds.has(row.id) ? 'bg-gold-50' : 'hover:bg-slate-50'"
             >
-              <td class="px-3 py-1.5">
-                <input
-                  type="checkbox"
-                  class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
-                  :aria-label="`Select note ${row.id}`"
-                  :checked="selectedIds.has(row.id)"
-                  @change="toggleRow(row.id)"
-                />
-              </td>
-              <td class="px-3 py-1.5 font-figure tabular-nums text-slate-400">{{ index + 1 }}</td>
-              <td class="px-3 py-1.5 text-slate-900">{{ row.description }}</td>
-              <td class="px-3 py-1.5">
-                <span
-                  class="inline-flex rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap"
-                  :class="row.is_completed ? 'bg-inflow-50 text-inflow-700' : 'bg-slate-100 text-slate-600'"
-                >
-                  {{ row.is_completed ? 'Yes' : 'No' }}
-                </span>
-              </td>
-              <td class="px-3 py-1.5 text-slate-700">{{ addedByLabel(row) }}</td>
-              <td class="px-3 py-1.5 whitespace-nowrap font-figure tabular-nums text-slate-600">
-                {{ formatDateOnly(row.remainder_at) }}
-              </td>
-              <td class="px-3 py-1.5 text-slate-700">{{ assignToLabel(row) }}</td>
-              <td class="px-3 py-1.5">
-                <span
-                  class="inline-flex rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap"
-                  :class="row.is_viewed ? 'bg-inflow-50 text-inflow-700' : 'bg-slate-100 text-slate-600'"
-                >
-                  {{ row.is_viewed ? '✓ Viewed' : 'Not viewed' }}
-                </span>
-              </td>
-              <td class="px-3 py-1.5">
-                <div class="flex justify-end gap-0.5">
-                  <button
-                    type="button"
-                    class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-ink-900"
-                    aria-label="View note"
-                    title="View note"
-                    @click="openView(row)"
+              <template v-for="column in tableColumns.columns" :key="column.key">
+                <td v-if="column.key === 'select'" class="px-3 py-1.5">
+                  <input
+                    type="checkbox"
+                    class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
+                    :aria-label="`Select note ${row.id}`"
+                    :checked="selectedIds.has(row.id)"
+                    @change="toggleRow(row.id)"
+                  />
+                </td>
+                <td v-else-if="column.key === 'sno'" class="px-3 py-1.5 font-figure tabular-nums text-slate-400">{{ index + 1 }}</td>
+                <td v-else-if="column.key === 'description'" class="px-3 py-1.5 text-slate-900">{{ row.description }}</td>
+                <td v-else-if="column.key === 'is_completed'" class="px-3 py-1.5">
+                  <span
+                    class="inline-flex rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap"
+                    :class="row.is_completed ? 'bg-inflow-50 text-inflow-700' : 'bg-slate-100 text-slate-600'"
                   >
-                    <Eye class="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-ink-900"
-                    aria-label="Edit note"
-                    title="Edit note"
-                    @click="openEdit(row)"
+                    {{ row.is_completed ? 'Yes' : 'No' }}
+                  </span>
+                </td>
+                <td v-else-if="column.key === 'added_by'" class="px-3 py-1.5 text-slate-700">{{ addedByLabel(row) }}</td>
+                <td
+                  v-else-if="column.key === 'remainder_at'"
+                  class="px-3 py-1.5 font-figure whitespace-nowrap tabular-nums text-slate-600"
+                >
+                  {{ formatDateOnly(row.remainder_at) }}
+                </td>
+                <td v-else-if="column.key === 'assign_to'" class="px-3 py-1.5 text-slate-700">{{ assignToLabel(row) }}</td>
+                <td v-else-if="column.key === 'is_viewed'" class="px-3 py-1.5">
+                  <span
+                    class="inline-flex rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap"
+                    :class="row.is_viewed ? 'bg-inflow-50 text-inflow-700' : 'bg-slate-100 text-slate-600'"
                   >
-                    <Pencil class="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </td>
+                    {{ row.is_viewed ? '✓ Viewed' : 'Not viewed' }}
+                  </span>
+                </td>
+                <td v-else-if="column.key === 'actions'" class="px-3 py-1.5">
+                  <div class="flex justify-end gap-0.5">
+                    <button
+                      type="button"
+                      class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-ink-900"
+                      aria-label="View note"
+                      title="View note"
+                      @click="openView(row)"
+                    >
+                      <Eye class="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-ink-900"
+                      aria-label="Edit note"
+                      title="Edit note"
+                      @click="openEdit(row)"
+                    >
+                      <Pencil class="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </td>
+              </template>
             </tr>
           </tbody>
         </table>

@@ -21,7 +21,9 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/date'
 import { isValidPhone, PHONE_ERROR, PHONE_LENGTH, phoneDigits } from '@/lib/phone'
@@ -200,7 +202,7 @@ async function copySelectedNumbers() {
 
 function exportCsv() {
   // A BOM so Excel reads the file as UTF-8.
-  const blob = new Blob(['﻿' + phoneBookCsv(filtered.value)], { type: 'text/csv;charset=utf-8' })
+  const blob = new Blob(['﻿' + phoneBookCsv(filtered.value, tableColumns.customKeys)], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   try {
     const anchor = document.createElement('a')
@@ -217,15 +219,16 @@ function exportCsv() {
 // ---- table ----------------------------------------------------------------
 
 const columns: DataTableColumn<PhoneBookRow>[] = [
-  { key: 'selected', label: 'Select' },
-  { key: 'position', label: '#' },
-  { key: 'name', label: 'Name' },
+  { key: 'selected', label: 'Select', pinned: 'start' },
+  { key: 'position', label: '#', pinned: 'start' },
+  { key: 'name', label: 'Name', locked: true },
   { key: 'phone_no', label: 'Phone no' },
   { key: 'profile_image_url', label: 'Image' },
   { key: 'role_id', label: 'Role' },
   { key: 'is_active', label: 'Is active' },
-  { key: 'id', label: '' },
+  { key: 'id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('phone-book', columns)
 
 function roleName(contact: PhoneBookContact): string {
   return contact.role?.role_name ?? roles.value.find((r) => r.id === contact.role_id)?.role ?? '—'
@@ -429,8 +432,11 @@ const viewing = ref<PhoneBookContact | null>(null)
 
     <template v-else>
       <LoadingOverlay :loading="isLoading">
+      <div class="mb-2 flex justify-end">
+        <ColumnPicker :table="tableColumns" />
+      </div>
       <DataTable
-        :columns="columns"
+        :columns="tableColumns.columns"
         :rows="pageRows"
         size="sm"
         :empty-message="isFiltered ? 'No contacts match these filters.' : 'No contacts yet.'"

@@ -27,6 +27,26 @@ fixes below. Since 2026-11-06 we own the backend too.
 > Wastage reports, admin hierarchy) is recorded in
 > `.claude/rules/schainserp-product.md`, not here.
 
+### Salary masked; user Delete hidden; status filters start on Active (2026-12-08)
+
+- **Salary mask** (user's choices: screen mask, one star per rupee digit,
+  one password for the whole page): new `admin/lib/salaryMask.ts`
+  (`maskSalary`, shared `useSalaryReveal`) and `MaskedSalary.vue`, used in
+  the Users list, the View dialog and the edit form (saved salary only; a
+  new user's is typed plainly). The prompt is UsersView's
+  SpecialPasswordDialog, checked with `POST /admin/company/verify-password`;
+  masked again when the page is left. The API still returns salaries.
+- **User Delete** commented out (row button, dialog, handler, imports);
+  `DELETE /admin/user-details/{id}` unchanged.
+- **Status filters default to Active**, Clear included: console Phone Book,
+  Head Employee Mappings (both), Items, Customer Touch Mappings, app Phone
+  Book (new "Active and inactive" option replaces the empty choice). Users
+  and Roles already did.
+- **Tests:** Vitest `salaryMask.spec.ts` (6), 107/107; vue-tsc and build
+  clean. Playwright updated (Users: no Delete, masked salary and prompt;
+  Items: opens on "Active: Yes", switches to All for the order check), not
+  run: no Aiven credentials yet.
+
 ### Phone Book New contact hidden; Inactive badges red; no ADMIN in the Users role filter (2026-12-08)
 
 - **Phone Book (console):** New contact commented out like Edit / Delete

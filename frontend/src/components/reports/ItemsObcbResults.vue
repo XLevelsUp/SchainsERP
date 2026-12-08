@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { recordFields } from '@/lib/columnPrefs'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/date'
 import type { ItemsObcbQuery, ItemsObcbResult, ItemsObcbRow } from '@/types'
@@ -44,7 +47,7 @@ const loadError = ref('')
 const hasMore = computed(() => rows.value.length < totalCount.value)
 
 const columns: DataTableColumn<ItemsObcbRow>[] = [
-  { key: 'stock_id', label: 'ID' },
+  { key: 'stock_id', label: 'ID', locked: true },
   { key: 'added_at', label: 'Date' },
   { key: 'item_name', label: 'Item' },
   { key: 'stock_type', label: 'Flow' },
@@ -59,6 +62,7 @@ const columns: DataTableColumn<ItemsObcbRow>[] = [
   { key: 'cb_purity', label: 'CB Pur' },
   { key: 'remarks', label: 'Remarks' },
 ]
+const tableColumns = useTableColumns('items-obcb', columns)
 
 function formatNumber(value: number | string) {
   const n = Number(value)
@@ -113,7 +117,12 @@ async function exportCsv() {
   isExporting.value = true
   loadError.value = ''
   try {
-    await props.exportCsv(props.query)
+    // Some screen columns carry two fields of the file.
+    const columns = recordFields(tableColumns.customKeys, {
+      given_by_name: ['given_by_name', 'given_to_name'],
+      item_name: ['item_name', 'to_item_name'],
+    })
+    await props.exportCsv({ ...props.query, columns })
   } catch (err) {
     loadError.value = err instanceof ApiError ? err.message : 'Failed to export the report.'
   } finally {
@@ -144,8 +153,11 @@ defineExpose({ exportCsv, isExporting })
       <span class="font-medium text-slate-700">{{ totalCount }}</span> movements
     </p>
 
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="rows"
       :empty-message="isLoading ? 'Loading…' : 'No stock movements match these filters.'"
     >

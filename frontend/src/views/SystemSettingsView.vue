@@ -8,7 +8,9 @@ import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { systemSettingsApi } from '@/lib/systemSettingsApi'
 import { formatDateTime } from '@/lib/date'
 import { ApiError } from '@/lib/api'
@@ -49,12 +51,13 @@ const loadError = ref('')
 const search = ref('')
 
 const columns: DataTableColumn<SystemSetting>[] = [
-  { key: 'setting_key', label: 'Key' },
+  { key: 'setting_key', label: 'Key', locked: true },
   { key: 'setting_value', label: 'Value' },
   { key: 'description', label: 'Description' },
   { key: 'updated_at', label: 'Updated' },
-  { key: 'id', label: '' },
+  { key: 'id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('system-settings', columns)
 
 const visibleSettings = computed(() => {
   const term = search.value.trim().toLowerCase()
@@ -331,8 +334,11 @@ onMounted(loadSettings)
     </p>
 
     <LoadingOverlay :loading="isLoading && visibleSettings.length > 0">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="visibleSettings"
       :empty-message="
         isLoading

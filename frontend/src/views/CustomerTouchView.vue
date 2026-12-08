@@ -7,7 +7,9 @@ import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import { customerTouchApi as appCustomerTouchApi, type createCustomerTouchApi } from '@/lib/customerTouchApi'
 import { ApiError } from '@/lib/api'
@@ -24,11 +26,12 @@ const loadError = ref('')
 const searchQuery = ref('')
 
 const columns: DataTableColumn<CustomerTouch>[] = [
-  { key: 'item_name', label: 'Name' },
+  { key: 'item_name', label: 'Name', locked: true },
   { key: 'is_active', label: 'Status' },
   { key: 'added_at', label: 'Added' },
-  { key: 'item_id', label: '' },
+  { key: 'item_id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('customer-touch', columns)
 
 async function loadTouches() {
   isLoading.value = true
@@ -190,8 +193,11 @@ async function handleDelete(touch: CustomerTouch) {
     </div>
 
     <LoadingOverlay v-else :loading="isLoading">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="filteredTouches"
       empty-message="No customer touch items yet. Add your first one to get started."
     >

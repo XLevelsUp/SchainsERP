@@ -7,7 +7,9 @@ import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import StockIdLinks from '@/components/stock/StockIdLinks.vue'
 import { itemHistoryApi } from '@/lib/itemHistoryApi'
 import { itemsApi } from '@/lib/itemsApi'
@@ -149,7 +151,7 @@ function pairLabel(group: ItemConversionGroup): string {
 }
 
 const columns: DataTableColumn<ItemConversionRow>[] = [
-  { key: 'added_at', label: 'Date' },
+  { key: 'added_at', label: 'Date', locked: true },
   { key: 'user_name', label: 'User' },
   { key: 'source_grams', label: 'Source Grams', align: 'right' },
   { key: 'source_touch', label: 'Source Touch', align: 'right' },
@@ -162,6 +164,7 @@ const columns: DataTableColumn<ItemConversionRow>[] = [
   { key: 'bill_id', label: 'Bill No' },
   { key: 'out_stock_id', label: 'Stock IDs (Out / In)' },
 ]
+const tableColumns = useTableColumns('item-conversion-history', columns)
 
 function formatRowTime(value: string | null): string {
   return value ? formatDateTime(value) : '—'
@@ -248,6 +251,11 @@ onMounted(() => {
       Loading…
     </div>
 
+    <!-- One setup for every group's table. -->
+    <div v-if="groups.length" class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
+
     <LoadingOverlay :loading="isLoading && groups.length > 0">
     <section
       v-for="group in groups"
@@ -279,7 +287,7 @@ onMounted(() => {
         </span>
       </button>
       <div v-show="!folded.has(group.key)" class="border-t border-slate-200 p-3">
-        <DataTable :columns="columns" :rows="group.records" empty-message="No conversions.">
+        <DataTable :columns="tableColumns.columns" :rows="group.records" empty-message="No conversions.">
           <template #added_at="{ row }">
             <span class="whitespace-nowrap">{{ formatRowTime(row.added_at) }}</span>
           </template>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import DirectionTag from '@/components/ui/DirectionTag.vue'
 import { stockCashHistoryApi } from '@/lib/stockCashHistoryApi'
 import { ApiError } from '@/lib/api'
@@ -42,7 +44,7 @@ const loadError = ref('')
 
 const columns: DataTableColumn<StockCashHistoryRow>[] = [
   { key: 'stock_type', label: 'Type' },
-  { key: 'item', label: 'Item' },
+  { key: 'item', label: 'Item', locked: true },
   { key: 'grams', label: 'Grams', align: 'right' },
   { key: 'no_of_pcs', label: 'Pcs', align: 'right' },
   { key: 'touch', label: 'Touch %', align: 'right' },
@@ -51,6 +53,7 @@ const columns: DataTableColumn<StockCashHistoryRow>[] = [
   { key: 'user', label: 'With' },
   { key: 'remarks', label: 'Remarks' },
 ]
+const tableColumns = useTableColumns('stock-cash-history', columns)
 
 function isKnownType(type: StockCashHistoryType | string): type is StockCashHistoryType {
   return type === 'IN' || type === 'OUT'
@@ -121,7 +124,10 @@ function nextPage() {
     </div>
 
     <template v-else>
-      <DataTable :columns="columns" :rows="rows" empty-message="No stock movements recorded yet.">
+      <div class="mb-2 flex justify-end">
+        <ColumnPicker :table="tableColumns" />
+      </div>
+      <DataTable :columns="tableColumns.columns" :rows="rows" empty-message="No stock movements recorded yet.">
         <template #stock_type="{ value }">
           <DirectionTag
             v-if="isKnownType(value as StockCashHistoryType)"

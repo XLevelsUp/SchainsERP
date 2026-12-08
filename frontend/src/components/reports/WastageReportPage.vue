@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
+import { totalRow } from '@/lib/columnPrefs'
+import { WASTAGE_COLUMNS, WASTAGE_TOTALS } from '@/lib/wastageReport'
+import type { WastageRow } from '@/types'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Download, RefreshCw } from 'lucide-vue-next'
@@ -99,7 +104,40 @@ async function runSearch() {
 }
 
 function exportCsv() {
-  if (result.value) downloadCsv(wastageCsv(result.value), `${props.kind === 'fitem' ? 'wastage' : 'gold-wastage'}-report.csv`)
+  if (result.value) downloadCsv(wastageCsv(result.value, tableColumns.customKeys), `${props.kind === 'fitem' ? 'wastage' : 'gold-wastage'}-report.csv`)
+}
+
+// The user's columns (2026-12-08): one setup for OUT and IN, per report.
+const tableColumns = useTableColumns(props.kind === 'fitem' ? 'wastage-report' : 'gold-wastage-report', WASTAGE_COLUMNS)
+const totalCells = computed(() => totalRow(tableColumns.columns, Object.keys(WASTAGE_TOTALS)))
+function totalOf(data: Record<'grams' | 'purity' | 'wastage' | 'wastage_purity', string>, key: string): string {
+  const figure = WASTAGE_TOTALS[key as keyof WastageRow]
+  return figure ? wastageFigure(data[figure]) : ''
+}
+function cellText(row: WastageRow, key: keyof WastageRow): string {
+  switch (key) {
+    case 'item_name':
+    case 'given_by':
+    case 'given_to':
+      return String(row[key] ?? '')
+    case 'remarks':
+      return row.remarks || '—'
+    case 'added_at':
+      return formatDateTime(row.added_at)
+    case 'mtouch':
+      return row.mtouch === null ? '' : wastageFigure(row.mtouch)
+    default:
+      return wastageFigure(String(row[key]))
+  }
+}
+const CELL_CLASSES: Partial<Record<keyof WastageRow, string>> = {
+  item_name: 'font-medium whitespace-nowrap text-slate-800',
+  mtouch: 'text-slate-600',
+  wastage_purity: 'font-medium',
+  given_by: 'whitespace-nowrap',
+  given_to: 'whitespace-nowrap',
+  remarks: 'text-slate-500',
+  added_at: 'whitespace-nowrap text-slate-600',
 }
 
 const sections = computed(() =>
@@ -222,6 +260,10 @@ onMounted(async () => {
         </div>
       </div>
 
+      <div class="mb-2 flex justify-end">
+        <ColumnPicker :table="tableColumns" />
+      </div>
+
       <div class="grid items-start gap-4 2xl:grid-cols-2">
         <section
           v-for="section in sections"
@@ -246,61 +288,56 @@ onMounted(async () => {
             <table class="min-w-full divide-y divide-slate-200 text-[13px]">
               <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
                 <tr>
-                  <th scope="col" class="px-2.5 py-2 text-left">ID</th>
-                  <th scope="col" class="px-2.5 py-2 text-left">Item</th>
-                  <th scope="col" class="px-2.5 py-2 text-right">Grams</th>
-                  <th scope="col" class="px-2.5 py-2 text-right">Touch</th>
-                  <th scope="col" class="px-2.5 py-2 text-right">MTouch</th>
-                  <th scope="col" class="px-2.5 py-2 text-right">Purity</th>
-                  <th scope="col" class="px-2.5 py-2 text-right">Wastage</th>
-                  <th scope="col" class="px-2.5 py-2 text-right">Wastage Purity</th>
-                  <th scope="col" class="px-2.5 py-2 text-left">Given By</th>
-                  <th scope="col" class="px-2.5 py-2 text-left">Given To</th>
-                  <th scope="col" class="px-2.5 py-2 text-left">Remarks</th>
-                  <th scope="col" class="px-2.5 py-2 text-left">Added At</th>
+                  <th
+                    v-for="column in tableColumns.columns"
+                    :key="column.key"
+                    scope="col"
+                    class="px-2.5 py-2"
+                    :class="column.align === 'right' ? 'text-right' : 'text-left'"
+                  >
+                    {{ column.label }}
+                  </th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-if="section.data.count === 0">
-                  <td colspan="12" class="px-2.5 py-8 text-center text-sm text-slate-500">No entries with wastage.</td>
+                  <td :colspan="tableColumns.columns.length" class="px-2.5 py-8 text-center text-sm text-slate-500">No entries with wastage.</td>
                 </tr>
                 <tr v-for="row in section.data.rows" :key="`${row.source}-${row.id}`" class="hover:bg-slate-50">
-                  <td class="px-2.5 py-1.5 whitespace-nowrap tabular-nums">
-                    <RouterLink
-                      v-if="row.source === 'stock'"
-                      :to="{ path: idWisePath, query: { stock_id: row.id } }"
-                      class="font-medium text-gold-700 hover:underline"
+                  <template v-for="column in tableColumns.columns" :key="column.key">
+                    <td v-if="column.key === 'id'" class="px-2.5 py-1.5 whitespace-nowrap tabular-nums">
+                      <RouterLink
+                        v-if="row.source === 'stock'"
+                        :to="{ path: idWisePath, query: { stock_id: row.id } }"
+                        class="font-medium text-gold-700 hover:underline"
+                      >
+                        {{ row.id }}
+                      </RouterLink>
+                      <span v-else class="text-slate-700" title="A Stock In entry (its own numbering)">
+                        {{ row.id }} <span class="text-[11px] text-slate-400">Stock In</span>
+                      </span>
+                    </td>
+                    <td
+                      v-else
+                      class="px-2.5 py-1.5"
+                      :class="[column.align === 'right' ? 'text-right tabular-nums' : '', CELL_CLASSES[column.key]]"
                     >
-                      {{ row.id }}
-                    </RouterLink>
-                    <span v-else class="text-slate-700" title="A Stock In entry (its own numbering)">
-                      {{ row.id }} <span class="text-[11px] text-slate-400">Stock In</span>
-                    </span>
-                  </td>
-                  <td class="px-2.5 py-1.5 font-medium whitespace-nowrap text-slate-800">{{ row.item_name }}</td>
-                  <td class="px-2.5 py-1.5 text-right tabular-nums">{{ wastageFigure(row.grams) }}</td>
-                  <td class="px-2.5 py-1.5 text-right tabular-nums">{{ wastageFigure(row.touch) }}</td>
-                  <td class="px-2.5 py-1.5 text-right tabular-nums text-slate-600">
-                    {{ row.mtouch === null ? '' : wastageFigure(row.mtouch) }}
-                  </td>
-                  <td class="px-2.5 py-1.5 text-right tabular-nums">{{ wastageFigure(row.purity) }}</td>
-                  <td class="px-2.5 py-1.5 text-right tabular-nums">{{ wastageFigure(row.wastage) }}</td>
-                  <td class="px-2.5 py-1.5 text-right font-medium tabular-nums">{{ wastageFigure(row.wastage_purity) }}</td>
-                  <td class="px-2.5 py-1.5 whitespace-nowrap">{{ row.given_by }}</td>
-                  <td class="px-2.5 py-1.5 whitespace-nowrap">{{ row.given_to }}</td>
-                  <td class="px-2.5 py-1.5 text-slate-500">{{ row.remarks || '—' }}</td>
-                  <td class="px-2.5 py-1.5 whitespace-nowrap text-slate-600">{{ formatDateTime(row.added_at) }}</td>
+                      {{ cellText(row, column.key) }}
+                    </td>
+                  </template>
                 </tr>
               </tbody>
               <tfoot v-if="section.data.count > 0" class="bg-slate-50 font-semibold text-slate-900">
                 <tr>
-                  <td class="px-2.5 py-2" colspan="2">Total</td>
-                  <td class="px-2.5 py-2 text-right tabular-nums">{{ wastageFigure(section.data.grams) }}</td>
-                  <td class="px-2.5 py-2" colspan="2" />
-                  <td class="px-2.5 py-2 text-right tabular-nums">{{ wastageFigure(section.data.purity) }}</td>
-                  <td class="px-2.5 py-2 text-right tabular-nums">{{ wastageFigure(section.data.wastage) }}</td>
-                  <td class="px-2.5 py-2 text-right tabular-nums">{{ wastageFigure(section.data.wastage_purity) }}</td>
-                  <td class="px-2.5 py-2" colspan="4" />
+                  <td
+                    v-for="cell in totalCells"
+                    :key="cell.key"
+                    :colspan="cell.span"
+                    class="px-2.5 py-2"
+                    :class="totalOf(section.data, cell.key) ? 'text-right tabular-nums' : ''"
+                  >
+                    <template v-if="cell.label">Total </template>{{ totalOf(section.data, cell.key) }}
+                  </td>
                 </tr>
               </tfoot>
             </table>

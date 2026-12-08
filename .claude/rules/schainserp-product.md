@@ -27,6 +27,8 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 ## What the admin console holds
 
 * **Users:** create users, assign a role, heads, and the role's fields and permissions.
+  * **No Delete** (2026-12-08, "not needed"): commented out in `admin/views/UsersView.vue`, backend route untouched. Switch a user off instead.
+  * **Per-day salary is masked** (2026-12-08) in the list, the View dialog and the edit form: ₹ plus one star per digit of the whole rupees (₹1,250.00 → ₹****). The special password (console verify-password, so the 5-try lock applies) reveals every salary on the page until the admin leaves it or reloads (`admin/lib/salaryMask.ts`, `MaskedSalary.vue`). A screen mask only, by choice: the users API still returns the salary. A new user's salary is typed plainly.
 * **Roles:** create, view, and switch the status (2026-11-23). Name edits and delete were offered and declined (2026-11-21).
   * The status is switched from the Status column and needs the special password.
   * Switching a role off locks its users out of the app: sign-in refuses them (403), and an open session ends on its next request (401, `EnsureAppSession` on every `auth:api` route). Switching it back on lets them in again; their own account status is untouched.
@@ -81,6 +83,7 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 
 * Everywhere a status shows (Users, Roles, Phone Book in both logins, Banks, Clients, Customer Touch, Customer Touch Mappings, Fitem Boxes, and the View dialogs): **Active** green (`bg-emerald-50 text-emerald-700`), **Inactive** red (`bg-red-50 text-red-600`, the Items page's "No"). New pages do the same.
 * The **Users page's Role filter leaves ADMIN out** (same rule as the form's Role list, `roleOffered`, plus the name).
+* **Every status filter starts on Active only** (2026-12-08), and Clear goes back to it: Users, Roles, Phone Book (both logins; the app's gained an "Active and inactive" choice), Head Employee Mappings (employee and head status), Items ("Active: Yes"), Customer Touch Mappings ("Active only" ticked). New pages do the same.
 
 ## Refresh shows a loader (agreed 2026-12-08)
 
@@ -88,6 +91,15 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 * List and report pages wrap their results in `components/ui/LoadingOverlay.vue`: the rows stay, dimmed, under a "Refreshing…" pill. The first load keeps the page's own "Loading…" message. Company pages get it through `BalanceSheet` (`refreshing`) or their own wrapper.
 * Transaction screens (Stocks, Cash to Gold, Gold to Cash, Purchase Gold, Sale Gold) get the button spinner only: their Refresh reloads dropdown lists, and an overlay would block the form.
 * A new page with a Refresh button does the same.
+
+## Users choose their table columns (agreed 2026-12-08)
+
+* Every listing, report, company balance and history table has a **Columns** button: show / hide, reorder, Reset to default. Not on Closing Stock, entry grids, pickers, pop-up tables, print slips or balance cards.
+* Saved per account in `column_preferences` (app user or admin; only hidden columns and the order): `GET|PUT|DELETE /column-preferences[/{tableKey}]` and the same under `/admin`. The owner comes from the token. No special password, not audit-logged.
+* **Locked** (can't be hidden): each table's identity column. **Pinned** (can't be hidden or moved): S.No. / Select at the start, Actions / Print at the end.
+* **Exports and prints follow the shown columns.** An untouched table keeps its usual file, including file-only fields; a customised one writes only its shown columns, in order (One Day Action then has a header per section). Items OB CB and Consolidated send `columns=` to the server CSV (`ReportCsv`).
+* Tables repeated on a page (OUT / IN, per head, per group) share one setup; One Day Action's Stock and Cash are separate.
+* A new table does the same: declare its columns with `locked` / `pinned`, `useTableColumns('<table-key>', columns)`, render `.columns`, add `<ColumnPicker>`, and pass `.customKeys` to its export. Never change a table key or column key once released: saved setups refer to them.
 
 ## Side menus (agreed 2026-11-24)
 
@@ -137,7 +149,8 @@ The admin's second password is required for:
 
 * assigning or changing heads (head lists, cash heads, head users);
 * opening balance updates (below);
-* deleting a user;
+* deleting a user (the button is commented out since 2026-12-08; the route still asks for it);
+* showing the masked per-day salaries on the Users page (2026-12-08);
 * switching a role on or off;
 * **every load of a company group page** (2026-12-02), in **both logins**: opening it from the menu (moving between company pages asks again), a refresh, every filter change, Refresh and Export. The password goes with that one request (`X-Special-Password`) and is never stored.
   * Console: the admin's own special password (`special.password`). App: any active admin's special password (`company.password`, `EnsureCompanyPassword`), since app users have none. 5 wrong tries lock it for 5 minutes (per admin / per app user).

@@ -8,7 +8,9 @@ import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { ApiError } from '@/lib/api'
 // import { createUserDetailsApi } from '@/lib/userDetailsApi' (Delete, commented out)
 import { useToastStore } from '@/stores/toast'
@@ -186,14 +188,15 @@ const isFiltered = computed(
 )
 
 const columns: DataTableColumn<UserDetailListItem>[] = [
-  { key: 'user_name', label: 'User name' },
+  { key: 'user_name', label: 'User name', locked: true },
   { key: 'phone_number', label: 'Phone no' },
   { key: 'type', label: 'Role' },
   { key: 'is_salary_person', label: 'Salary person' },
   { key: 'per_day_salary', label: 'Per day salary (₹)', align: 'right' },
   { key: 'is_active', label: 'Status' },
-  { key: 'id', label: '' },
+  { key: 'id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('users', columns)
 
 // ---- status ----------------------------------------------------------------
 
@@ -347,8 +350,11 @@ onBeforeUnmount(salaryReveal.forget)
 
       <template v-else>
         <LoadingOverlay :loading="isLoading">
+        <div class="mb-2 flex justify-end">
+          <ColumnPicker :table="tableColumns" />
+        </div>
         <DataTable
-          :columns="columns"
+          :columns="tableColumns.columns"
           :rows="pageRows"
           size="sm"
           :empty-message="isFiltered ? 'No users match these filters.' : 'No users yet. Create the first one.'"

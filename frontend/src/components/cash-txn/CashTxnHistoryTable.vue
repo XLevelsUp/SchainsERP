@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, Eye, Printer } from 'lucide-vue-next'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import ThermalPrintModal from './ThermalPrintModal.vue'
 import CashTxnDetailModal from './CashTxnDetailModal.vue'
 import GoldCorrectionHost from './GoldCorrectionHost.vue'
@@ -52,7 +54,7 @@ const isLoading = ref(true)
 const loadError = ref('')
 
 const columns: DataTableColumn<CashTxnHistoryRow>[] = [
-  { key: 'txn_id', label: 'ID' },
+  { key: 'txn_id', label: 'ID', locked: true },
   { key: 'added_at', label: 'Date' },
   { key: 'type', label: 'Type' },
   { key: 'category', label: 'Category' },
@@ -60,6 +62,7 @@ const columns: DataTableColumn<CashTxnHistoryRow>[] = [
   { key: 'payment_method', label: 'Method' },
   { key: 'remarks', label: 'Remarks' },
 ]
+const tableColumns = useTableColumns('cash-history', columns)
 
 const printTxnId = ref<number | null>(null)
 const detailTxnId = ref<number | null>(null)
@@ -167,7 +170,10 @@ function nextPage() {
 
     <template v-else>
       <!-- size="sm": these always render two-up on Cash Management. -->
-      <DataTable :columns="columns" :rows="rows" size="sm" empty-message="No entries recorded yet.">
+      <div class="mb-2 flex justify-end">
+        <ColumnPicker :table="tableColumns" />
+      </div>
+      <DataTable :columns="tableColumns.columns" :rows="rows" size="sm" empty-message="No entries recorded yet.">
         <template #added_at="{ value }">
           <span class="font-figure whitespace-nowrap tabular-nums">{{ formatDateOnly(value as string | null) }}</span>
         </template>

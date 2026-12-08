@@ -1,3 +1,4 @@
+import { arrangeFields } from './columnPrefs'
 import type { Item } from '@/types'
 
 // Helpers for the admin console's Items page (2026-11-24).
@@ -41,15 +42,21 @@ function csvCell(value: string): string {
   return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
-/** The export: the listed items in the order shown, the legacy columns. */
-export function itemsCsv(items: Item[]): string {
-  const header = ['Orders No', 'Item Name', 'Item Touch', 'Is Need Fitem Shown', 'Is Active']
-  const rows = items.map((i) => [
-    String(i.order_no ?? ''),
-    i.item_name,
-    String(i.item_touch ?? 0),
-    i.is_need_fitem_shown ? 'Yes' : 'No',
-    i.is_active ? 'Yes' : 'No',
-  ])
-  return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
+/**
+ * The export: the listed items in the order shown, the legacy columns. With a
+ * customised table, its shown columns in its order instead (`keys`).
+ */
+export function itemsCsv(items: Item[], keys?: string[] | null): string {
+  const fields = arrangeFields<{ col: string; header: string; value: (i: Item) => string }>(
+    [
+      { col: 'order_no', header: 'Orders No', value: (i) => String(i.order_no ?? '') },
+      { col: 'item_name', header: 'Item Name', value: (i) => i.item_name },
+      { col: 'item_touch', header: 'Item Touch', value: (i) => String(i.item_touch ?? 0) },
+      { col: 'is_need_fitem_shown', header: 'Is Need Fitem Shown', value: (i) => (i.is_need_fitem_shown ? 'Yes' : 'No') },
+      { col: 'is_active', header: 'Is Active', value: (i) => (i.is_active ? 'Yes' : 'No') },
+    ],
+    keys,
+  )
+  const rows = [fields.map((f) => f.header), ...items.map((i) => fields.map((f) => f.value(i)))]
+  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
 }

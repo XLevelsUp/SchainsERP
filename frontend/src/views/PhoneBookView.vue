@@ -7,7 +7,9 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { phoneBookApi } from '@/lib/phoneBookApi'
 import { rolesApi } from '@/lib/rolesApi'
 import { ApiError } from '@/lib/api'
@@ -69,11 +71,12 @@ const isLoading = ref(false)
 const loadError = ref('')
 
 const columns: DataTableColumn<PhoneBookContact>[] = [
-  { key: 'name', label: 'Name' },
+  { key: 'name', label: 'Name', locked: true },
   { key: 'phone_no', label: 'Phone' },
   { key: 'role', label: 'Role' },
   { key: 'is_active', label: 'Status' },
 ]
+const tableColumns = useTableColumns('phone-book', columns)
 
 async function load(targetPage = page.value) {
   if (isLoading.value) return
@@ -200,8 +203,11 @@ onMounted(() => {
     </p>
 
     <LoadingOverlay :loading="isLoading && contacts.length > 0">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="contacts"
       :empty-message="isLoading ? 'Loading…' : 'No contacts match these filters.'"
     >

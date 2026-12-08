@@ -49,6 +49,8 @@ export interface ItemsObcbQuery {
   from_time?: string
   to_time?: string
   type?: 'IN' | 'OUT'
+  // Export only: the shown columns' fields, comma-separated (2026-12-08).
+  columns?: string
   page_size?: number
   page_no?: number
 }

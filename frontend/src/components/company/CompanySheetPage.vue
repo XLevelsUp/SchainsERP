@@ -7,7 +7,8 @@ import BalanceSheet from '@/components/company/BalanceSheet.vue'
 import CompanyLocked from '@/components/company/CompanyLocked.vue'
 import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
 import { specialPasswordMessage, useCompanyLoad } from '@/lib/companyPassword'
-import { balanceSheetCsv, downloadCsv, type BalanceSheetColumns } from '@/lib/rolesHistory'
+import { balanceSheetCsv, balanceSheetTableColumns, downloadCsv, type BalanceSheetColumns } from '@/lib/rolesHistory'
+import { useTableColumns } from '@/lib/useTableColumns'
 import type { CompanySheetSource } from '@/lib/reportSources'
 import type { BalanceSheet as Sheet } from '@/types'
 
@@ -29,10 +30,13 @@ const props = defineProps<{
   percentPlaces?: number
 }>()
 
+// The user's columns (2026-12-08), one setup per page (company-customers, …).
+const table = useTableColumns(`company-${props.title.toLowerCase()}`, () => balanceSheetTableColumns(props.columns))
+
 const { result, isLoading, loadError, prompt, promptError, requestLoad, confirm, cancel } = useCompanyLoad<Sheet>({
   fetch: (specialPassword) => props.source.fetch(specialPassword),
   onLoaded: (data, exportAfter) => {
-    if (exportAfter) downloadCsv(balanceSheetCsv(data, props.columns), props.fileName)
+    if (exportAfter) downloadCsv(balanceSheetCsv(data, props.columns, table.customKeys), props.fileName)
   },
 })
 
@@ -58,6 +62,7 @@ onMounted(() => requestLoad())
       :sheet="result"
       :title="title"
       :columns="columns"
+      :table="table"
       :test-prefix="testPrefix"
       :refreshing="isLoading"
       :places="places"

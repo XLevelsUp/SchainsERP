@@ -7,7 +7,9 @@ import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { reportApi } from '@/lib/reportApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
 import { userOptionLabel } from '@/lib/userLabel'
@@ -90,12 +92,13 @@ watch(
 )
 
 const columns: DataTableColumn<DaywiseGrandRow>[] = [
-  { key: 'date', label: 'Date' },
+  { key: 'date', label: 'Date', locked: true },
   { key: 'in_grams', label: 'In grams', align: 'right' },
   { key: 'in_purity', label: 'In purity', align: 'right' },
   { key: 'out_grams', label: 'Out grams', align: 'right' },
   { key: 'out_purity', label: 'Out purity', align: 'right' },
 ]
+const tableColumns = useTableColumns('daywise-grand', columns)
 
 function toNumber(value: number | string | null | undefined): number {
   const n = Number(value)
@@ -307,8 +310,11 @@ onMounted(() => {
     </p>
 
     <LoadingOverlay :loading="isLoading && rows.length > 0">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="rows"
       size="sm"
       :empty-message="isLoading ? 'Loading…' : 'No stock movement in this range.'"

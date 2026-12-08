@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { recordFields } from '@/lib/columnPrefs'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/date'
 import type { ConsolidatedQuery, ConsolidatedResult, ConsolidatedRow, ConsolidatedTotals } from '@/types'
@@ -57,7 +60,7 @@ const hasMoreOut = computed(() => outRows.value.length < outTotalCount.value)
 const hasMoreIn = computed(() => inRows.value.length < inTotalCount.value)
 
 const columns: DataTableColumn<ConsolidatedRow>[] = [
-  { key: 'stock_id', label: 'ID' },
+  { key: 'stock_id', label: 'ID', locked: true },
   { key: 'added_at', label: 'Date' },
   { key: 'item_name', label: 'Item' },
   { key: 'entry_type', label: 'Entry' },
@@ -68,6 +71,7 @@ const columns: DataTableColumn<ConsolidatedRow>[] = [
   { key: 'waste_value', label: 'Wastage' },
   { key: 'remarks', label: 'Remarks' },
 ]
+const tableColumns = useTableColumns('consolidated', columns)
 
 // Detail rows arrive as decimal:4 strings; totals as numbers; waste_value
 // can be null.
@@ -145,7 +149,9 @@ async function exportCsv() {
   isExporting.value = true
   loadError.value = ''
   try {
-    await props.exportCsv(props.query)
+    // Given By / Given To is one column on screen, two in the file.
+    const columns = recordFields(tableColumns.customKeys, { given_by_name: ['given_by_name', 'given_to_name'] })
+    await props.exportCsv({ ...props.query, columns })
   } catch (err) {
     loadError.value = err instanceof ApiError ? err.message : 'Failed to export the report.'
   } finally {
@@ -206,6 +212,11 @@ const panes = computed(() => [
       Outward left, inward right — the two directions get read against each
       other. Each pane owns its totals, scroll area and "load more".
     -->
+    <!-- One setup for both panes. -->
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
+
     <div class="grid items-start gap-3 xl:grid-cols-2">
       <section
         v-for="pane in panes"
@@ -231,7 +242,7 @@ const panes = computed(() => [
         </dl>
 
         <DataTable
-          :columns="columns"
+          :columns="tableColumns.columns"
           :rows="pane.rows"
           size="sm"
           flush

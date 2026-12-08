@@ -12,7 +12,14 @@ import CompanyLocked from '@/components/company/CompanyLocked.vue'
 import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
 import { specialPasswordMessage, useCompanyLoad } from '@/lib/companyPassword'
 import { rolesApi } from '@/lib/rolesApi'
-import { downloadCsv, rolesHistoryApi, rolesHistoryCsv, rolesHistoryTitle } from '@/lib/rolesHistory'
+import {
+  balanceSheetTableColumns,
+  downloadCsv,
+  rolesHistoryApi,
+  rolesHistoryCsv,
+  rolesHistoryTitle,
+} from '@/lib/rolesHistory'
+import { useTableColumns } from '@/lib/useTableColumns'
 import type { RolesHistorySource } from '@/lib/reportSources'
 import type { Role, RolesHistoryResult } from '@/types'
 
@@ -93,8 +100,13 @@ watch(roleId, () => {
 const withPercent = computed(() => !!result.value?.role)
 const title = computed(() => rolesHistoryTitle(result.value?.role?.role))
 
+// The user's columns (2026-12-08). Per(%) is offered once a role is shown.
+const table = useTableColumns('company-roles-history', () =>
+  balanceSheetTableColumns({ withRole: true, withPercent: withPercent.value, withVendor: true }),
+)
+
 function exportCsv(data: RolesHistoryResult) {
-  downloadCsv(rolesHistoryCsv(data, !!data.role), `roles-history-${(data.role?.role ?? 'all').toLowerCase()}.csv`)
+  downloadCsv(rolesHistoryCsv(data, !!data.role, table.customKeys), `roles-history-${(data.role?.role ?? 'all').toLowerCase()}.csv`)
 }
 
 onMounted(() => {
@@ -149,6 +161,7 @@ onMounted(() => {
       :sheet="result"
       :title="title"
       :columns="{ withRole: true, withPercent, withVendor: true }"
+      :table="table"
       test-prefix="rh"
       :refreshing="isLoading"
     />

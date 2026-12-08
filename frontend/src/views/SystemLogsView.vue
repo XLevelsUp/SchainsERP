@@ -15,7 +15,9 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import SystemLogDetailModal from '@/components/system-log/SystemLogDetailModal.vue'
 import { systemLogsApi } from '@/lib/systemLogsApi'
 import {
@@ -137,15 +139,16 @@ const hasActiveFilters = computed(
 )
 
 const columns: DataTableColumn<SystemLog>[] = [
-  { key: 'created_at', label: 'Time' },
+  { key: 'created_at', label: 'Time', locked: true },
   { key: 'module', label: 'Module' },
   { key: 'action', label: 'Action' },
   { key: 'user', label: 'Performed by' },
   { key: 'customer_id', label: 'Party' },
   { key: 'description', label: 'Description' },
   { key: 'reference_id', label: 'Reference' },
-  { key: 'id', label: '' },
+  { key: 'id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('system-logs', columns)
 
 // Each request takes a ticket; only the newest one may write results, so a
 // slow response for an old filter set cannot overwrite a newer one.
@@ -388,8 +391,11 @@ onMounted(() => {
       </p>
 
       <LoadingOverlay :loading="isLoading && logs.length > 0">
+      <div class="mb-2 flex justify-end">
+        <ColumnPicker :table="tableColumns" />
+      </div>
       <DataTable
-        :columns="columns"
+        :columns="tableColumns.columns"
         :rows="logs"
         size="sm"
         :empty-message="

@@ -7,7 +7,9 @@ import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { reportApi } from '@/lib/reportApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
 import { itemsApi } from '@/lib/itemsApi'
@@ -232,7 +234,7 @@ async function exportCsv() {
         if (!(await fetchNextPage(name))) return
       }
     }
-    const blob = new Blob([oneDayActionCsv(stock.rows, cash.rows)], { type: 'text/csv;charset=utf-8;' })
+    const blob = new Blob([oneDayActionCsv(stock.rows, cash.rows, { stock: stockTable.customKeys, cash: cashTable.customKeys })], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -250,7 +252,7 @@ async function exportCsv() {
 
 const stockColumns: DataTableColumn<OneDayActionStockRow>[] = [
   { key: 'added_at', label: 'Time' },
-  { key: 'id', label: 'Stock ID' },
+  { key: 'id', label: 'Stock ID', locked: true },
   { key: 'stock_type', label: 'Stock Type' },
   { key: 'entry_type', label: 'Entry' },
   { key: 'given_by', label: 'Given By → Given To' },
@@ -261,10 +263,11 @@ const stockColumns: DataTableColumn<OneDayActionStockRow>[] = [
   { key: 'waste_total', label: 'Wastage', align: 'right' },
   { key: 'remarks', label: 'Remarks' },
 ]
+const stockTable = useTableColumns('one-day-action-stock', stockColumns)
 
 const cashColumns: DataTableColumn<OneDayActionCashRow>[] = [
   { key: 'added_at', label: 'Time' },
-  { key: 'id', label: 'Txn ID' },
+  { key: 'id', label: 'Txn ID', locked: true },
   { key: 'type', label: 'Type' },
   { key: 'given_by', label: 'Given By → Given To' },
   { key: 'category_name', label: 'Category' },
@@ -272,6 +275,7 @@ const cashColumns: DataTableColumn<OneDayActionCashRow>[] = [
   { key: 'payment_method', label: 'Method' },
   { key: 'remarks', label: 'Remarks' },
 ]
+const cashTable = useTableColumns('one-day-action-cash', cashColumns)
 
 // The endpoint's null sentinel is the literal "-".
 function formatRowTime(value: string): string {
@@ -440,8 +444,11 @@ onMounted(() => {
         </span>
       </button>
       <div v-show="stock.open" id="oda_stock_body" class="border-t border-slate-200 p-3">
+        <div class="mb-2 flex justify-end">
+          <ColumnPicker :table="stockTable" label="Stock columns" />
+        </div>
         <DataTable
-          :columns="stockColumns"
+          :columns="stockTable.columns"
           :rows="stock.rows"
           :empty-message="isLoading ? 'Loading…' : 'No stock movements for these filters.'"
         >
@@ -509,8 +516,11 @@ onMounted(() => {
         </span>
       </button>
       <div v-show="cash.open" id="oda_cash_body" class="border-t border-slate-200 p-3">
+        <div class="mb-2 flex justify-end">
+          <ColumnPicker :table="cashTable" label="Cash columns" />
+        </div>
         <DataTable
-          :columns="cashColumns"
+          :columns="cashTable.columns"
           :rows="cash.rows"
           :empty-message="isLoading ? 'Loading…' : 'No cash transactions for these filters.'"
         >

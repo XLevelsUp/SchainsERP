@@ -7,7 +7,9 @@ import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import StockIdLinks from '@/components/stock/StockIdLinks.vue'
 import { itemHistoryApi } from '@/lib/itemHistoryApi'
 import { itemsApi } from '@/lib/itemsApi'
@@ -130,7 +132,7 @@ function clearFilters() {
 }
 
 const columns: DataTableColumn<ItemChangeRow>[] = [
-  { key: 'added_at', label: 'Date' },
+  { key: 'added_at', label: 'Date', locked: true },
   { key: 'user_name', label: 'User' },
   { key: 'from_item_name', label: 'From Item → To Item' },
   { key: 'grams', label: 'Grams', align: 'right' },
@@ -141,6 +143,7 @@ const columns: DataTableColumn<ItemChangeRow>[] = [
   { key: 'remarks', label: 'Remarks' },
   { key: 'out_stock_id', label: 'Stock IDs (Out / In)' },
 ]
+const tableColumns = useTableColumns('item-change-history', columns)
 
 function formatRowTime(value: string | null): string {
   return value ? formatDateTime(value) : '—'
@@ -218,8 +221,11 @@ onMounted(() => {
         </span>
       </div>
       <div class="p-3">
+        <div class="mb-2 flex justify-end">
+          <ColumnPicker :table="tableColumns" />
+        </div>
         <DataTable
-          :columns="columns"
+          :columns="tableColumns.columns"
           :rows="rows"
           :empty-message="isLoading ? 'Loading…' : 'No item changes for these filters.'"
         >

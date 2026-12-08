@@ -1,3 +1,4 @@
+import { arrangeFields, type ColumnDef } from './columnPrefs'
 import { api as appApi, type ApiClient, type ApiResponse } from './api'
 import { specialPasswordHeaders } from './companyPassword'
 import type { BalanceSheet, BalanceSheetRow, CustomersResult, EmployeesResult, RetailersResult, RolesHistoryResult } from '@/types'
@@ -95,40 +96,69 @@ export interface BalanceSheetColumns {
   withCash?: boolean
 }
 
-/** One file, both tables; the Side column says which (OUT / IN), then the totals. */
-export function balanceSheetCsv(sheet: BalanceSheet, columns: BalanceSheetColumns): string {
+export type BalanceColumnKey =
+  | 'sno' | 'name' | 'grams' | 'purity' | 'cash' | 'percent' | 'order_weight' | 'order_pcs' | 'date'
+
+/** The sheet's table columns for a page's options (OUT and IN share them). */
+export function balanceSheetTableColumns(columns: BalanceSheetColumns) {
+  const nameLabel = columns.withRole ? 'UserName' : 'Name'
+  const all: (ColumnDef & { key: BalanceColumnKey; align: 'left' | 'right'; show?: boolean })[] = [
+    { key: 'sno', label: 'S.No.', align: 'right', pinned: 'start' },
+    { key: 'name', label: columns.withPhone ? `${nameLabel} & Phone` : nameLabel, align: 'left', locked: true },
+    { key: 'grams', label: 'Grams', align: 'right', show: !columns.withoutGrams },
+    { key: 'purity', label: 'Purity', align: 'right' },
+    { key: 'cash', label: 'Cash Total', align: 'right', show: !!columns.withCash },
+    { key: 'percent', label: 'Per(%)', align: 'right', show: !!columns.withPercent },
+    { key: 'order_weight', label: 'Order Wgt', align: 'right', show: !!columns.withOrders },
+    { key: 'order_pcs', label: 'Pcs.', align: 'right', show: !!columns.withOrders },
+    { key: 'date', label: 'Date', align: 'left' },
+  ]
+  return all.filter((c) => c.show !== false)
+}
+
+/**
+ * One file, both tables; the Side column says which (OUT / IN), then the
+ * totals. A customised sheet writes its shown columns in its order (`keys`).
+ */
+export function balanceSheetCsv(sheet: BalanceSheet, columns: BalanceSheetColumns, keys?: string[] | null): string {
   const {
     withRole = false, withPercent = false, withOrders = false, withVendor = false,
     withoutGrams = false, withPhone = false, withCash = false,
   } = columns
-  const header = [
-    'Side', 'S.No.', withRole ? 'UserName' : 'Name', ...(withPhone ? ['Phone'] : []), ...(withRole ? ['Role'] : []),
-    ...(withoutGrams ? [] : ['Grams']), 'Purity', ...(withCash ? ['Cash Total'] : []),
-    ...(withPercent ? ['Per(%)'] : []), ...(withOrders ? ['Order Wgt', 'Pcs.'] : []), 'Date',
-    ...(withVendor ? ['Outside Vendor'] : []),
+  type Totals = BalanceSheet['total']
+  interface Field {
+    col: BalanceColumnKey
+    header: string
+    value: (row: BalanceSheetRow, index: number) => unknown
+    total?: (t: Totals) => unknown
+  }
+  const all: (Field & { show?: boolean })[] = [
+    { col: 'sno', header: 'S.No.', value: (_, index) => index + 1 },
+    { col: 'name', header: withRole ? 'UserName' : 'Name', value: (r) => r.name },
+    { col: 'name', header: 'Phone', value: (r) => r.phone_no ?? '', show: withPhone },
+    { col: 'name', header: 'Role', value: (r) => r.role_name, show: withRole },
+    { col: 'grams', header: 'Grams', value: (r) => r.grams ?? '', total: (t) => t.grams, show: !withoutGrams },
+    { col: 'purity', header: 'Purity', value: (r) => r.purity ?? '', total: (t) => t.purity },
+    { col: 'cash', header: 'Cash Total', value: (r) => r.cash ?? '', total: (t) => t.cash ?? '', show: withCash },
+    // Per(%) has no total.
+    { col: 'percent', header: 'Per(%)', value: (r) => r.percent, show: withPercent },
+    { col: 'order_weight', header: 'Order Wgt', value: (r) => r.order_weight ?? '', total: (t) => t.order_weight ?? '', show: withOrders },
+    { col: 'order_pcs', header: 'Pcs.', value: (r) => r.order_pcs ?? '', total: (t) => t.order_pcs ?? '', show: withOrders },
+    { col: 'date', header: 'Date', value: (r) => r.last_txn_date ?? '' },
+    { col: 'name', header: 'Outside Vendor', value: (r) => (r.is_outside_vendor ? 'YES' : 'NO'), show: withVendor },
   ]
-  const line = (side: string, row: BalanceSheetRow, index: number) => [
-    side,
-    index + 1,
-    row.name,
-    ...(withPhone ? [row.phone_no ?? ''] : []),
-    ...(withRole ? [row.role_name] : []),
-    ...(withoutGrams ? [] : [row.grams ?? '']),
-    row.purity ?? '',
-    ...(withCash ? [row.cash ?? ''] : []),
-    ...(withPercent ? [row.percent] : []),
-    ...(withOrders ? [row.order_weight ?? '', row.order_pcs ?? ''] : []),
-    row.last_txn_date ?? '',
-    ...(withVendor ? [row.is_outside_vendor ? 'YES' : 'NO'] : []),
-  ]
-  const totals = (label: string, t: BalanceSheet['total']) => [
-    label, '', '', ...(withPhone ? [''] : []), ...(withRole ? [''] : []), ...(withoutGrams ? [] : [t.grams]), t.purity,
-    ...(withCash ? [t.cash ?? ''] : []),
-    // Per(%) has no total; it's padded only to keep order totals in line.
-    ...(withPercent && withOrders ? [''] : []), ...(withOrders ? [t.order_weight ?? '', t.order_pcs ?? ''] : []),
-  ]
+  let fields = arrangeFields(all.filter((f) => f.show !== false), keys)
+  // As it comes, Outside Vendor is the last column.
+  if (!keys) fields = all.filter((f) => f.show !== false)
+
+  const line = (side: string, row: BalanceSheetRow, index: number) => [side, ...fields.map((f) => f.value(row, index))]
+  const totals = (label: string, t: Totals) => {
+    const cells = [label, ...fields.map((f) => f.total?.(t) ?? '')]
+    while (cells.length > 1 && cells[cells.length - 1] === '') cells.pop()
+    return cells
+  }
   return [
-    header,
+    ['Side', ...fields.map((f) => f.header)],
     ...sheet.out.rows.map((r, i) => line('OUT', r, i)),
     ...sheet.in.rows.map((r, i) => line('IN', r, i)),
     totals('OUT TOTAL', sheet.out),
@@ -140,8 +170,8 @@ export function balanceSheetCsv(sheet: BalanceSheet, columns: BalanceSheetColumn
 }
 
 /** Roles History's export: role, Per(%) once a role is picked, outside vendors. */
-export function rolesHistoryCsv(result: RolesHistoryResult, withPercent: boolean): string {
-  return balanceSheetCsv(result, { withRole: true, withPercent, withVendor: true })
+export function rolesHistoryCsv(result: RolesHistoryResult, withPercent: boolean, keys?: string[] | null): string {
+  return balanceSheetCsv(result, { withRole: true, withPercent, withVendor: true }, keys)
 }
 
 /** Saves a CSV in the browser. */

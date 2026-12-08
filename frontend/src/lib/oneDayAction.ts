@@ -1,3 +1,4 @@
+import { arrangeFields } from './columnPrefs'
 import { cashMethodLabel, cashTypeBadge } from './cashTxnTypes'
 import type {
   OneDayActionCashRow,
@@ -46,40 +47,86 @@ export function oneDayActionQuery(
   return query
 }
 
-const CSV_HEADER = [
-  'Section',
-  'ID',
-  'Date',
-  'Flow',
-  'Type',
-  'Given By',
-  'Given To',
-  'Item',
-  'Category',
-  'Grams',
-  'Touch',
-  'Purity',
-  'Wastage %',
-  'Wastage Grams',
-  'Amount',
-  'Method',
-  'Remarks',
-  'Entered By (user id)',
-]
-
 function csvCell(value: unknown): string {
   return `"${String(value ?? '').replace(/"/g, '""')}"`
 }
 
-/** One file, both sections; the Section column says which (STOCK / CASH). */
-export function oneDayActionCsv(stock: OneDayActionStockRow[], cash: OneDayActionCashRow[]): string {
-  const stockLines = stock.map((r) => [
-    'STOCK', r.id, r.added_at, r.stock_type, r.entry_type, r.given_by, r.given_to, r.item_name, '',
-    r.grams, r.touch, r.purity, r.waste_total, r.waste_value, '', '', r.remarks, r.added_by,
-  ])
-  const cashLines = cash.map((r) => [
-    'CASH', r.id, r.added_at, r.flow, cashTypeBadge(r.type).label, r.given_by, r.given_to, '', r.category_name,
-    '', '', '', '', '', r.amount, cashMethodLabel(r.payment_method, r.bank_name), r.remarks, r.added_by,
-  ])
-  return [CSV_HEADER, ...stockLines, ...cashLines].map((line) => line.map(csvCell).join(',')).join('\n')
+interface CsvField<R> {
+  // The screen column the field belongs to; '' = in the file only.
+  col: string
+  header: string
+  value: (row: R) => unknown
+}
+
+const STOCK_FIELDS: CsvField<OneDayActionStockRow>[] = [
+  { col: 'id', header: 'ID', value: (r) => r.id },
+  { col: 'added_at', header: 'Date', value: (r) => r.added_at },
+  { col: 'stock_type', header: 'Flow', value: (r) => r.stock_type },
+  { col: 'entry_type', header: 'Type', value: (r) => r.entry_type },
+  { col: 'given_by', header: 'Given By', value: (r) => r.given_by },
+  { col: 'given_by', header: 'Given To', value: (r) => r.given_to },
+  { col: 'item_name', header: 'Item', value: (r) => r.item_name },
+  { col: 'grams', header: 'Grams', value: (r) => r.grams },
+  { col: 'touch', header: 'Touch', value: (r) => r.touch },
+  { col: 'purity', header: 'Purity', value: (r) => r.purity },
+  { col: 'waste_total', header: 'Wastage %', value: (r) => r.waste_total },
+  { col: 'waste_total', header: 'Wastage Grams', value: (r) => r.waste_value },
+  { col: 'remarks', header: 'Remarks', value: (r) => r.remarks },
+  { col: '', header: 'Entered By (user id)', value: (r) => r.added_by },
+]
+
+const CASH_FIELDS: CsvField<OneDayActionCashRow>[] = [
+  { col: 'id', header: 'ID', value: (r) => r.id },
+  { col: 'added_at', header: 'Date', value: (r) => r.added_at },
+  { col: 'type', header: 'Flow', value: (r) => r.flow },
+  { col: 'type', header: 'Type', value: (r) => cashTypeBadge(r.type).label },
+  { col: 'given_by', header: 'Given By', value: (r) => r.given_by },
+  { col: 'given_by', header: 'Given To', value: (r) => r.given_to },
+  { col: 'category_name', header: 'Category', value: (r) => r.category_name },
+  { col: 'amount', header: 'Amount', value: (r) => r.amount },
+  { col: 'payment_method', header: 'Method', value: (r) => cashMethodLabel(r.payment_method, r.bank_name) },
+  { col: 'remarks', header: 'Remarks', value: (r) => r.remarks },
+  { col: '', header: 'Entered By (user id)', value: (r) => r.added_by },
+]
+
+// The one-header file of the untouched tables, both sections in one grid.
+const MERGED_HEADER = [
+  'ID', 'Date', 'Flow', 'Type', 'Given By', 'Given To', 'Item', 'Category', 'Grams', 'Touch', 'Purity',
+  'Wastage %', 'Wastage Grams', 'Amount', 'Method', 'Remarks', 'Entered By (user id)',
+]
+
+function section<R>(name: string, fields: CsvField<R>[], rows: R[], header: string[]): unknown[][] {
+  return rows.map((row) => [name, ...header.map((h) => fields.find((f) => f.header === h)?.value(row) ?? '')])
+}
+
+/**
+ * One file, both sections; the Section column says which (STOCK / CASH).
+ * While both tables are as they come they share one header. Once either is
+ * customised, each section gets its own header with its shown columns.
+ */
+export function oneDayActionCsv(
+  stock: OneDayActionStockRow[],
+  cash: OneDayActionCashRow[],
+  keys: { stock?: string[] | null; cash?: string[] | null } = {},
+): string {
+  let lines: unknown[][]
+  if (!keys.stock && !keys.cash) {
+    lines = [
+      ['Section', ...MERGED_HEADER],
+      ...section('STOCK', STOCK_FIELDS, stock, MERGED_HEADER),
+      ...section('CASH', CASH_FIELDS, cash, MERGED_HEADER),
+    ]
+  } else {
+    const stockFields = arrangeFields(STOCK_FIELDS, keys.stock)
+    const cashFields = arrangeFields(CASH_FIELDS, keys.cash)
+    const stockHeader = stockFields.map((f) => f.header)
+    const cashHeader = cashFields.map((f) => f.header)
+    lines = [
+      ['Section', ...stockHeader],
+      ...section('STOCK', stockFields, stock, stockHeader),
+      ['Section', ...cashHeader],
+      ...section('CASH', cashFields, cash, cashHeader),
+    ]
+  }
+  return lines.map((line) => line.map(csvCell).join(',')).join('\n')
 }

@@ -7,7 +7,9 @@ import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import { bankDetailsApi } from '@/lib/bankDetailsApi'
 import { ApiError } from '@/lib/api'
@@ -20,12 +22,13 @@ const loadError = ref('')
 const searchQuery = ref('')
 
 const columns: DataTableColumn<BankDetail>[] = [
-  { key: 'account_name', label: 'Bank' },
+  { key: 'account_name', label: 'Bank', locked: true },
   { key: 'ledger_balance', label: 'Ledger balance' },
   { key: 'is_active', label: 'Status' },
   { key: 'created_at', label: 'Added' },
-  { key: 'bank_id', label: '' },
+  { key: 'bank_id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('bank-details', columns)
 
 async function loadBanks() {
   isLoading.value = true
@@ -199,8 +202,11 @@ async function handleDelete(bank: BankDetail) {
     </div>
 
     <LoadingOverlay v-else :loading="isLoading">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="filteredBanks"
       empty-message="No banks yet. Add your first one to get started."
     >

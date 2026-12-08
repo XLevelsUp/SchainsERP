@@ -9,7 +9,9 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/date'
 import { filterItems, itemsCsv, nextOrderNo, sortByOrder, type YesNoAll } from '@/lib/items'
@@ -90,13 +92,14 @@ watch(lastPage, (last) => {
 })
 
 const columns: DataTableColumn<Item>[] = [
-  { key: 'item_name', label: 'Item Name' },
+  { key: 'item_name', label: 'Item Name', locked: true },
   { key: 'item_touch', label: 'Item Touch', align: 'right' },
   { key: 'is_need_fitem_shown', label: 'Is Need Fitem Shown' },
   { key: 'is_active', label: 'Is Active' },
   { key: 'order_no', label: 'Orders No', align: 'right' },
-  { key: 'item_id', label: 'Actions' },
+  { key: 'item_id', label: 'Actions', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('items', columns)
 
 function touch(value: number | null | undefined): string {
   return value === null || value === undefined ? '—' : String(Number(value))
@@ -105,7 +108,7 @@ function touch(value: number | null | undefined): string {
 // ---- export ------------------------------------------------------------------
 
 function exportCsv() {
-  const blob = new Blob(['﻿' + itemsCsv(filtered.value)], { type: 'text/csv;charset=utf-8' })
+  const blob = new Blob(['﻿' + itemsCsv(filtered.value, tableColumns.customKeys)], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   try {
     const anchor = document.createElement('a')
@@ -320,8 +323,11 @@ async function handleDelete(item: Item) {
 
     <template v-else>
       <LoadingOverlay :loading="isLoading">
+      <div class="mb-2 flex justify-end">
+        <ColumnPicker :table="tableColumns" />
+      </div>
       <DataTable
-        :columns="columns"
+        :columns="tableColumns.columns"
         :rows="pageRows"
         size="sm"
         :empty-message="isFiltered ? 'No items match these filters.' : 'No items yet. Add the first one.'"

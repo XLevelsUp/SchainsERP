@@ -124,7 +124,7 @@ onMounted(async () => {
     const { user, profile_image_url, aadhar_image_url, image_url, aadhar_back_image_url } =
       await userDetailsApi.get(props.editingId)
     Object.assign(form, userToForm(user))
-    savedSalary.value = form.per_day_salary
+    savedSalary.value = form.per_day_salary ?? ''
     savedItemIds.value = form.item_mappings.map((row) => row.item_id).filter((id): id is number => id !== null)
     initialRoleId.value = form.role_id
     initialHeadIds.value = headIdsOf(form.head_mappings)

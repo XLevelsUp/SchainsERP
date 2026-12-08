@@ -9,7 +9,9 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/date'
 import { createRolesApi, isRoleActive } from '@/lib/rolesApi'
@@ -56,11 +58,12 @@ interface RoleRow extends Role {
 }
 
 const columns: DataTableColumn<RoleRow>[] = [
-  { key: 'position', label: '#' },
-  { key: 'role', label: 'Role' },
+  { key: 'position', label: '#', pinned: 'start' },
+  { key: 'role', label: 'Role', locked: true },
   { key: 'is_active', label: 'Status' },
-  { key: 'id', label: '' },
+  { key: 'id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('roles', columns)
 
 const toast = useToastStore()
 
@@ -291,8 +294,11 @@ const viewing = ref<Role | null>(null)
     </div>
 
     <LoadingOverlay v-else :loading="isLoading">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="rows"
       :empty-message="isFiltered ? 'No roles match these filters.' : 'No roles yet. Create the first one.'"
     >

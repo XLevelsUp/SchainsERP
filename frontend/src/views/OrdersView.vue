@@ -8,7 +8,9 @@ import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { ordersApi } from '@/lib/ordersApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
 import { itemsApi } from '@/lib/itemsApi'
@@ -112,13 +114,14 @@ function itemLabel(row: Order): string {
 // still surfaces where it matters: the edit heading, the delete confirmation
 // and the toasts.
 const columns: DataTableColumn<Order>[] = [
-  { key: 'customer_id', label: 'Customer' },
+  { key: 'customer_id', label: 'Customer', locked: true },
   { key: 'item_id', label: 'Item' },
   { key: 'grams', label: 'Grams' },
   { key: 'status', label: 'Status' },
   { key: 'added_at', label: 'Added' },
-  { key: 'order_id', label: '' },
+  { key: 'order_id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('orders', columns)
 
 // grams is decimal(10,3) and arrives as a string from Eloquent.
 function formatGrams(value: number | string): string {
@@ -485,8 +488,11 @@ onMounted(async () => {
     </BaseCard>
 
     <LoadingOverlay :loading="isLoading && orders.length > 0">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="orders"
       :empty-message="
         isLoading

@@ -45,6 +45,14 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
     Route::post('logout', [AdminAuthController::class, 'logout'])->name('logout');
     Route::get('me', [AdminAuthController::class, 'me'])->name('me');
 
+    // The admin's own column setup for the listing tables (2026-12-08).
+    Route::get('column-preferences', [\App\Http\Controllers\Api\ColumnPreferenceController::class, 'index'])
+        ->name('column-preferences.index');
+    Route::put('column-preferences/{tableKey}', [\App\Http\Controllers\Api\ColumnPreferenceController::class, 'update'])
+        ->name('column-preferences.update');
+    Route::delete('column-preferences/{tableKey}', [\App\Http\Controllers\Api\ColumnPreferenceController::class, 'destroy'])
+        ->name('column-preferences.destroy');
+
     // The admin's own account. Each needs the current value of the secret
     // being changed; throttled against guessing it.
     Route::middleware('throttle:6,1')->group(function () {

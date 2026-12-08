@@ -7,7 +7,9 @@ import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { reportApi } from '@/lib/reportApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
 import { itemsApi } from '@/lib/itemsApi'
@@ -62,13 +64,14 @@ const isLoading = ref(false)
 const loadError = ref('')
 
 const columns: DataTableColumn<LiveMetalBalanceRecord>[] = [
-  { key: 'stock_id', label: 'Stock ID' },
+  { key: 'stock_id', label: 'Stock ID', locked: true },
   { key: 'balance', label: 'Balance (g)' },
   { key: 'touch', label: 'Touch' },
   { key: 'purity', label: 'Purity' },
   { key: 'party_name', label: 'Party' },
   { key: 'added_at', label: 'Added At' },
 ]
+const tableColumns = useTableColumns('live-metal-balance', columns)
 
 function formatNumber(value: number) {
   return Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 3 }) : '0'
@@ -232,8 +235,11 @@ onMounted(async () => {
     </div>
 
     <LoadingOverlay :loading="isLoading && records.length > 0">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="records"
       :empty-message="isLoading ? 'Loading…' : 'No metal balance rows found.'"
     >

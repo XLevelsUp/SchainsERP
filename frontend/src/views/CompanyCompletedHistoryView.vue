@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
+import { totalRow } from '@/lib/columnPrefs'
+import { COMPLETE_HISTORY_COLUMNS, COMPLETE_HISTORY_TOTALS } from '@/lib/completeHistory'
+import type { CompleteHistoryRow } from '@/types'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Download, RefreshCw } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
@@ -82,9 +87,32 @@ const { result, isLoading, loadError, prompt, promptError, requestLoad, confirm,
   useCompanyLoad<CompleteHistoryResult>({
     fetch: (specialPassword) => source.value.fetch(completeHistoryQuery(filters), specialPassword),
     onLoaded: (data, exportAfter) => {
-      if (exportAfter) downloadCsv(completeHistoryCsv(data), `completed-history-${filters.to_date || 'all'}.csv`)
+      if (exportAfter) downloadCsv(completeHistoryCsv(data, tableColumns.customKeys), `completed-history-${filters.to_date || 'all'}.csv`)
     },
   })
+
+// The user's columns (2026-12-08), on screen and in the export.
+const tableColumns = useTableColumns('completed-history', COMPLETE_HISTORY_COLUMNS)
+const totalCells = computed(() => totalRow(tableColumns.columns, Object.keys(COMPLETE_HISTORY_TOTALS)))
+function totalOf(key: string): string {
+  const figure = COMPLETE_HISTORY_TOTALS[key as keyof CompleteHistoryRow]
+  return figure && result.value ? num(result.value.totals[figure]) : ''
+}
+function cellText(row: CompleteHistoryRow, key: keyof CompleteHistoryRow): string {
+  switch (key) {
+    case 'complete_id':
+      return String(row.complete_id)
+    case 'user_name':
+    case 'added_by_name':
+      return String(row[key] ?? '—')
+    case 'added_at':
+      return formatDateTime(row.added_at)
+    case 'rate':
+      return num(String(row.rate), 2)
+    default:
+      return num(String(row[key] ?? ''))
+  }
+}
 
 function clearFilters() {
   Object.assign(filters, defaultCompleteHistoryFilters())
@@ -166,60 +194,69 @@ onMounted(() => {
             {{ result.count }}
           </span>
           <span v-if="isLoading" class="text-xs text-slate-500">refreshing…</span>
+          <ColumnPicker :table="tableColumns" class="ml-auto" />
         </div>
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-[13px]" data-testid="chr-table">
             <thead class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase">
               <tr>
-                <th scope="col" class="px-2.5 py-2 text-right">Complete ID</th>
-                <th scope="col" class="px-2.5 py-2 text-left">User Name</th>
-                <th scope="col" class="px-2.5 py-2 text-right">From Stock Id</th>
-                <th scope="col" class="px-2.5 py-2 text-right">To Stock Id</th>
-                <th scope="col" class="px-2.5 py-2 text-right">Closing Grams</th>
-                <th scope="col" class="px-2.5 py-2 text-right">Closing Purity</th>
-                <th scope="col" class="px-2.5 py-2 text-right">Rate</th>
-                <th scope="col" class="px-2.5 py-2 text-right">Hallmark</th>
-                <th scope="col" class="px-2.5 py-2 text-right">Amount</th>
-                <th scope="col" class="px-2.5 py-2 text-left">Added By</th>
-                <th scope="col" class="px-2.5 py-2 text-left">Added At</th>
+                <th
+                  v-for="column in tableColumns.columns"
+                  :key="column.key"
+                  scope="col"
+                  class="px-2.5 py-2"
+                  :class="column.align === 'right' ? 'text-right' : 'text-left'"
+                >
+                  {{ column.label }}
+                </th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="result.count === 0">
-                <td colspan="11" class="px-2.5 py-8 text-center text-sm text-slate-500">
+                <td :colspan="tableColumns.columns.length" class="px-2.5 py-8 text-center text-sm text-slate-500">
                   No completed records for these filters.
                 </td>
               </tr>
               <tr v-for="row in result.records" :key="row.complete_id" class="hover:bg-slate-50">
-                <td class="px-2.5 py-1.5 text-right tabular-nums text-slate-500">{{ row.complete_id }}</td>
-                <td class="px-2.5 py-1.5 font-medium whitespace-nowrap text-slate-800">{{ row.user_name ?? '—' }}</td>
-                <td v-for="id in [row.from_stock_id, row.to_stock_id]" :key="String(id)" class="px-2.5 py-1.5 text-right tabular-nums">
-                  <RouterLink
-                    v-if="id"
-                    :to="{ path: idWisePath, query: { stock_id: id } }"
-                    class="text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
-                    :title="`Open stock #${id} in ID Wise`"
-                  >{{ id }}</RouterLink>
-                  <span v-else>—</span>
-                </td>
-                <td class="px-2.5 py-1.5 text-right tabular-nums">{{ num(row.closing_grams) }}</td>
-                <td class="px-2.5 py-1.5 text-right tabular-nums">{{ num(row.closing_purity) }}</td>
-                <td class="px-2.5 py-1.5 text-right tabular-nums">{{ num(row.rate, 2) }}</td>
-                <td class="px-2.5 py-1.5 text-right tabular-nums">{{ num(row.hallmark) }}</td>
-                <td class="px-2.5 py-1.5 text-right tabular-nums">{{ num(row.amount) }}</td>
-                <td class="px-2.5 py-1.5 whitespace-nowrap text-slate-600">{{ row.added_by_name ?? '—' }}</td>
-                <td class="px-2.5 py-1.5 whitespace-nowrap text-slate-600">{{ formatDateTime(row.added_at) }}</td>
+                <template v-for="column in tableColumns.columns" :key="column.key">
+                  <td
+                    v-if="column.key === 'from_stock_id' || column.key === 'to_stock_id'"
+                    class="px-2.5 py-1.5 text-right tabular-nums"
+                  >
+                    <RouterLink
+                      v-if="row[column.key]"
+                      :to="{ path: idWisePath, query: { stock_id: String(row[column.key]) } }"
+                      class="text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
+                      :title="`Open stock #${row[column.key]} in ID Wise`"
+                    >{{ row[column.key] }}</RouterLink>
+                    <span v-else>—</span>
+                  </td>
+                  <td
+                    v-else
+                    class="px-2.5 py-1.5"
+                    :class="[
+                      column.align === 'right' ? 'text-right tabular-nums' : 'whitespace-nowrap',
+                      column.key === 'complete_id' ? 'text-slate-500' : '',
+                      column.key === 'user_name' ? 'font-medium text-slate-800' : '',
+                      column.key === 'added_by_name' || column.key === 'added_at' ? 'text-slate-600' : '',
+                    ]"
+                  >
+                    {{ cellText(row, column.key) }}
+                  </td>
+                </template>
               </tr>
             </tbody>
             <tfoot v-if="result.count > 0" class="bg-slate-50 font-semibold text-slate-900">
               <tr>
-                <td class="px-2.5 py-2" colspan="2">Total</td>
-                <td class="px-2.5 py-2" colspan="2" />
-                <td class="px-2.5 py-2 text-right tabular-nums">{{ num(result.totals.grams) }}</td>
-                <td class="px-2.5 py-2 text-right tabular-nums">{{ num(result.totals.purity) }}</td>
-                <td class="px-2.5 py-2" colspan="2" />
-                <td class="px-2.5 py-2 text-right tabular-nums">{{ num(result.totals.amount) }}</td>
-                <td class="px-2.5 py-2" colspan="2" />
+                <td
+                  v-for="cell in totalCells"
+                  :key="cell.key"
+                  :colspan="cell.span"
+                  class="px-2.5 py-2"
+                  :class="totalOf(cell.key) ? 'text-right tabular-nums' : ''"
+                >
+                  <template v-if="cell.label">Total </template>{{ totalOf(cell.key) }}
+                </td>
               </tr>
             </tfoot>
           </table>

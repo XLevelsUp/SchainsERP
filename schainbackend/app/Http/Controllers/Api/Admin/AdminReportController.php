@@ -48,6 +48,7 @@ class AdminReportController extends Controller
         return $this->export($request, fn (int $headId) => ReportCsv::itemsObcb(
             $this->reports->getItemsObcbReport(['is_export' => true] + $request->all(), $headId),
             "history_items_obcb_head_{$headId}.csv",
+            $request->string('columns')->toString(),
         ));
     }
 
@@ -62,6 +63,7 @@ class AdminReportController extends Controller
         return $this->export($request, fn (int $headId) => ReportCsv::consolidated(
             $this->reports->getConsolidatedReport(['is_export' => true] + $request->all(), $headId),
             "consolidated_report_head_{$headId}.csv",
+            $request->string('columns')->toString(),
         ));
     }
 

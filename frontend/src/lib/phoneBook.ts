@@ -1,3 +1,4 @@
+import { arrangeFields } from './columnPrefs'
 import type { PhoneBookContact } from '@/types'
 
 // Helpers for the admin console's Phone Book page (2026-11-24).
@@ -32,16 +33,22 @@ function csvCell(value: string): string {
   return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
 }
 
-/** The export: the listed contacts as CSV, in the order shown. */
-export function phoneBookCsv(contacts: PhoneBookContact[]): string {
-  const header = ['#', 'Name', 'Phone No', 'Role', 'Is Active']
-  const rows = contacts.map((c, index) => [
-    String(index + 1),
-    c.name,
-    // Keeps a leading 0 when the file is opened in Excel.
-    c.phone_no ? `="${c.phone_no}"` : '',
-    c.role?.role_name ?? '',
-    c.is_active ? 'Yes' : 'No',
-  ])
-  return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
+/**
+ * The export: the listed contacts as CSV, in the order shown; with a
+ * customised table, its shown columns in its order (`keys`).
+ */
+export function phoneBookCsv(contacts: PhoneBookContact[], keys?: string[] | null): string {
+  const fields = arrangeFields<{ col: string; header: string; value: (c: PhoneBookContact, index: number) => string }>(
+    [
+      { col: 'position', header: '#', value: (_, index) => String(index + 1) },
+      { col: 'name', header: 'Name', value: (c) => c.name },
+      // Keeps a leading 0 when the file is opened in Excel.
+      { col: 'phone_no', header: 'Phone No', value: (c) => (c.phone_no ? `="${c.phone_no}"` : '') },
+      { col: 'role_id', header: 'Role', value: (c) => c.role?.role_name ?? '' },
+      { col: 'is_active', header: 'Is Active', value: (c) => (c.is_active ? 'Yes' : 'No') },
+    ],
+    keys,
+  )
+  const rows = [fields.map((f) => f.header), ...contacts.map((c, index) => fields.map((f) => f.value(c, index)))]
+  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
 }

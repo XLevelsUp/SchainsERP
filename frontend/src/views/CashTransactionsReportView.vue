@@ -8,7 +8,10 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { arrangeFields } from '@/lib/columnPrefs'
+import { useTableColumns } from '@/lib/useTableColumns'
 import ThermalPrintModal from '@/components/cash-txn/ThermalPrintModal.vue'
 import { reportApi } from '@/lib/reportApi'
 import { cashCategoriesApi } from '@/lib/cashCategoriesApi'
@@ -108,7 +111,7 @@ const visibleRows = computed(() => {
 })
 
 const columns: DataTableColumn<CashTransactionReportRow>[] = [
-  { key: 'id', label: 'Txn ID' },
+  { key: 'id', label: 'Txn ID', locked: true },
   { key: 'name', label: 'Given By → Given To' },
   { key: 'amount', label: 'Amount' },
   { key: 'type_label', label: 'Type' },
@@ -120,6 +123,7 @@ const columns: DataTableColumn<CashTransactionReportRow>[] = [
   { key: 'bank_entry_date', label: 'Bank Entry' },
   { key: 'remarks', label: 'Remarks' },
 ]
+const tableColumns = useTableColumns('cash-transactions-report', columns)
 
 // Mirrors the palette CashTxnHistoryTable already uses for the same
 // underlying type values, so this reads as one system with the rest of
@@ -235,27 +239,25 @@ function clearFilters() {
 }
 
 function exportCsv() {
-  const header = ['Txn ID', 'Given By -> Given To', 'Category', 'Amount', 'Type', 'Source', 'OB', 'CB', 'Added At', 'Bank Entry', 'Remarks']
+  const all: { col: string; header: string; value: (r: CashTransactionReportRow) => unknown }[] = [
+    { col: 'id', header: 'Txn ID', value: (r) => r.id },
+    { col: 'name', header: 'Given By -> Given To', value: (r) => r.name },
+    // Category and Source are in the file only.
+    { col: '', header: 'Category', value: (r) => r.category_name },
+    { col: 'amount', header: 'Amount', value: (r) => r.amount },
+    { col: 'type_label', header: 'Type', value: (r) => r.type_label },
+    { col: '', header: 'Source', value: (r) => r.source_type },
+    { col: 'opening_balance', header: 'OB', value: (r) => r.opening_balance },
+    { col: 'closing_balance', header: 'CB', value: (r) => r.closing_balance },
+    { col: 'date', header: 'Added At', value: (r) => r.date },
+    { col: 'bank_entry_date', header: 'Bank Entry', value: (r) => r.bank_entry_date },
+    { col: 'remarks', header: 'Remarks', value: (r) => r.remarks ?? '' },
+  ]
+  const fields = arrangeFields(all, tableColumns.customKeys)
   const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`
   const lines = [
-    header.join(','),
-    ...visibleRows.value.map((r) =>
-      [
-        r.id,
-        r.name,
-        r.category_name,
-        r.amount,
-        r.type_label,
-        r.source_type,
-        r.opening_balance,
-        r.closing_balance,
-        r.date,
-        r.bank_entry_date,
-        r.remarks ?? '',
-      ]
-        .map(escape)
-        .join(','),
-    ),
+    fields.map((f) => f.header).join(','),
+    ...visibleRows.value.map((r) => fields.map((f) => escape(f.value(r))).join(',')),
   ]
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
@@ -377,7 +379,10 @@ onMounted(async () => {
     </div>
 
     <template v-else>
-      <DataTable :columns="columns" :rows="visibleRows" empty-message="No transactions match these filters.">
+      <div class="mb-2 flex justify-end">
+        <ColumnPicker :table="tableColumns" />
+      </div>
+      <DataTable :columns="tableColumns.columns" :rows="visibleRows" empty-message="No transactions match these filters.">
         <template #name="{ value }">
           <span class="whitespace-nowrap">{{ value }}</span>
         </template>

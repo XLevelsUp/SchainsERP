@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
+import { totalRow } from '@/lib/columnPrefs'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Printer } from 'lucide-vue-next'
@@ -51,8 +54,8 @@ const hasSearched = ref(false)
 const isLoading = ref(false)
 const loadError = ref('')
 
-const ALL_COLUMNS = [
-  { key: 'id', label: 'ID' },
+const ALL_COLUMNS: { key: string; label: string; locked?: boolean; pinned?: 'end' }[] = [
+  { key: 'id', label: 'ID', locked: true },
   { key: 'item_name', label: 'Item' },
   { key: 'type', label: 'Type' },
   { key: 'entry_type', label: 'Entry Type' },
@@ -65,9 +68,14 @@ const ALL_COLUMNS = [
   { key: 'given_to', label: 'Given To' },
   { key: 'remarks', label: 'Remarks' },
   { key: 'added_at', label: 'Added At' },
-  { key: 'print', label: 'Print' },
-] as const
+  { key: 'print', label: 'Print', pinned: 'end' },
+]
 const columns = computed(() => (canPrintReceipts.value ? ALL_COLUMNS : ALL_COLUMNS.filter((c) => c.key !== 'print')))
+// The user's columns (2026-12-08), on screen and on the printed page.
+const tableColumns = useTableColumns('id-wise', columns)
+const totalCells = computed(() => totalRow(tableColumns.columns, ['grams', 'wastage', 'purity']))
+const totalOf = (key: string) =>
+  key === 'grams' || key === 'wastage' || key === 'purity' ? formatNumber(totals.value[key]) : ''
 
 function formatNumber(value: number) {
   return Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 3 }) : '0'
@@ -269,6 +277,7 @@ function printRow(row: IdWiseTransaction) {
 
       <div class="mb-2 flex items-center justify-between">
         <h2 class="text-sm font-semibold text-slate-900">Stock Details</h2>
+        <ColumnPicker :table="tableColumns" class="mr-2 ml-auto" />
         <button
           type="button"
           class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
@@ -283,61 +292,74 @@ function printRow(row: IdWiseTransaction) {
         <table class="min-w-full text-sm">
           <thead class="bg-slate-50">
             <tr class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-              <th v-for="column in columns" :key="column.key" scope="col" class="px-3 py-2 text-left">
+              <th v-for="column in tableColumns.columns" :key="column.key" scope="col" class="px-3 py-2 text-left">
                 {{ column.label }}
               </th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="report.transactions.length === 0">
-              <td :colspan="columns.length" class="px-4 py-8 text-center text-slate-500">
+              <td :colspan="tableColumns.columns.length" class="px-4 py-8 text-center text-slate-500">
                 No transactions have been drawn from this lot yet.
               </td>
             </tr>
             <tr v-for="row in report.transactions" :key="row.id" class="hover:bg-slate-50">
-              <td class="px-3 py-2 text-slate-500">{{ row.id }}</td>
-              <td class="px-3 py-2 text-slate-700">{{ row.item_name || '—' }}</td>
-              <td class="px-3 py-2 text-slate-700">{{ row.type }}</td>
-              <td class="px-3 py-2 text-slate-700">{{ row.entry_type }}</td>
-              <td class="px-3 py-2">
-                <span
-                  class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium"
-                  :class="row.stock_type === 'IN' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
-                >
-                  {{ row.stock_type }}
-                </span>
-              </td>
-              <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ formatNumber(row.grams) }}</td>
-              <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ formatNumber(row.touch) }}</td>
-              <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ formatNumber(row.wastage) }}</td>
-              <td class="px-3 py-2 text-right tabular-nums font-semibold text-slate-900">
-                {{ formatNumber(row.purity) }}
-              </td>
-              <td class="px-3 py-2 text-slate-700">{{ row.given_by || '—' }}</td>
-              <td class="px-3 py-2 text-slate-700">{{ row.given_to || '—' }}</td>
-              <td class="px-3 py-2 text-slate-500">{{ row.remarks || '—' }}</td>
-              <td class="px-3 py-2 whitespace-nowrap text-slate-500">{{ formatDateTime(row.added_at) }}</td>
-              <td v-if="canPrintReceipts" class="px-3 py-2 text-center">
-                <button
-                  type="button"
-                  class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
-                  :aria-label="`Print transaction ${row.id}`"
-                  :disabled="printingId !== null"
-                  @click="printRow(row)"
-                >
-                  <Printer class="h-4 w-4" :class="printingId === row.id ? 'animate-pulse' : ''" />
-                </button>
-              </td>
+              <template v-for="column in tableColumns.columns" :key="column.key">
+                <td v-if="column.key === 'id'" class="px-3 py-2 text-slate-500">{{ row.id }}</td>
+                <td v-else-if="column.key === 'item_name'" class="px-3 py-2 text-slate-700">{{ row.item_name || '—' }}</td>
+                <td v-else-if="column.key === 'type'" class="px-3 py-2 text-slate-700">{{ row.type }}</td>
+                <td v-else-if="column.key === 'entry_type'" class="px-3 py-2 text-slate-700">{{ row.entry_type }}</td>
+                <td v-else-if="column.key === 'stock_type'" class="px-3 py-2">
+                  <span
+                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium"
+                    :class="row.stock_type === 'IN' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
+                  >
+                    {{ row.stock_type }}
+                  </span>
+                </td>
+                <td v-else-if="column.key === 'grams'" class="px-3 py-2 text-right tabular-nums text-slate-700">
+                  {{ formatNumber(row.grams) }}
+                </td>
+                <td v-else-if="column.key === 'touch'" class="px-3 py-2 text-right tabular-nums text-slate-700">
+                  {{ formatNumber(row.touch) }}
+                </td>
+                <td v-else-if="column.key === 'wastage'" class="px-3 py-2 text-right tabular-nums text-slate-700">
+                  {{ formatNumber(row.wastage) }}
+                </td>
+                <td v-else-if="column.key === 'purity'" class="px-3 py-2 text-right font-semibold tabular-nums text-slate-900">
+                  {{ formatNumber(row.purity) }}
+                </td>
+                <td v-else-if="column.key === 'given_by'" class="px-3 py-2 text-slate-700">{{ row.given_by || '—' }}</td>
+                <td v-else-if="column.key === 'given_to'" class="px-3 py-2 text-slate-700">{{ row.given_to || '—' }}</td>
+                <td v-else-if="column.key === 'remarks'" class="px-3 py-2 text-slate-500">{{ row.remarks || '—' }}</td>
+                <td v-else-if="column.key === 'added_at'" class="px-3 py-2 whitespace-nowrap text-slate-500">
+                  {{ formatDateTime(row.added_at) }}
+                </td>
+                <td v-else-if="column.key === 'print'" class="px-3 py-2 text-center">
+                  <button
+                    type="button"
+                    class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+                    :aria-label="`Print transaction ${row.id}`"
+                    :disabled="printingId !== null"
+                    @click="printRow(row)"
+                  >
+                    <Printer class="h-4 w-4" :class="printingId === row.id ? 'animate-pulse' : ''" />
+                  </button>
+                </td>
+              </template>
             </tr>
           </tbody>
           <tfoot v-if="report.transactions.length > 0" class="border-t border-slate-200 bg-slate-50">
             <tr class="font-semibold text-slate-900">
-              <td colspan="5" class="px-3 py-2">Total</td>
-              <td class="px-3 py-2 text-right tabular-nums">{{ formatNumber(totals.grams) }}</td>
-              <td class="px-3 py-2"></td>
-              <td class="px-3 py-2 text-right tabular-nums">{{ formatNumber(totals.wastage) }}</td>
-              <td class="px-3 py-2 text-right tabular-nums">{{ formatNumber(totals.purity) }}</td>
-              <td colspan="4" class="px-3 py-2"></td>
+              <td
+                v-for="cell in totalCells"
+                :key="cell.key"
+                :colspan="cell.span"
+                class="px-3 py-2"
+                :class="totalOf(cell.key) ? 'text-right tabular-nums' : ''"
+              >
+                <template v-if="cell.label">Total </template>{{ totalOf(cell.key) }}
+              </td>
             </tr>
           </tfoot>
         </table>

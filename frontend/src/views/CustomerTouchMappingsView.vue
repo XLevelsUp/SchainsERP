@@ -8,7 +8,9 @@ import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { customerTouchMappingsApi } from '@/lib/customerTouchMappingsApi'
 import { customerTouchApi } from '@/lib/customerTouchApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
@@ -110,12 +112,13 @@ const visibleMappings = computed(() =>
 )
 
 const columns: DataTableColumn<CustomerTouchUserMapping>[] = [
-  { key: 'user_id', label: 'User' },
+  { key: 'user_id', label: 'User', locked: true },
   { key: 'customer_touch_id', label: 'Customer Touch' },
   { key: 'is_active', label: 'Status' },
   { key: 'updated_at', label: 'Updated' },
-  { key: 'id', label: '' },
+  { key: 'id', label: '', pinned: 'end' },
 ]
+const tableColumns = useTableColumns('customer-touch-mappings', columns)
 
 async function loadMappings() {
   isLoading.value = true
@@ -465,8 +468,11 @@ onMounted(async () => {
     </p>
 
     <LoadingOverlay :loading="isLoading && visibleMappings.length > 0">
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
     <DataTable
-      :columns="columns"
+      :columns="tableColumns.columns"
       :rows="visibleMappings"
       :empty-message="isLoading ? 'Loading…' : 'No mappings match these filters.'"
     >

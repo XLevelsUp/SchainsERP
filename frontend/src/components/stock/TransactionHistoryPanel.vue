@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
+import { arrangeFields, totalRow } from '@/lib/columnPrefs'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, Printer, EyeOff } from 'lucide-vue-next'
 import BaseCard from '@/components/ui/BaseCard.vue'
@@ -259,6 +262,56 @@ function printTable() {
   printWithClass(PRINT_TABLE_CLASS)
 }
 
+/* The user's columns (2026-12-08), on screen and on the printed page. */
+const tableColumns = useTableColumns('transaction-history', [
+  { key: 'select', label: 'Select', pinned: 'start' as const },
+  { key: 'sno', label: 'Sno', pinned: 'start' as const },
+  { key: 'id', label: 'ID', locked: true },
+  { key: 'item_name', label: 'Item' },
+  { key: 'stock_type', label: 'Type' },
+  { key: 'grams', label: 'Grams' },
+  { key: 'pcs', label: 'Pcs' },
+  { key: 'touch', label: 'Touch %' },
+  { key: 'wastage', label: 'Wastage' },
+  { key: 'purity', label: 'Purity g' },
+  { key: 'user', label: 'User' },
+  { key: 'remarks', label: 'Remarks' },
+  { key: 'print', label: 'Print', pinned: 'end' as const },
+])
+
+const NUMERIC = ['grams', 'pcs', 'touch', 'wastage', 'purity']
+const totalCells = computed(() => totalRow(tableColumns.columns, ['grams', 'pcs', 'purity']))
+const totalOf = (key: string) => (key === 'grams' || key === 'pcs' || key === 'purity' ? formatNumber(totals.value[key]) : '')
+
+function headerClass(key: string): string {
+  const side = NUMERIC.includes(key) ? 'text-right' : key === 'print' ? 'text-center' : 'text-left'
+  const pad = ['sno', 'purity', 'remarks', 'print'].includes(key) ? 'px-4' : 'px-3'
+  return `${side} ${pad}${key === 'select' ? ' w-8' : ''}`
+}
+
+// The printed page report has no ID column unless the columns were changed.
+const printColumns = computed(() => {
+  const all = [
+    { col: 'id', label: 'ID', num: false, text: (r: StockHistoryRow) => String(r.id) },
+    { col: 'item_name', label: 'Item', num: false, text: (r: StockHistoryRow) => r.item_name || '—' },
+    { col: 'stock_type', label: 'Type', num: false, text: (r: StockHistoryRow) => (r.stock_type === 'IN' ? 'In' : 'Out') },
+    { col: 'grams', label: 'Grams', num: true, text: (r: StockHistoryRow) => formatNumber(r.grams) },
+    { col: 'pcs', label: 'Pcs', num: true, text: (r: StockHistoryRow) => (r.pcs ? formatNumber(r.pcs) : '') },
+    { col: 'touch', label: 'Touch', num: true, text: (r: StockHistoryRow) => formatNumber(r.touch) },
+    { col: 'wastage', label: 'Wastage', num: true, text: (r: StockHistoryRow) => formatNumber(r.wastage) },
+    { col: 'purity', label: 'Purity', num: true, text: (r: StockHistoryRow) => formatNumber(r.purity) },
+    { col: 'user', label: 'Party', num: false, text: (r: StockHistoryRow) => r.user || '—' },
+    { col: 'remarks', label: 'Remarks', num: false, text: (r: StockHistoryRow) => r.remarks || '—' },
+  ]
+  return tableColumns.customKeys ? arrangeFields(all, tableColumns.customKeys) : all.slice(1)
+})
+const printTotalCells = computed(() =>
+  totalRow(
+    printColumns.value.map((c) => ({ key: c.col, label: c.label })),
+    ['grams', 'pcs', 'purity'],
+  ),
+)
+
 defineExpose({ refresh: load })
 </script>
 
@@ -271,6 +324,7 @@ defineExpose({ refresh: load })
         <span class="truncate text-xs font-normal text-slate-500">{{ headName }}</span>
       </h2>
       <div class="flex shrink-0 items-center gap-2">
+        <ColumnPicker :table="tableColumns" />
         <button
           v-if="selectedCount > 0"
           type="button"
@@ -362,13 +416,16 @@ defineExpose({ refresh: load })
         <table class="min-w-full text-sm">
           <thead class="sticky top-0 z-10 bg-white">
             <tr class="border-b border-slate-200 bg-gold-50/60 font-semibold text-ink-900">
-              <td colspan="5" class="px-4 py-2 text-xs">Total <span class="font-normal text-slate-500">· all pages</span></td>
-              <td class="px-3 py-2 text-right font-figure tabular-nums">{{ formatNumber(totals.grams) }}</td>
-              <td class="px-3 py-2 text-right font-figure tabular-nums">{{ formatNumber(totals.pcs) }}</td>
-              <td class="px-3 py-2"></td>
-              <td class="px-3 py-2"></td>
-              <td class="px-4 py-2 text-right font-figure tabular-nums text-gold-700">{{ formatNumber(totals.purity) }}</td>
-              <td colspan="3" class="px-4 py-2"></td>
+              <td
+                v-for="cell in totalCells"
+                :key="cell.key"
+                :colspan="cell.span"
+                class="px-3 py-2"
+                :class="[totalOf(cell.key) ? 'text-right font-figure tabular-nums' : '', cell.key === 'purity' ? 'text-gold-700' : '']"
+              >
+                <span v-if="cell.label" class="mr-1 text-xs">Total <span class="font-normal text-slate-500">· all pages</span></span>
+                {{ totalOf(cell.key) }}
+              </td>
             </tr>
             <!--
               Bottom border lives here, not on <thead>: tbody's divide-y gives
@@ -378,8 +435,15 @@ defineExpose({ refresh: load })
             <tr
               class="border-b border-slate-200 font-figure text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-slate-500 uppercase"
             >
-              <th scope="col" class="w-8 px-3 py-2 text-left">
+              <th
+                v-for="column in tableColumns.columns"
+                :key="column.key"
+                scope="col"
+                class="py-2"
+                :class="headerClass(column.key)"
+              >
                 <input
+                  v-if="column.key === 'select'"
                   type="checkbox"
                   class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
                   aria-label="Select all on this page"
@@ -387,24 +451,13 @@ defineExpose({ refresh: load })
                   :disabled="rows.length === 0"
                   @change="toggleAllOnPage"
                 />
+                <template v-else>{{ column.label }}</template>
               </th>
-              <th scope="col" class="px-4 py-2 text-left">Sno</th>
-              <th scope="col" class="px-3 py-2 text-left">ID</th>
-              <th scope="col" class="px-3 py-2 text-left">Item</th>
-              <th scope="col" class="px-3 py-2 text-left">Type</th>
-              <th scope="col" class="px-3 py-2 text-right">Grams</th>
-              <th scope="col" class="px-3 py-2 text-right">Pcs</th>
-              <th scope="col" class="px-3 py-2 text-right">Touch %</th>
-              <th scope="col" class="px-3 py-2 text-right">Wastage</th>
-              <th scope="col" class="px-4 py-2 text-right">Purity g</th>
-              <th scope="col" class="px-3 py-2 text-left">User</th>
-              <th scope="col" class="px-4 py-2 text-left">Remarks</th>
-              <th scope="col" class="px-4 py-2 text-center">Print</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="rows.length === 0">
-              <td colspan="13" class="px-4 py-8 text-center text-slate-500">
+              <td :colspan="tableColumns.columns.length" class="px-4 py-8 text-center text-slate-500">
                 {{ hasFilters ? 'No transactions match these filters.' : 'No transactions recorded yet.' }}
               </td>
             </tr>
@@ -413,41 +466,61 @@ defineExpose({ refresh: load })
               :key="row.id"
               :class="selectedIds.has(row.id) ? 'bg-gold-50' : 'hover:bg-slate-50'"
             >
-              <td class="px-3 py-1.5">
-                <input
-                  type="checkbox"
-                  class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
-                  :aria-label="`Select transaction ${row.id}`"
-                  :checked="selectedIds.has(row.id)"
-                  @change="toggleRow(row.id)"
-                />
-              </td>
-              <td class="px-4 py-1.5 font-figure tabular-nums text-slate-400">{{ (page - 1) * PER_PAGE + index + 1 }}</td>
-              <td class="px-3 py-1.5 font-figure tabular-nums text-slate-500">{{ row.id }}</td>
-              <td class="px-3 py-1.5 whitespace-nowrap text-slate-800">{{ row.item_name || '—' }}</td>
-              <td class="px-3 py-1.5">
-                <DirectionTag :direction="row.stock_type === 'IN' ? 'in' : 'out'" variant="pill" />
-              </td>
-              <td class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-900">{{ formatNumber(row.grams) }}</td>
-              <td class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-600">{{ formatNumber(row.pcs) }}</td>
-              <td class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-600">{{ formatNumber(row.touch) }}</td>
-              <td class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-600">{{ formatNumber(row.wastage) }}</td>
-              <td class="px-4 py-1.5 text-right font-figure font-semibold tabular-nums text-gold-700">
-                {{ formatNumber(row.purity) }}
-              </td>
-              <td class="px-3 py-1.5 whitespace-nowrap text-slate-700">{{ row.user || '—' }}</td>
-              <td class="max-w-[12rem] truncate px-4 py-1.5 text-slate-500" :title="row.remarks || undefined">{{ row.remarks || '—' }}</td>
-              <td class="px-4 py-1.5 text-center">
-                <button
-                  type="button"
-                  class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-40"
-                  :aria-label="`Print transaction ${row.id}`"
-                  :disabled="printingId !== null"
-                  @click="printRow(row)"
+              <template v-for="column in tableColumns.columns" :key="column.key">
+                <td v-if="column.key === 'select'" class="px-3 py-1.5">
+                  <input
+                    type="checkbox"
+                    class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
+                    :aria-label="`Select transaction ${row.id}`"
+                    :checked="selectedIds.has(row.id)"
+                    @change="toggleRow(row.id)"
+                  />
+                </td>
+                <td v-else-if="column.key === 'sno'" class="px-4 py-1.5 font-figure tabular-nums text-slate-400">
+                  {{ (page - 1) * PER_PAGE + index + 1 }}
+                </td>
+                <td v-else-if="column.key === 'id'" class="px-3 py-1.5 font-figure tabular-nums text-slate-500">{{ row.id }}</td>
+                <td v-else-if="column.key === 'item_name'" class="px-3 py-1.5 whitespace-nowrap text-slate-800">
+                  {{ row.item_name || '—' }}
+                </td>
+                <td v-else-if="column.key === 'stock_type'" class="px-3 py-1.5">
+                  <DirectionTag :direction="row.stock_type === 'IN' ? 'in' : 'out'" variant="pill" />
+                </td>
+                <td v-else-if="column.key === 'grams'" class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-900">
+                  {{ formatNumber(row.grams) }}
+                </td>
+                <td v-else-if="column.key === 'pcs'" class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-600">
+                  {{ formatNumber(row.pcs) }}
+                </td>
+                <td v-else-if="column.key === 'touch'" class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-600">
+                  {{ formatNumber(row.touch) }}
+                </td>
+                <td v-else-if="column.key === 'wastage'" class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-600">
+                  {{ formatNumber(row.wastage) }}
+                </td>
+                <td v-else-if="column.key === 'purity'" class="px-4 py-1.5 text-right font-figure font-semibold tabular-nums text-gold-700">
+                  {{ formatNumber(row.purity) }}
+                </td>
+                <td v-else-if="column.key === 'user'" class="px-3 py-1.5 whitespace-nowrap text-slate-700">{{ row.user || '—' }}</td>
+                <td
+                  v-else-if="column.key === 'remarks'"
+                  class="max-w-[12rem] truncate px-4 py-1.5 text-slate-500"
+                  :title="row.remarks || undefined"
                 >
-                  <Printer class="h-4 w-4" :class="printingId === row.id ? 'animate-pulse' : ''" />
-                </button>
-              </td>
+                  {{ row.remarks || '—' }}
+                </td>
+                <td v-else-if="column.key === 'print'" class="px-4 py-1.5 text-center">
+                  <button
+                    type="button"
+                    class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    :aria-label="`Print transaction ${row.id}`"
+                    :disabled="printingId !== null"
+                    @click="printRow(row)"
+                  >
+                    <Printer class="h-4 w-4" :class="printingId === row.id ? 'animate-pulse' : ''" />
+                  </button>
+                </td>
+              </template>
             </tr>
           </tbody>
         </table>
@@ -495,40 +568,19 @@ defineExpose({ refresh: load })
       </caption>
       <thead>
         <tr>
-          <th>Item</th>
-          <th>Type</th>
-          <th>Grams</th>
-          <th>Pcs</th>
-          <th>Touch</th>
-          <th>Wastage</th>
-          <th>Purity</th>
-          <th>Party</th>
-          <th>Remarks</th>
+          <th v-for="column in printColumns" :key="column.col">{{ column.label }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="row.id">
-          <td>{{ row.item_name || '—' }}</td>
-          <td>{{ row.stock_type === 'IN' ? 'In' : 'Out' }}</td>
-          <td class="tp-num">{{ formatNumber(row.grams) }}</td>
-          <td class="tp-num">{{ row.pcs ? formatNumber(row.pcs) : '' }}</td>
-          <td class="tp-num">{{ formatNumber(row.touch) }}</td>
-          <td class="tp-num">{{ formatNumber(row.wastage) }}</td>
-          <td class="tp-num">{{ formatNumber(row.purity) }}</td>
-          <td>{{ row.user || '—' }}</td>
-          <td>{{ row.remarks || '—' }}</td>
+          <td v-for="column in printColumns" :key="column.col" :class="{ 'tp-num': column.num }">{{ column.text(row) }}</td>
         </tr>
       </tbody>
       <tfoot>
         <tr>
-          <td>Total</td>
-          <td></td>
-          <td class="tp-num">{{ formatNumber(totals.grams) }}</td>
-          <td class="tp-num">{{ formatNumber(totals.pcs) }}</td>
-          <td></td>
-          <td></td>
-          <td class="tp-num">{{ formatNumber(totals.purity) }}</td>
-          <td colspan="2"></td>
+          <td v-for="cell in printTotalCells" :key="cell.key" :colspan="cell.span" :class="{ 'tp-num': totalOf(cell.key) }">
+            <template v-if="cell.label">Total </template>{{ totalOf(cell.key) }}
+          </td>
         </tr>
       </tfoot>
     </table>

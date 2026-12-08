@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ColumnPicker from '@/components/ui/ColumnPicker.vue'
+import { useTableColumns } from '@/lib/useTableColumns'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Plus, Pencil, Trash2, RefreshCw, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -221,6 +223,14 @@ onMounted(async () => {
   await loadUsers()
   await loadGroups()
 })
+
+// The admin's columns (2026-12-08).
+const tableColumns = useTableColumns('head-employee-mappings', [
+  { key: 'position', label: '#', pinned: 'start' as const },
+  { key: 'employee', label: 'Employee', locked: true },
+  { key: 'heads', label: 'Heads' },
+  { key: 'actions', label: 'Actions', pinned: 'end' as const },
+])
 </script>
 
 <template>
@@ -371,50 +381,63 @@ onMounted(async () => {
       <span class="font-medium text-slate-700">{{ groups.length }}</span> employees
     </p>
 
+    <div class="mb-2 flex justify-end">
+      <ColumnPicker :table="tableColumns" />
+    </div>
+
     <LoadingOverlay :loading="isLoading && groups.length > 0">
     <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
       <table class="min-w-full text-sm">
         <thead class="bg-slate-50">
           <tr class="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            <th scope="col" class="px-4 py-2 text-left">#</th>
-            <th scope="col" class="px-3 py-2 text-left">Employee</th>
-            <th scope="col" class="px-3 py-2 text-left">Heads</th>
-            <th scope="col" class="px-4 py-2 text-center">Actions</th>
+            <th
+              v-for="column in tableColumns.columns"
+              :key="column.key"
+              scope="col"
+              class="py-2"
+              :class="
+                column.key === 'position' ? 'px-4 text-left' : column.key === 'actions' ? 'px-4 text-center' : 'px-3 text-left'
+              "
+            >
+              {{ column.label }}
+            </th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr v-if="visibleGroups.length === 0">
-            <td colspan="4" class="px-4 py-8 text-center text-slate-500">
+            <td :colspan="tableColumns.columns.length" class="px-4 py-8 text-center text-slate-500">
               {{ isLoading ? 'Loading…' : 'No mappings match these filters.' }}
             </td>
           </tr>
           <tr v-for="(group, index) in visibleGroups" :key="group.employee_id" class="hover:bg-slate-50">
-            <td class="px-4 py-3 text-slate-500">{{ index + 1 }}</td>
-            <td class="px-3 py-3 font-medium text-slate-900">
-              {{ group.employee_name ?? `#${group.employee_id}` }}
-            </td>
-            <td class="px-3 py-3">
-              <div class="flex flex-wrap gap-1.5">
-                <span
-                  v-for="head in group.heads"
-                  :key="head.mapping_id"
-                  class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+            <template v-for="column in tableColumns.columns" :key="column.key">
+              <td v-if="column.key === 'position'" class="px-4 py-3 text-slate-500">{{ index + 1 }}</td>
+              <td v-else-if="column.key === 'employee'" class="px-3 py-3 font-medium text-slate-900">
+                {{ group.employee_name ?? `#${group.employee_id}` }}
+              </td>
+              <td v-else-if="column.key === 'heads'" class="px-3 py-3">
+                <div class="flex flex-wrap gap-1.5">
+                  <span
+                    v-for="head in group.heads"
+                    :key="head.mapping_id"
+                    class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                  >
+                    {{ head.head_name ?? `#${head.head_id}` }}
+                  </span>
+                  <span v-if="group.heads.length === 0" class="text-xs text-slate-400">No heads assigned</span>
+                </div>
+              </td>
+              <td v-else-if="column.key === 'actions'" class="px-4 py-3 text-center">
+                <button
+                  type="button"
+                  class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  aria-label="Edit mapping"
+                  @click="openEdit(group)"
                 >
-                  {{ head.head_name ?? `#${head.head_id}` }}
-                </span>
-                <span v-if="group.heads.length === 0" class="text-xs text-slate-400">No heads assigned</span>
-              </div>
-            </td>
-            <td class="px-4 py-3 text-center">
-              <button
-                type="button"
-                class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                aria-label="Edit mapping"
-                @click="openEdit(group)"
-              >
-                <Pencil class="h-4 w-4" />
-              </button>
-            </td>
+                  <Pencil class="h-4 w-4" />
+                </button>
+              </td>
+            </template>
           </tr>
         </tbody>
       </table>

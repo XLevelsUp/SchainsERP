@@ -57,6 +57,8 @@ export interface ConsolidatedResult {
 }
 
 export interface ConsolidatedQuery {
+  // Export only: the shown columns' fields, comma-separated (2026-12-08).
+  columns?: string
   // Admin console only (2026-11-24): the head the report is for. The app
   // takes the head from the signed-in user and never sends it.
   head_id?: number

@@ -1,3 +1,4 @@
+import { arrangeFields, type ColumnDef } from './columnPrefs'
 import { api as appApi, type ApiClient, type ApiResponse } from './api'
 import { formatBalance } from './rolesHistory'
 import type { WastageKind, WastageReportQuery, WastageReportResult, WastageRow, Item } from '@/types'
@@ -58,20 +59,56 @@ function csvCell(value: unknown): string {
   return `"${String(value ?? '').replace(/"/g, '""')}"`
 }
 
-/** One file: OUT rows, IN rows (Side column), then OUT / IN / TOTAL. */
-export function wastageCsv(result: WastageReportResult): string {
-  const header = [
-    'Side', 'ID', 'Item', 'Grams', 'Touch', 'MTouch', 'Purity', 'Wastage', 'Wastage Purity', 'Given By', 'Given To', 'Remarks', 'Added At',
-  ]
+/** The report's columns, on screen and in the file. */
+export const WASTAGE_COLUMNS: (ColumnDef & { key: keyof WastageRow; align: 'left' | 'right' })[] = [
+  { key: 'id', label: 'ID', align: 'left', locked: true },
+  { key: 'item_name', label: 'Item', align: 'left' },
+  { key: 'grams', label: 'Grams', align: 'right' },
+  { key: 'touch', label: 'Touch', align: 'right' },
+  { key: 'mtouch', label: 'MTouch', align: 'right' },
+  { key: 'purity', label: 'Purity', align: 'right' },
+  { key: 'wastage', label: 'Wastage', align: 'right' },
+  { key: 'wastage_purity', label: 'Wastage Purity', align: 'right' },
+  { key: 'given_by', label: 'Given By', align: 'left' },
+  { key: 'given_to', label: 'Given To', align: 'left' },
+  { key: 'remarks', label: 'Remarks', align: 'left' },
+  { key: 'added_at', label: 'Added At', align: 'left' },
+]
+
+/** Which total a column carries, if any. */
+export const WASTAGE_TOTALS: Partial<Record<keyof WastageRow, 'grams' | 'purity' | 'wastage' | 'wastage_purity'>> = {
+  grams: 'grams',
+  purity: 'purity',
+  wastage: 'wastage',
+  wastage_purity: 'wastage_purity',
+}
+
+/**
+ * One file: OUT rows, IN rows (Side column), then OUT / IN / TOTAL. A
+ * customised table writes its shown columns in its order (`keys`).
+ */
+export function wastageCsv(result: WastageReportResult, keys?: string[] | null): string {
+  const fields = arrangeFields(
+    WASTAGE_COLUMNS.map((c) => ({ col: String(c.key), key: c.key, header: c.label })),
+    keys,
+  )
   const line = (side: string, r: WastageRow) => [
-    side, r.source === 'stock_in' ? `IN-${r.id}` : r.id, r.item_name, r.grams, r.touch, r.mtouch ?? '', r.purity, r.wastage,
-    r.wastage_purity, r.given_by, r.given_to, r.remarks ?? '', r.added_at ?? '',
+    side,
+    ...fields.map((f) => (f.key === 'id' && r.source === 'stock_in' ? `IN-${r.id}` : (r[f.key] ?? ''))),
   ]
-  const totals = (label: string, t: { grams: string; purity: string; wastage: string; wastage_purity: string }) => [
-    label, '', '', t.grams, '', '', t.purity, t.wastage, t.wastage_purity,
-  ]
+  const totals = (label: string, t: Record<'grams' | 'purity' | 'wastage' | 'wastage_purity', string>) => {
+    const cells = [
+      label,
+      ...fields.map((f) => {
+        const figure = WASTAGE_TOTALS[f.key]
+        return figure ? t[figure] : ''
+      }),
+    ]
+    while (cells.length > 1 && cells[cells.length - 1] === '') cells.pop()
+    return cells
+  }
   return [
-    header,
+    ['Side', ...fields.map((f) => f.header)],
     ...result.out.rows.map((r) => line('OUT', r)),
     ...result.in.rows.map((r) => line('IN', r)),
     totals('OUT TOTAL', result.out),
