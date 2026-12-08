@@ -64,7 +64,8 @@ const loadError = ref('')
 const filters = reactive({
   user_id: null as number | null,
   customer_touch_id: null as number | null,
-  active_only: false,
+  // Active only by default (2026-12-08); Clear goes back to it.
+  active_only: true,
 })
 
 const userOptions = computed(() =>
@@ -336,7 +337,7 @@ async function handleDelete(row: CustomerTouchUserMapping) {
 function clearFilters() {
   filters.user_id = null
   filters.customer_touch_id = null
-  filters.active_only = false
+  filters.active_only = true
   loadMappings()
 }
 

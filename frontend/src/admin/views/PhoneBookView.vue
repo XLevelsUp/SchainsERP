@@ -106,8 +106,8 @@ onMounted(refresh)
 
 type StatusFilter = 'all' | 'active' | 'inactive'
 
-// Like the legacy screen, every contact shows until a filter is set.
-const filters = reactive({ name: '', phone: '', roleId: '', status: 'all' as StatusFilter })
+// Active contacts by default (2026-12-08: every status filter starts on Active).
+const filters = reactive({ name: '', phone: '', roleId: '', status: 'active' as StatusFilter })
 
 const roleFilterOptions = computed(() => [
   { value: '', label: 'All roles' },

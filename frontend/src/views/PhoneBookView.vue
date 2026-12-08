@@ -42,15 +42,19 @@ const sortOptions: { value: PhoneBookSort; label: string }[] = [
   { value: 'is_active', label: 'Inactive first' },
 ]
 
-const statusOptions: { value: 'active' | 'inactive'; label: string }[] = [
+type StatusFilter = 'active' | 'inactive' | 'all'
+
+const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: 'active', label: 'Active only' },
   { value: 'inactive', label: 'Inactive only' },
+  { value: 'all', label: 'Active and inactive' },
 ]
 
 const filters = reactive({
   search: '',
   role_id: null as number | null,
-  status: null as 'active' | 'inactive' | null,
+  // Active only by default (2026-12-08); Clear goes back to it.
+  status: 'active' as StatusFilter,
   sort: 'name' as PhoneBookSort,
 })
 
@@ -83,7 +87,7 @@ async function load(targetPage = page.value) {
       role_id: filters.role_id ?? undefined,
       // Only sent when a status is chosen: the controller keys off
       // `has('is_active')`, so sending it at all narrows the list.
-      is_active: filters.status === null ? undefined : filters.status === 'active',
+      is_active: filters.status === 'all' ? undefined : filters.status === 'active',
       sort: filters.sort,
     })
     contacts.value = result.data
@@ -133,7 +137,7 @@ function nextPage() {
 function clearFilters() {
   filters.search = ''
   filters.role_id = null
-  filters.status = null
+  filters.status = 'active'
   filters.sort = 'name'
   load(1)
 }
@@ -176,7 +180,6 @@ onMounted(() => {
           v-model="filters.status"
           label="Status"
           size="sm"
-          placeholder="Active and inactive…"
           :options="statusOptions"
         />
         <BaseSelect v-model="filters.sort" label="Sort by" size="sm" :options="sortOptions" />

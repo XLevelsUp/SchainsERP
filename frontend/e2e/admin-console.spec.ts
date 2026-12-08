@@ -47,6 +47,22 @@ test.describe('signed in', () => {
     await expect(page.getByText(/Showing \d+–\d+ of \d+ users|No users/)).toBeVisible()
     await shot(page, testInfo, 'admin-users-list')
 
+    // No Delete on the rows (2026-12-08); salaries show as stars until the
+    // special password is given (the prompt is opened and cancelled).
+    await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Salary: all' }).click()
+    await page.getByRole('listbox').getByRole('option', { name: 'Salary person', exact: true }).click()
+    const masked = page.getByTestId('masked-salary')
+    if (await masked.count()) {
+      await expect(masked.first()).toHaveText(/^₹\*+$/)
+      await page.getByRole('button', { name: 'Show salaries' }).first().click()
+      const prompt = page.getByRole('dialog')
+      await expect(prompt.getByText('Show salaries')).toBeVisible()
+      await shot(page, testInfo, 'admin-users-salary-prompt')
+      await prompt.getByRole('button', { name: 'Cancel' }).click()
+      await expect(masked.first()).toHaveText(/^₹\*+$/)
+    }
+
     // The role filter leaves ADMIN out (2026-12-08); the other roles are there.
     await page.getByRole('button', { name: /All roles/ }).click()
     const roleOptions = page.getByRole('listbox').getByRole('option')
@@ -453,6 +469,11 @@ test.describe('signed in', () => {
       await expect(page.getByRole('columnheader', { name: header, exact: true })).toBeVisible()
     }
     await expect(page.getByText(/Showing \d+–\d+ of \d+ items/)).toBeVisible()
+
+    // The list opens on active items (2026-12-08); every item for the order check.
+    await page.getByRole('button', { name: 'Active: Yes' }).click()
+    await page.getByRole('listbox').getByRole('option', { name: 'Active: All' }).click()
+    await expect(page.getByRole('button', { name: 'Active: All' })).toBeVisible()
 
     // Rows run in Orders No order.
     const rows = page.locator('tbody tr')

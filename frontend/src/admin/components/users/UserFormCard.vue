@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ArrowLeft, Plus, Trash2 } from 'lucide-vue-next'
+import { ArrowLeft, Eye, Plus, Trash2 } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
@@ -41,6 +41,7 @@ import {
   userToForm,
 } from '../../lib/userForm'
 import { profileForRole, roleOffered } from '../../lib/userFormProfiles'
+import { maskSalary, useSalaryReveal } from '../../lib/salaryMask'
 import { isValidPhone, PHONE_ERROR, PHONE_LENGTH, phoneDigits } from '@/lib/phone'
 import { addDecimal, OPENING_FIELD_LABELS, pendingFor, unitOf } from '@/lib/openingBalance'
 import { useToastStore } from '@/stores/toast'
@@ -105,6 +106,14 @@ const currentProofUrl = ref<string | null>(null)
 const currentLogoUrl = ref<string | null>(null)
 const currentProofBackUrl = ref<string | null>(null)
 const hasReportPassword = ref(false)
+
+// A saved per-day salary is masked until the special password reveals the
+// page's salaries (admin/lib/salaryMask.ts). A new user's salary, or an
+// existing user without one, is typed in plainly: there's nothing saved to
+// hide yet. The value itself stays in the form and is saved as it is.
+const savedSalary = ref('')
+const salaryReveal = useSalaryReveal()
+const salaryMasked = computed(() => savedSalary.value.trim() !== '' && !salaryReveal.revealed.value)
 // The report password input stays closed until asked for (legacy "Edit").
 const isChangingReportPassword = ref(false)
 
@@ -115,6 +124,7 @@ onMounted(async () => {
     const { user, profile_image_url, aadhar_image_url, image_url, aadhar_back_image_url } =
       await userDetailsApi.get(props.editingId)
     Object.assign(form, userToForm(user))
+    savedSalary.value = form.per_day_salary
     savedItemIds.value = form.item_mappings.map((row) => row.item_id).filter((id): id is number => id !== null)
     initialRoleId.value = form.role_id
     initialHeadIds.value = headIdsOf(form.head_mappings)
@@ -1144,7 +1154,24 @@ const errorFor = (prefix: string) =>
               label="Salary person"
               :options="salaryOptions"
             />
+            <!-- A saved salary stays masked until the special password shows it (2026-12-08). -->
+            <div v-if="salaryMasked" class="flex flex-col gap-1.5">
+              <span class="text-sm font-medium text-slate-700">Per day salary (₹)</span>
+              <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm">
+                <span class="tabular-nums tracking-wider text-slate-500" data-testid="masked-salary">{{ maskSalary(savedSalary) }}</span>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700"
+                  title="Show salaries (special password)"
+                  @click="salaryReveal.ask"
+                >
+                  <Eye class="h-3.5 w-3.5" aria-hidden="true" />
+                  Show
+                </button>
+              </div>
+            </div>
             <BaseInput
+              v-else
               id="user_per_day_salary"
               v-model="form.per_day_salary"
               label="Per day salary (₹)"

@@ -18,6 +18,7 @@ import type {
 import { userDetailsApi } from '../../lib/resources'
 import { FULL_USER_FORM_PROFILE, flagLabel } from '../../lib/userForm'
 import { profileForRole } from '../../lib/userFormProfiles'
+import MaskedSalary from './MaskedSalary.vue'
 
 // Read-only view of a user (the list's eye button), laid out by the same
 // role profile as the form: only the sections the role has.
@@ -158,7 +159,10 @@ const money = (value: number | string | null | undefined) =>
         <div v-if="has('salary')">
           <dt class="text-xs text-slate-500">Salary person</dt>
           <dd class="text-slate-900">
-            {{ user.is_salary_person ? `Yes · ₹${money(user.per_day_salary)} a day` : 'No' }}
+            <template v-if="user.is_salary_person">
+              Yes · <MaskedSalary :value="user.per_day_salary" /> a day
+            </template>
+            <template v-else>No</template>
           </dd>
         </div>
         <div v-if="has('report_password')">

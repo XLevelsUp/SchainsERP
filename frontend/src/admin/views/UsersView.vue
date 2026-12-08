@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { Check, ChevronLeft, ChevronRight, Eye, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+// Trash2: Delete is commented out (2026-12-08), see below.
+import { Check, ChevronLeft, ChevronRight, Eye, Pencil, Plus, RefreshCw, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
@@ -9,7 +10,7 @@ import BaseSelect from '@/components/ui/BaseSelect.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { ApiError } from '@/lib/api'
-import { createUserDetailsApi } from '@/lib/userDetailsApi'
+// import { createUserDetailsApi } from '@/lib/userDetailsApi' (Delete, commented out)
 import { useToastStore } from '@/stores/toast'
 import type {
   CustomerTouch,
@@ -20,10 +21,12 @@ import type {
   UserFormProfileCatalog,
 } from '@/types'
 import SpecialPasswordDialog from '../components/SpecialPasswordDialog.vue'
+import MaskedSalary from '../components/users/MaskedSalary.vue'
 import UserFormCard from '../components/users/UserFormCard.vue'
 import UserViewDialog from '../components/users/UserViewDialog.vue'
-import { adminApiWithSpecialPassword } from '../lib/adminApi'
+// import { adminApiWithSpecialPassword } from '../lib/adminApi' (Delete, commented out)
 import { customerTouchApi, itemsApi, rolesApi, userDetailsApi } from '../lib/resources'
+import { useSalaryReveal } from '../lib/salaryMask'
 import { roleOffered, userFormProfilesApi } from '../lib/userFormProfiles'
 
 /*
@@ -32,7 +35,16 @@ import { roleOffered, userFormProfilesApi } from '../lib/userFormProfiles'
 |--------------------------------------------------------------------------
 | The list: user name, phone, role, salary person, per-day salary, status,
 | with a filter for each and 20 a page. Status toggles in place (with a
-| confirm). View / edit / delete per row; delete needs the special password.
+| confirm). View / edit per row.
+|
+| Delete is commented out, not removed (user's decision, 2026-12-08: "user
+| delete is not needed"). To bring it back, uncomment the delete block
+| below, the row's Delete button, the delete SpecialPasswordDialog, and the
+| Trash2 / createUserDetailsApi / adminApiWithSpecialPassword imports. The
+| backend route (DELETE /admin/user-details/{id}) is unchanged.
+|
+| Per-day salary is masked (2026-12-08, admin/lib/salaryMask.ts): one
+| special password reveals every salary on this page until it's left.
 |
 | The form (UserFormCard) is driven by the user's role: each role has its
 | own fields and permissions (GET /admin/user-form-profiles).
@@ -183,11 +195,6 @@ const columns: DataTableColumn<UserDetailListItem>[] = [
   { key: 'id', label: '' },
 ]
 
-function salary(value: UserDetailListItem['per_day_salary']): string {
-  if (value === null || value === undefined || value === '') return '—'
-  return Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
 // ---- status ----------------------------------------------------------------
 
 const togglingId = ref<number | null>(null)
@@ -232,39 +239,46 @@ async function handleSaved(message: string) {
   await Promise.all([loadUsers(), loadHeads()])
 }
 
+// ---- salary mask ------------------------------------------------------------
+
+// Masked on every visit: the reveal lasts until the page is left.
+const salaryReveal = useSalaryReveal()
+onBeforeUnmount(salaryReveal.forget)
+
 // ---- delete (special password) ---------------------------------------------
-
-const deleteTarget = ref<UserDetailListItem | null>(null)
-const deleteError = ref('')
-const isDeleting = ref(false)
-
-function askDelete(user: UserDetailListItem) {
-  deleteTarget.value = user
-  deleteError.value = ''
-}
-
-async function handleDelete(specialPassword: string) {
-  const user = deleteTarget.value
-  if (!user || isDeleting.value) return
-  isDeleting.value = true
-  deleteError.value = ''
-  try {
-    await createUserDetailsApi(adminApiWithSpecialPassword(specialPassword)).remove(user.id)
-    deleteTarget.value = null
-    toast.show(`${user.name} deleted.`, 'success')
-    await Promise.all([loadUsers(), loadHeads()])
-  } catch (err) {
-    if (err instanceof ApiError && (err.errors?.special_password || err.status === 429)) {
-      // Wrong special password, or locked out: keep the dialog open.
-      deleteError.value = err.errors?.special_password?.[0] ?? err.message
-    } else {
-      deleteTarget.value = null
-      loadError.value = err instanceof ApiError ? err.message : 'Failed to delete the user.'
-    }
-  } finally {
-    isDeleting.value = false
-  }
-}
+// Commented out (2026-12-08); see the note at the top.
+//
+// const deleteTarget = ref<UserDetailListItem | null>(null)
+// const deleteError = ref('')
+// const isDeleting = ref(false)
+//
+// function askDelete(user: UserDetailListItem) {
+//   deleteTarget.value = user
+//   deleteError.value = ''
+// }
+//
+// async function handleDelete(specialPassword: string) {
+//   const user = deleteTarget.value
+//   if (!user || isDeleting.value) return
+//   isDeleting.value = true
+//   deleteError.value = ''
+//   try {
+//     await createUserDetailsApi(adminApiWithSpecialPassword(specialPassword)).remove(user.id)
+//     deleteTarget.value = null
+//     toast.show(`${user.name} deleted.`, 'success')
+//     await Promise.all([loadUsers(), loadHeads()])
+//   } catch (err) {
+//     if (err instanceof ApiError && (err.errors?.special_password || err.status === 429)) {
+//       // Wrong special password, or locked out: keep the dialog open.
+//       deleteError.value = err.errors?.special_password?.[0] ?? err.message
+//     } else {
+//       deleteTarget.value = null
+//       loadError.value = err instanceof ApiError ? err.message : 'Failed to delete the user.'
+//     }
+//   } finally {
+//     isDeleting.value = false
+//   }
+// }
 </script>
 
 <template>
@@ -358,7 +372,8 @@ async function handleDelete(specialPassword: string) {
           </template>
 
           <template #per_day_salary="{ row }">
-            <span class="tabular-nums">{{ row.is_salary_person ? salary(row.per_day_salary) : '—' }}</span>
+            <MaskedSalary v-if="row.is_salary_person" :value="row.per_day_salary" />
+            <span v-else>—</span>
           </template>
 
           <template #is_active="{ row }">
@@ -402,6 +417,7 @@ async function handleDelete(specialPassword: string) {
               >
                 <Pencil class="h-4 w-4" />
               </button>
+              <!-- Delete is commented out (2026-12-08); see the note at the top of the script.
               <button
                 type="button"
                 class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
@@ -411,6 +427,7 @@ async function handleDelete(specialPassword: string) {
               >
                 <Trash2 class="h-4 w-4" />
               </button>
+              -->
             </div>
           </template>
         </DataTable>
@@ -461,6 +478,7 @@ async function handleDelete(specialPassword: string) {
       @edit="openEdit(viewingId)"
     />
 
+    <!-- Delete is commented out (2026-12-08).
     <SpecialPasswordDialog
       v-if="deleteTarget"
       title="Delete user"
@@ -471,6 +489,19 @@ async function handleDelete(specialPassword: string) {
       :error="deleteError"
       @confirm="handleDelete"
       @cancel="deleteTarget = null"
+    />
+    -->
+
+    <!-- Last, so it opens above the View dialog when asked from there. -->
+    <SpecialPasswordDialog
+      v-if="salaryReveal.prompting.value"
+      title="Show salaries"
+      message="Enter your special password to show the per-day salaries on this page. They are masked again when you leave it."
+      confirm-label="Show"
+      :submitting="salaryReveal.submitting.value"
+      :error="salaryReveal.promptError.value"
+      @confirm="salaryReveal.confirm"
+      @cancel="salaryReveal.cancel"
     />
   </div>
 </template>

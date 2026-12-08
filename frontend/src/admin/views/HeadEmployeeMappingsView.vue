@@ -59,8 +59,9 @@ function toQueryValue(filter: ActiveFilter): boolean | undefined {
 }
 
 const filters = reactive({
-  employee_status: 'all' as ActiveFilter,
-  head_status: 'all' as ActiveFilter,
+  // Active only by default (2026-12-08); Clear goes back to it.
+  employee_status: 'active' as ActiveFilter,
+  head_status: 'active' as ActiveFilter,
   employee_name: '',
 })
 
@@ -110,8 +111,8 @@ async function reloadUsers() {
 }
 
 function clearFilters() {
-  filters.employee_status = 'all'
-  filters.head_status = 'all'
+  filters.employee_status = 'active'
+  filters.head_status = 'active'
   filters.employee_name = ''
   loadGroups()
 }

@@ -64,7 +64,8 @@ onMounted(loadItems)
 
 // ---- filters & paging --------------------------------------------------------
 
-const filters = reactive({ name: '', fitem: 'all' as YesNoAll, active: 'all' as YesNoAll, orderNo: '' })
+// Active items by default (2026-12-08: every status filter starts on Active).
+const filters = reactive({ name: '', fitem: 'all' as YesNoAll, active: 'yes' as YesNoAll, orderNo: '' })
 const yesNoOptions: { value: YesNoAll; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'yes', label: 'Yes' },
