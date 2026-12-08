@@ -4,6 +4,7 @@ import { RefreshCw, Plus, Pencil, Trash2, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
@@ -238,7 +239,7 @@ onMounted(loadSettings)
         <BaseButton
           variant="secondary"
           :icon="RefreshCw"
-          :disabled="isLoading"
+          :loading="isLoading"
           @click="loadSettings"
         >
           Refresh
@@ -329,6 +330,7 @@ onMounted(loadSettings)
       <span class="font-medium text-slate-700">{{ settings.length }}</span> settings
     </p>
 
+    <LoadingOverlay :loading="isLoading && visibleSettings.length > 0">
     <DataTable
       :columns="columns"
       :rows="visibleSettings"
@@ -381,5 +383,6 @@ onMounted(loadSettings)
         </div>
       </template>
     </DataTable>
+    </LoadingOverlay>
   </div>
 </template>

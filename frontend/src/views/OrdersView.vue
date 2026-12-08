@@ -4,6 +4,7 @@ import { RefreshCw, Plus, Pencil, Trash2, X, ChevronLeft, ChevronRight } from 'l
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
@@ -354,7 +355,7 @@ onMounted(async () => {
         <BaseButton
           variant="secondary"
           :icon="RefreshCw"
-          :disabled="isLoading"
+          :loading="isLoading"
           @click="loadOrders()"
         >
           Refresh
@@ -483,6 +484,7 @@ onMounted(async () => {
       </form>
     </BaseCard>
 
+    <LoadingOverlay :loading="isLoading && orders.length > 0">
     <DataTable
       :columns="columns"
       :rows="orders"
@@ -543,6 +545,7 @@ onMounted(async () => {
         </div>
       </template>
     </DataTable>
+    </LoadingOverlay>
 
     <div v-if="total > 0" class="mt-3 flex items-center justify-between text-xs text-slate-500">
       <span class="tabular-nums">

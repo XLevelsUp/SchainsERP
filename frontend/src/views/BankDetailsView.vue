@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Search, Plus, Pencil, Trash2, X, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
@@ -122,7 +123,7 @@ async function handleDelete(bank: BankDetail) {
   <div>
     <PageHeader title="Bank Details" description="Manage bank accounts used in cash transactions.">
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" @click="loadBanks">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="loadBanks">Refresh</BaseButton>
         <BaseButton :icon="Plus" @click="openCreateForm">New bank</BaseButton>
       </template>
     </PageHeader>
@@ -191,14 +192,14 @@ async function handleDelete(bank: BankDetail) {
     </div>
 
     <div
-      v-if="isLoading"
+      v-if="isLoading && !banks.length"
       class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
     >
       Loading banks…
     </div>
 
+    <LoadingOverlay v-else :loading="isLoading">
     <DataTable
-      v-else
       :columns="columns"
       :rows="filteredBanks"
       empty-message="No banks yet. Add your first one to get started."
@@ -245,5 +246,6 @@ async function handleDelete(bank: BankDetail) {
         </div>
       </template>
     </DataTable>
+    </LoadingOverlay>
   </div>
 </template>

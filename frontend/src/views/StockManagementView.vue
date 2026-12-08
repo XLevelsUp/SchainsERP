@@ -444,7 +444,7 @@ async function handleSubmitAll() {
       description="Record stock, GMS, item change/conversion, and numeric wastage movements."
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" @click="loadData">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="loadData">Refresh</BaseButton>
       </template>
     </PageHeader>
 

@@ -6,6 +6,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import StockIdLinks from '@/components/stock/StockIdLinks.vue'
 import { itemHistoryApi } from '@/lib/itemHistoryApi'
@@ -162,7 +163,7 @@ onMounted(() => {
       "
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="runSearch">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="runSearch">Refresh</BaseButton>
       </template>
     </PageHeader>
 
@@ -204,6 +205,7 @@ onMounted(() => {
       {{ loadError }}
     </p>
 
+    <LoadingOverlay :loading="isLoading && rows.length > 0">
     <section class="overflow-hidden rounded-lg border border-slate-200 bg-white" aria-labelledby="ich_title">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-4 py-3">
         <h2 id="ich_title" class="text-sm font-semibold text-slate-900">Item Changes</h2>
@@ -262,5 +264,6 @@ onMounted(() => {
         </div>
       </div>
     </section>
+    </LoadingOverlay>
   </div>
 </template>

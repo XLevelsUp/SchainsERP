@@ -14,6 +14,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import SystemLogDetailModal from '@/components/system-log/SystemLogDetailModal.vue'
 import { systemLogsApi } from '@/lib/systemLogsApi'
@@ -282,7 +283,7 @@ onMounted(() => {
       description="Audit trail of stock and cash transactions: who entered what, and when."
     >
       <template v-if="!isForbidden" #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="refresh">
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="refresh">
           Refresh
         </BaseButton>
       </template>
@@ -386,6 +387,7 @@ onMounted(() => {
         {{ loadError }}
       </p>
 
+      <LoadingOverlay :loading="isLoading && logs.length > 0">
       <DataTable
         :columns="columns"
         :rows="logs"
@@ -448,6 +450,7 @@ onMounted(() => {
           </button>
         </template>
       </DataTable>
+      </LoadingOverlay>
 
       <div v-if="total > 0" class="mt-3 flex items-center justify-between text-xs text-slate-500">
         <span class="tabular-nums">

@@ -6,6 +6,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import StockIdLinks from '@/components/stock/StockIdLinks.vue'
 import { itemHistoryApi } from '@/lib/itemHistoryApi'
@@ -183,7 +184,7 @@ onMounted(() => {
       "
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="runSearch">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="runSearch">Refresh</BaseButton>
       </template>
     </PageHeader>
 
@@ -247,6 +248,7 @@ onMounted(() => {
       Loading…
     </div>
 
+    <LoadingOverlay :loading="isLoading && groups.length > 0">
     <section
       v-for="group in groups"
       :key="group.key"
@@ -317,6 +319,7 @@ onMounted(() => {
         </DataTable>
       </div>
     </section>
+    </LoadingOverlay>
 
     <div v-if="hasMore" class="mt-3 flex items-center justify-center gap-3">
       <span class="text-xs text-slate-500">{{ groups.length }} of {{ result?.total_count }} groups</span>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
+import { LoaderCircle } from 'lucide-vue-next'
 
 /*
 | `ink`, `outflow`/`inflow` and their `-soft` forms are the ledger variants
@@ -7,6 +8,10 @@ import type { Component } from 'vue'
 | direction-coded transaction actions — filled for the main action of a
 | direction, soft for the rest. They focus with the gold ring. The original
 | three variants are unchanged.
+|
+| `loading` (2026-12-08, e.g. Refresh while the page reloads) disables the
+| button and spins its icon, like BaseSelect's reload icon; a button
+| without an icon shows a spinner instead.
 */
 withDefaults(
   defineProps<{
@@ -22,12 +27,14 @@ withDefaults(
     type?: 'button' | 'submit' | 'reset'
     icon?: Component
     disabled?: boolean
+    loading?: boolean
   }>(),
   {
     variant: 'primary',
     type: 'button',
     icon: undefined,
     disabled: false,
+    loading: false,
   },
 )
 
@@ -49,11 +56,13 @@ const variantClasses: Record<string, string> = {
 <template>
   <button
     :type="type"
-    :disabled="disabled"
+    :disabled="disabled || loading"
+    :aria-busy="loading || undefined"
     class="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-    :class="variantClasses[variant]"
+    :class="[variantClasses[variant], loading ? 'disabled:cursor-wait' : '']"
   >
-    <component :is="icon" v-if="icon" class="h-4 w-4" aria-hidden="true" />
+    <component :is="icon" v-if="icon" class="h-4 w-4" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
+    <LoaderCircle v-else-if="loading" class="h-4 w-4 animate-spin" aria-hidden="true" />
     <slot />
   </button>
 </template>

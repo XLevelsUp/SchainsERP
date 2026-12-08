@@ -278,7 +278,7 @@ async function handleSubmit() {
       description="Head sells gold to a customer for cash, split across one or more payment sources."
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" @click="loadData">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="loadData">Refresh</BaseButton>
       </template>
     </PageHeader>
 

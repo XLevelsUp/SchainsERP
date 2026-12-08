@@ -7,6 +7,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import CompanyLocked from '@/components/company/CompanyLocked.vue'
 import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
 import { specialPasswordMessage, useCompanyLoad } from '@/lib/companyPassword'
@@ -107,7 +108,7 @@ onMounted(() => {
       description="Completed stretches of each user's stock: closing grams and purity, rate, hallmark and amount."
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="requestLoad()">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="requestLoad()">Refresh</BaseButton>
         <BaseButton :icon="Download" :disabled="!result || isLoading" @click="requestLoad(true)">Export</BaseButton>
       </template>
     </PageHeader>
@@ -145,7 +146,7 @@ onMounted(() => {
       @ask="requestLoad()"
     />
 
-    <template v-else>
+    <LoadingOverlay v-else :loading="isLoading">
       <div
         class="mx-auto mb-4 max-w-sm rounded-lg border border-slate-300 bg-white px-4 py-3 text-center shadow-sm"
         data-testid="chr-summary-top"
@@ -231,7 +232,7 @@ onMounted(() => {
         · Purity <span class="font-semibold text-gold-700">{{ num(result.totals.purity) }}</span>
         · Amount <span class="font-semibold text-slate-900">{{ num(result.totals.amount) }}</span>
       </div>
-    </template>
+    </LoadingOverlay>
 
     <SpecialPasswordDialog
       v-if="prompt"

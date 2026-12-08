@@ -114,7 +114,7 @@ onMounted(() => {
       "
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="requestLoad()">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="requestLoad()">Refresh</BaseButton>
         <BaseButton :icon="Download" :disabled="!result || isLoading" @click="requestLoad(true)">Export</BaseButton>
       </template>
     </PageHeader>

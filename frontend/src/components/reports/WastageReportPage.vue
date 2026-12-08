@@ -7,6 +7,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import { ApiError } from '@/lib/api'
 import { formatDateTime, todayDateInputValue } from '@/lib/date'
 import { downloadCsv } from '@/lib/rolesHistory'
@@ -156,7 +157,7 @@ onMounted(async () => {
       "
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="runSearch">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="runSearch">Refresh</BaseButton>
         <BaseButton :icon="Download" :disabled="!result || isLoading" @click="exportCsv">Export</BaseButton>
       </template>
     </PageHeader>
@@ -188,7 +189,7 @@ onMounted(async () => {
 
     <p v-if="!result && isLoading" class="py-10 text-center text-sm text-slate-500">Loading…</p>
 
-    <template v-if="result">
+    <LoadingOverlay v-if="result" :loading="isLoading">
       <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 class="text-base font-semibold text-slate-900" :data-testid="`${prefix}-title`">{{ title }}</h2>
         <span class="text-xs text-slate-500">
@@ -315,6 +316,6 @@ onMounted(async () => {
           </template>
         </div>
       </div>
-    </template>
+    </LoadingOverlay>
   </div>
 </template>

@@ -4,6 +4,7 @@ import { RefreshCw, Pencil, Plus, Trash2, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
@@ -352,7 +353,7 @@ onMounted(async () => {
       description="Which customer touches each user is authorised for."
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="loadMappings">
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="loadMappings">
           Refresh
         </BaseButton>
         <BaseButton :icon="Plus" @click="openCreate">New mapping</BaseButton>
@@ -462,6 +463,7 @@ onMounted(async () => {
       <span class="font-medium text-slate-700">{{ mappings.length }}</span> mappings
     </p>
 
+    <LoadingOverlay :loading="isLoading && visibleMappings.length > 0">
     <DataTable
       :columns="columns"
       :rows="visibleMappings"
@@ -513,6 +515,7 @@ onMounted(async () => {
         </div>
       </template>
     </DataTable>
+    </LoadingOverlay>
 
     <p class="mt-3 text-xs text-slate-500">
       Delete removes the mapping permanently. To suspend a mapping without losing it, clear its

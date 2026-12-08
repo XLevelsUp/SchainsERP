@@ -279,11 +279,16 @@ test.describe('signed in', () => {
     await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
     await expect(dialog).toBeHidden()
 
-    // Edit opens with the contact's values.
-    await page.getByRole('button', { name: /^Edit / }).first().click()
-    await expect(page.getByRole('dialog').getByText('Edit contact')).toBeVisible()
-    await expect(page.locator('#pb_name')).not.toHaveValue('')
-    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).last().click()
+    // Edit and Delete are commented out (2026-12-08): rows offer WhatsApp and
+    // View only, and the View modal has no Edit button.
+    await expect(page.getByRole('button', { name: /^Edit / })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0)
+    await page.getByRole('button', { name: /^View / }).first().click()
+    const viewDialog = page.getByRole('dialog')
+    await expect(viewDialog.getByText('From a user')).toBeVisible()
+    await expect(viewDialog.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
+    await viewDialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+    await expect(viewDialog).toBeHidden()
   })
 
   test('the console menu follows the agreed order, with the company group and Salary', async ({ page }, testInfo) => {

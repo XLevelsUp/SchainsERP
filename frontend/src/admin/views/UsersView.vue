@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Check, ChevronLeft, ChevronRight, Eye, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
@@ -287,7 +288,7 @@ async function handleDelete(specialPassword: string) {
         description="Create users, give them a role, and set what each can do. The fields and permissions follow the role."
       >
         <template #actions>
-          <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="refresh">
+          <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="refresh">
             Refresh
           </BaseButton>
           <BaseButton :icon="Plus" @click="openCreate">New user</BaseButton>
@@ -326,6 +327,7 @@ async function handleDelete(specialPassword: string) {
       </div>
 
       <template v-else>
+        <LoadingOverlay :loading="isLoading">
         <DataTable
           :columns="columns"
           :rows="pageRows"
@@ -407,6 +409,7 @@ async function handleDelete(specialPassword: string) {
             </div>
           </template>
         </DataTable>
+        </LoadingOverlay>
 
         <div v-if="filtered.length" class="mt-3 flex items-center justify-between text-xs text-slate-500">
           <span class="tabular-nums">Showing {{ rangeFrom }}–{{ rangeTo }} of {{ filtered.length }} users</span>

@@ -33,6 +33,7 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 * **Phone Book** (2026-11-24): its own `phone_book` table (name, phone, role, active), not the users table.
   * Every user was copied in once (the migration), and each user the console creates is added (`PhoneBookSync`; a number already there is linked, not duplicated).
   * Editing or deleting a contact never changes a user. `user_id` only links a contact to its user, for the picture.
+  * **Edit and Delete are commented out in the console** (2026-12-08, "we will use if needed later"): rows offer WhatsApp, View and the Active switch; New contact stays. The code is kept as comments in `admin/views/PhoneBookView.vue`, and the backend `PUT` / `DELETE /admin/phone-book/{id}` routes are untouched.
   * Phones: exactly 10 digits, unique in the phone book.
   * The app's Phone Book page reads the same list, read-only (`is_phone_book_need_shown`).
 * **Head Employee Mappings** and **My account** (login password and special password).
@@ -75,6 +76,13 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
   * Filters: Item (that report's items; the other kind's item → 422), From Date (today), To Date (empty = one day); inclusive. Summary OUT / TOTAL / IN (Grams, Purity, Wastage, Wastage Purity), **TOTAL = OUT − IN** (legacy). The legacy second "Total" line (double counted) and the Enable / Disable User button are left out (agreed). Export CSV with a Side column.
 * **Per(%) rule** (all balance pages, 2026-12-02): worked out from the values rounded to 3 decimals, as the legacy screens do: −0.0002 / −0.0002 is 0, −0.001 / −0.001 is 100.
 * **Customer Touch** is also managed from the console (heads keep theirs in the app).
+
+## Refresh shows a loader (agreed 2026-12-08)
+
+* Every Refresh button uses `BaseButton`'s `loading` (spinning icon, disabled while the page reloads), bound to the page's `isLoading`.
+* List and report pages wrap their results in `components/ui/LoadingOverlay.vue`: the rows stay, dimmed, under a "Refreshing…" pill. The first load keeps the page's own "Loading…" message. Company pages get it through `BalanceSheet` (`refreshing`) or their own wrapper.
+* Transaction screens (Stocks, Cash to Gold, Gold to Cash, Purchase Gold, Sale Gold) get the button spinner only: their Refresh reloads dropdown lists, and an overlay would block the form.
+* A new page with a Refresh button does the same.
 
 ## Side menus (agreed 2026-11-24)
 

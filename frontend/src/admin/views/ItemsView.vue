@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Check, ChevronLeft, ChevronRight, Download, Eye, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -287,7 +288,7 @@ async function handleDelete(item: Item) {
         <BaseButton variant="secondary" class="shrink-0" :icon="Download" :disabled="!filtered.length" @click="exportCsv">
           Export
         </BaseButton>
-        <BaseButton variant="secondary" class="shrink-0" :icon="RefreshCw" :disabled="isLoading" @click="loadItems">
+        <BaseButton variant="secondary" class="shrink-0" :icon="RefreshCw" :loading="isLoading" @click="loadItems">
           Refresh
         </BaseButton>
         <BaseButton class="shrink-0 whitespace-nowrap" :icon="Plus" @click="openCreate">New item</BaseButton>
@@ -317,6 +318,7 @@ async function handleDelete(item: Item) {
     </div>
 
     <template v-else>
+      <LoadingOverlay :loading="isLoading">
       <DataTable
         :columns="columns"
         :rows="pageRows"
@@ -396,6 +398,7 @@ async function handleDelete(item: Item) {
           </div>
         </template>
       </DataTable>
+      </LoadingOverlay>
 
       <div v-if="filtered.length" class="mt-3 flex items-center justify-between text-xs text-slate-500">
         <span class="tabular-nums">Showing {{ offset + 1 }}–{{ rangeTo }} of {{ filtered.length }} items</span>

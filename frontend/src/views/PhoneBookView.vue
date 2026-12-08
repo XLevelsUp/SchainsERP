@@ -6,6 +6,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { phoneBookApi } from '@/lib/phoneBookApi'
 import { rolesApi } from '@/lib/rolesApi'
@@ -147,7 +148,7 @@ onMounted(() => {
   <div>
     <PageHeader title="Phone Book" description="Everyone's phone numbers. Admins keep this list in the admin console.">
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="load()">
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="load()">
           Refresh
         </BaseButton>
       </template>
@@ -195,6 +196,7 @@ onMounted(() => {
       {{ loadError }}
     </p>
 
+    <LoadingOverlay :loading="isLoading && contacts.length > 0">
     <DataTable
       :columns="columns"
       :rows="contacts"
@@ -226,6 +228,7 @@ onMounted(() => {
         </span>
       </template>
     </DataTable>
+    </LoadingOverlay>
 
     <div v-if="total > 0" class="mt-3 flex items-center justify-between text-xs text-slate-500">
       <span>{{ total }} contact{{ total === 1 ? '' : 's' }} total</span>

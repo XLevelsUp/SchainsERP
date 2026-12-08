@@ -6,6 +6,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { reportApi } from '@/lib/reportApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
@@ -222,7 +223,7 @@ onMounted(() => {
       description="Stock grams and purity in and out, totalled per day."
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="runSearch">
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="runSearch">
           Refresh
         </BaseButton>
       </template>
@@ -305,6 +306,7 @@ onMounted(() => {
       <span class="font-medium text-slate-700">{{ shownFor }}</span>
     </p>
 
+    <LoadingOverlay :loading="isLoading && rows.length > 0">
     <DataTable
       :columns="columns"
       :rows="rows"
@@ -327,6 +329,7 @@ onMounted(() => {
         <span class="tabular-nums text-slate-500">{{ formatWeight(row.out_purity) }}</span>
       </template>
     </DataTable>
+    </LoadingOverlay>
 
     <div v-if="hasMore" class="mt-4 flex justify-center">
       <BaseButton variant="secondary" type="button" :disabled="isLoadingMore" @click="loadMore">

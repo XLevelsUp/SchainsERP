@@ -8,15 +8,15 @@ import {
   Download,
   Eye,
   MessageCircle,
-  Pencil,
+  // Pencil, Trash2: Edit and Delete are commented out (2026-12-08), see below.
   Plus,
   RefreshCw,
-  Trash2,
   UserRound,
   X,
 } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -48,6 +48,12 @@ import { phoneBookApi, rolesApi } from '../lib/resources'
 | broadcast list (sending to many needs the paid Business API); Export
 | saves the filtered list as CSV. Each row's WhatsApp button opens a chat.
 | Phone numbers: exactly 10 digits and unique in the phone book.
+|
+| Edit and Delete are commented out, not removed (user's decision,
+| 2026-12-08: "we will use if needed later"). To bring them back, uncomment
+| openEdit / handleDelete here, the two row buttons and the View modal's
+| Edit button in the template, and the Pencil / Trash2 imports. The backend
+| routes (PUT / DELETE /admin/phone-book/{id}) are still in place.
 |--------------------------------------------------------------------------
 */
 
@@ -288,17 +294,18 @@ function openCreate() {
   formTarget.value = { id: null }
 }
 
-function openEdit(contact: PhoneBookContact) {
-  Object.assign(form, {
-    name: contact.name,
-    phone_no: contact.phone_no,
-    role_id: contact.role_id,
-    is_active: contact.is_active,
-  })
-  clearErrors()
-  viewing.value = null
-  formTarget.value = { id: contact.id }
-}
+// Edit is commented out (2026-12-08); see the note at the top.
+// function openEdit(contact: PhoneBookContact) {
+//   Object.assign(form, {
+//     name: contact.name,
+//     phone_no: contact.phone_no,
+//     role_id: contact.role_id,
+//     is_active: contact.is_active,
+//   })
+//   clearErrors()
+//   viewing.value = null
+//   formTarget.value = { id: contact.id }
+// }
 
 function validate(): boolean {
   clearErrors()
@@ -336,22 +343,24 @@ async function handleSave() {
 // ---- view / delete ----------------------------------------------------------
 
 const viewing = ref<PhoneBookContact | null>(null)
-const deletingId = ref<number | null>(null)
 
-async function handleDelete(contact: PhoneBookContact) {
-  if (deletingId.value !== null) return
-  deletingId.value = contact.id
-  try {
-    await phoneBookApi.remove(contact.id)
-    contacts.value = contacts.value.filter((c) => c.id !== contact.id)
-    setSelected(contact.id, false)
-    toast.show(`${contact.name} removed from the phone book.`, 'success')
-  } catch (err) {
-    toast.show(err instanceof ApiError ? err.message : 'Failed to delete the contact.', 'error')
-  } finally {
-    deletingId.value = null
-  }
-}
+// Delete is commented out (2026-12-08); see the note at the top.
+// const deletingId = ref<number | null>(null)
+//
+// async function handleDelete(contact: PhoneBookContact) {
+//   if (deletingId.value !== null) return
+//   deletingId.value = contact.id
+//   try {
+//     await phoneBookApi.remove(contact.id)
+//     contacts.value = contacts.value.filter((c) => c.id !== contact.id)
+//     setSelected(contact.id, false)
+//     toast.show(`${contact.name} removed from the phone book.`, 'success')
+//   } catch (err) {
+//     toast.show(err instanceof ApiError ? err.message : 'Failed to delete the contact.', 'error')
+//   } finally {
+//     deletingId.value = null
+//   }
+// }
 </script>
 
 <template>
@@ -374,7 +383,7 @@ async function handleDelete(contact: PhoneBookContact) {
         <BaseButton variant="secondary" class="shrink-0" :icon="Download" :disabled="!filtered.length" @click="exportCsv">
           Export
         </BaseButton>
-        <BaseButton variant="secondary" class="shrink-0" :icon="RefreshCw" :disabled="isLoading" @click="refresh">
+        <BaseButton variant="secondary" class="shrink-0" :icon="RefreshCw" :loading="isLoading" @click="refresh">
           Refresh
         </BaseButton>
         <BaseButton class="shrink-0 whitespace-nowrap" :icon="Plus" @click="openCreate">New contact</BaseButton>
@@ -411,6 +420,7 @@ async function handleDelete(contact: PhoneBookContact) {
     </div>
 
     <template v-else>
+      <LoadingOverlay :loading="isLoading">
       <DataTable
         :columns="columns"
         :rows="pageRows"
@@ -525,6 +535,7 @@ async function handleDelete(contact: PhoneBookContact) {
             >
               <Eye class="h-4 w-4" />
             </button>
+            <!-- Edit and Delete are commented out (2026-12-08); see the note at the top of the script.
             <button
               type="button"
               class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
@@ -550,9 +561,11 @@ async function handleDelete(contact: PhoneBookContact) {
                 </button>
               </template>
             </ConfirmPopover>
+            -->
           </div>
         </template>
       </DataTable>
+      </LoadingOverlay>
 
       <div v-if="filtered.length" class="mt-3 flex items-center justify-between text-xs text-slate-500">
         <span class="tabular-nums">
@@ -663,7 +676,9 @@ async function handleDelete(contact: PhoneBookContact) {
       </dl>
       <div class="flex justify-end gap-3 border-t border-slate-200 pt-4">
         <BaseButton variant="secondary" @click="viewing = null">Close</BaseButton>
+        <!-- Edit is commented out (2026-12-08).
         <BaseButton :icon="Pencil" @click="openEdit(viewing)">Edit</BaseButton>
+        -->
       </div>
     </BaseModal>
   </div>

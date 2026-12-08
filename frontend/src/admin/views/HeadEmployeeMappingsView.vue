@@ -4,6 +4,7 @@ import { Plus, Pencil, Trash2, RefreshCw, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import {
@@ -228,7 +229,7 @@ onMounted(async () => {
       description="Which head(s) each employee reports to."
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="loadGroups">
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="loadGroups">
           Refresh
         </BaseButton>
         <BaseButton :icon="Plus" @click="openCreate">New mapping</BaseButton>
@@ -369,6 +370,7 @@ onMounted(async () => {
       <span class="font-medium text-slate-700">{{ groups.length }}</span> employees
     </p>
 
+    <LoadingOverlay :loading="isLoading && groups.length > 0">
     <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
       <table class="min-w-full text-sm">
         <thead class="bg-slate-50">
@@ -416,5 +418,6 @@ onMounted(async () => {
         </tbody>
       </table>
     </div>
+    </LoadingOverlay>
   </div>
 </template>

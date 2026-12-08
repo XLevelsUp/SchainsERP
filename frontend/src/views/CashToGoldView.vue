@@ -272,7 +272,7 @@ async function handleSubmit() {
       description="Customer hands over cash, head hands over gold. Splits payment across one or more sources."
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" @click="loadData">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="loadData">Refresh</BaseButton>
       </template>
     </PageHeader>
 

@@ -6,6 +6,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import CompanyLocked from '@/components/company/CompanyLocked.vue'
 import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
@@ -189,7 +190,7 @@ onMounted(() => run({ kind: 'load' }))
   <div>
     <PageHeader title="Closing Stock" description="The day's closing stock, compared with what every role holds.">
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="run({ kind: 'load' })">Refresh</BaseButton>
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="run({ kind: 'load' })">Refresh</BaseButton>
       </template>
     </PageHeader>
 
@@ -235,7 +236,7 @@ onMounted(() => run({ kind: 'load' }))
 
     <CompanyLocked v-if="!r" page-title="Closing Stock" :loading="isLoading" :prompting="!!prompt" @ask="run({ kind: 'load' })" />
 
-    <template v-else>
+    <LoadingOverlay v-else :loading="isLoading">
       <div
         class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
         data-testid="cs-pending-note"
@@ -554,7 +555,7 @@ onMounted(() => run({ kind: 'load' }))
           </table>
         </div>
       </section>
-    </template>
+    </LoadingOverlay>
 
     <BaseModal v-if="rateOpen && !prompt" title="Per Gram Price" max-width="max-w-sm" @close="rateOpen = false">
       <form class="flex flex-col gap-4" @submit.prevent="saveRate">

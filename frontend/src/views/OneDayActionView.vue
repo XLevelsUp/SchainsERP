@@ -6,6 +6,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { reportApi } from '@/lib/reportApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
@@ -319,7 +320,7 @@ onMounted(() => {
   <div>
     <PageHeader title="One Day Action Report" :description="heads ? ALL_HEADS_DESCRIPTION : DESCRIPTION">
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="runSearch">
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="runSearch">
           Refresh
         </BaseButton>
       </template>
@@ -419,6 +420,7 @@ onMounted(() => {
       {{ loadError }}
     </p>
 
+    <LoadingOverlay :loading="isLoading && (stock.rows.length > 0 || cash.rows.length > 0)">
     <!-- Stock Report -->
     <section class="mb-4 overflow-hidden rounded-lg border border-slate-200 bg-white" aria-labelledby="oda_stock_title">
       <button
@@ -550,5 +552,6 @@ onMounted(() => {
         </div>
       </div>
     </section>
+    </LoadingOverlay>
   </div>
 </template>

@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Check, Eye, Plus, RefreshCw, Search, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -210,7 +211,7 @@ const viewing = ref<Role | null>(null)
       description="The roles users can be given. Click a status to switch it. While a role is inactive, its users can't sign in and it can't be picked for new users."
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="loadRoles">
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="loadRoles">
           Refresh
         </BaseButton>
         <BaseButton :icon="Plus" @click="openCreateForm">New role</BaseButton>
@@ -289,8 +290,8 @@ const viewing = ref<Role | null>(null)
       Loading roles…
     </div>
 
+    <LoadingOverlay v-else :loading="isLoading">
     <DataTable
-      v-else
       :columns="columns"
       :rows="rows"
       :empty-message="isFiltered ? 'No roles match these filters.' : 'No roles yet. Create the first one.'"
@@ -336,6 +337,7 @@ const viewing = ref<Role | null>(null)
         </div>
       </template>
     </DataTable>
+    </LoadingOverlay>
 
     <BaseModal v-if="viewing" :title="viewing.role" max-width="max-w-md" @close="viewing = null">
       <dl class="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-3 text-sm">

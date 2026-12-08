@@ -27,6 +27,25 @@ fixes below. Since 2026-11-06 we own the backend too.
 > Wastage reports, admin hierarchy) is recorded in
 > `.claude/rules/schainserp-product.md`, not here.
 
+### Phone Book Edit / Delete commented out; Refresh shows a loader (2026-12-08)
+
+- **Phone Book (console):** Edit (row button and the View modal's button)
+  and Delete are commented out, not deleted (user's decision: "we will use
+  if needed later"). New contact, View, WhatsApp and the Active switch
+  stay. Backend routes unchanged. The app's Phone Book was already
+  read-only.
+- **Refresh loader:** `BaseButton` takes `loading` (spins the icon,
+  disables, `aria-busy`); new `LoadingOverlay` dims the results under a
+  "Refreshing…" pill. All 29 Refresh buttons use it. Overlays on the list
+  and report pages, in both logins; transaction screens get the button
+  spinner only (their Refresh reloads dropdowns, the form stays usable).
+  Banks, Clients, Customer Touch and Fitem Boxes used to blank the table on
+  every refresh; they now keep it under the overlay.
+- **Tests:** Vitest `refreshLoading.spec.ts` (6 tests), 101/101; vue-tsc
+  and build clean. The Playwright Phone Book test now checks that Edit and
+  Delete are gone. **Playwright not run:** no Aiven credentials on this
+  laptop yet.
+
 ### ~~Wastage moved the wrong party's grams~~ — fixed (2026-12-08)
 
 - **Bug** (old `BACKEND_TODO.md` §1, ask #21): `StockInService` and

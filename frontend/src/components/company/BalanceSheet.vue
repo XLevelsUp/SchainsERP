@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { formatDateTime } from '@/lib/date'
 import { formatBalance, type BalanceSheetColumns } from '@/lib/rolesHistory'
 import type { BalanceSheet } from '@/types'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 
 /*
 | The company group's balance sheet, as the legacy screens lay it out
@@ -59,7 +60,7 @@ function shown(value: string | null | undefined, places = 3): string {
 </script>
 
 <template>
-  <div>
+  <LoadingOverlay :loading="refreshing">
     <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <h2 class="text-base font-semibold text-slate-900" :data-testid="`${testPrefix}-title`">{{ title }}</h2>
       <span class="text-xs text-slate-500">
@@ -201,5 +202,5 @@ function shown(value: string | null | undefined, places = 3): string {
         </template>
       </div>
     </div>
-  </div>
+  </LoadingOverlay>
 </template>

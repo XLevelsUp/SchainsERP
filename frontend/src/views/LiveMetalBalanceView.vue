@@ -6,6 +6,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { reportApi } from '@/lib/reportApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
@@ -165,7 +166,7 @@ onMounted(async () => {
       description="Current (or point-in-time) Metal stock balance, by lot."
     >
       <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :disabled="isLoading" @click="() => runSearch(page)">
+        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="() => runSearch(page)">
           Refresh
         </BaseButton>
       </template>
@@ -230,6 +231,7 @@ onMounted(async () => {
       </div>
     </div>
 
+    <LoadingOverlay :loading="isLoading && records.length > 0">
     <DataTable
       :columns="columns"
       :rows="records"
@@ -253,6 +255,7 @@ onMounted(async () => {
         <span class="whitespace-nowrap text-slate-500">{{ formatDateTime(row.added_at) }}</span>
       </template>
     </DataTable>
+    </LoadingOverlay>
 
     <div v-if="total > 0" class="mt-3 flex items-center justify-between text-xs text-slate-500">
       <span>{{ total }} row{{ total === 1 ? '' : 's' }} total</span>
