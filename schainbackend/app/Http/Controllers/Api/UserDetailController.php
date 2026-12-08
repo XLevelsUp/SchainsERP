@@ -43,7 +43,8 @@ class UserDetailController extends Controller
             'image_url' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
             'aadhar_back_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
             'aadhar_number' => 'nullable|string|max:20',
-            'per_day_salary' => 'nullable|numeric|min:0|max:99999999',
+            // Whole rupees only (2026-12-08).
+            'per_day_salary' => 'nullable|integer|min:0|max:99999999',
             // Set or replaced, never read back; stored hashed.
             'report_password' => 'nullable|string|min:4|max:100',
             'is_item_change_need_shown' => 'sometimes|boolean',
@@ -66,6 +67,7 @@ class UserDetailController extends Controller
     private const PHONE_PATTERN = 'regex:/^[0-9]{10}$/';
 
     private const PHONE_MESSAGES = [
+        'per_day_salary.integer' => 'Per day salary must be in whole rupees, with no decimals.',
         'phone_no.regex' => 'Phone number must be exactly 10 digits.',
         'phone_no.unique' => 'Another user already has this phone number.',
         'additional_phone_no.regex' => 'Additional phone number must be exactly 10 digits.',

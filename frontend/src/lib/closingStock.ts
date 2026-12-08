@@ -42,6 +42,11 @@ export function money(value: string | null | undefined): string {
   return formatBalance(value, 2) || '0'
 }
 
+/** A salary figure: whole rupees (2026-12-08). Display only; the calculation uses the stored value. */
+export function rupees(value: string | null | undefined): string {
+  return formatBalance(value, 0) || '0'
+}
+
 /** A Head Wise / Role Wise cell: NIL where there's nothing. */
 export function nil(value: string | null, places = 3): string {
   return value === null ? 'NIL' : formatBalance(value, places) || '0'
@@ -51,7 +56,7 @@ export function nil(value: string | null, places = 3): string {
 export function totalFormula(r: ClosingStockResult): string | null {
   const c = r.closing
   if (r.per_gram_price === null || c.cash_purity === null || c.total === null) return null
-  return `((${money(c.per_day_expense)}+${money(c.per_day_salary)}) / ${money(r.per_gram_price)}) => ${c.cash_purity} + ${c.complete_history_purity} = ${c.total}`
+  return `((${money(c.per_day_expense)}+${rupees(c.per_day_salary)}) / ${money(r.per_gram_price)}) => ${c.cash_purity} + ${c.complete_history_purity} = ${c.total}`
 }
 
 /** The Answer line's working: ((0.085 + 0 + 0 + 0 + 0)) => 0.085 ==> (0.085 - 0.587) = -0.502 */

@@ -238,6 +238,7 @@ onMounted(() => {
         <BaseInput v-model="filters.to_date" label="To date" type="date" size="sm" clearable />
         <BaseSelect
           v-model="filters.party"
+          clear-to="HEAD"
           label="Party"
           size="sm"
           placeholder="Me (signed-in head)"

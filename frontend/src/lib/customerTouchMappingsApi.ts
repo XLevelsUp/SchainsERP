@@ -1,4 +1,5 @@
 import { api, type ApiResponse } from './api'
+import { deleteBody } from './confirmDelete'
 import type {
   CustomerTouchMappingCreate,
   CustomerTouchMappingUpdate,
@@ -37,5 +38,6 @@ export const customerTouchMappingsApi = {
 
   // DELETE — hard delete, not a soft flag. `is_active: false` is the
   // reversible option; this row is gone.
-  remove: (id: number) => api.delete<ApiResponse<null>>(`${RESOURCE}/${id}`).then((r) => r.data),
+  remove: (id: number, currentPassword: string) =>
+    api.delete<ApiResponse<null>>(`${RESOURCE}/${id}`, deleteBody(currentPassword)).then((r) => r.data),
 }

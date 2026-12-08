@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
+import { LOGIN_PASSWORD_PROMPT, useConfirmedDelete } from '@/lib/confirmDelete'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RefreshCw, Plus, Pencil, Trash2, X, ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -7,7 +9,6 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
-import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
@@ -321,22 +322,17 @@ async function saveForm() {
 // Delete
 // ---------------------------------------------------------------------------
 
-const deletingId = ref<number | null>(null)
-
-async function handleDelete(row: Order) {
-  if (deletingId.value !== null) return
-  deletingId.value = row.order_id
-  try {
-    await ordersApi.remove(row.order_id)
+const deletion = useConfirmedDelete<Order>({
+  run: async (row, password) => {
+    await ordersApi.remove(row.order_id, password)
     if (editingId.value === row.order_id) closeForm()
     toast.show(`Order #${row.order_id} deleted.`, 'success')
     await loadOrders()
-  } catch (err) {
+  },
+  onError: (err) => {
     toast.show(err instanceof ApiError ? err.message : 'Failed to delete the order.', 'error')
-  } finally {
-    deletingId.value = null
-  }
-}
+  },
+})
 
 function clearFilters() {
   filters.status = null
@@ -532,22 +528,14 @@ onMounted(async () => {
           >
             <Pencil class="h-4 w-4" />
           </button>
-          <ConfirmPopover
-            :message="`Delete order #${row.order_id}? This cannot be undone.`"
-            @confirm="handleDelete(row)"
+          <button
+            type="button"
+            class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            aria-label="Delete order"
+            @click="deletion.ask(row)"
           >
-            <template #default="{ toggle }">
-              <button
-                type="button"
-                class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                aria-label="Delete order"
-                :disabled="deletingId === row.order_id"
-                @click="toggle"
-              >
-                <Trash2 class="h-4 w-4" />
-              </button>
-            </template>
-          </ConfirmPopover>
+            <Trash2 class="h-4 w-4" />
+          </button>
         </div>
       </template>
     </DataTable>
@@ -579,5 +567,18 @@ onMounted(async () => {
         </button>
       </div>
     </div>
+
+    <SpecialPasswordDialog
+      v-if="deletion.target"
+      v-bind="LOGIN_PASSWORD_PROMPT"
+      title="Delete order"
+      :message="`Delete order #${deletion.target.order_id}? This cannot be undone.`"
+      confirm-label="Delete"
+      destructive
+      :submitting="deletion.submitting"
+      :error="deletion.error"
+      @confirm="deletion.confirm"
+      @cancel="deletion.cancel"
+    />
   </div>
 </template>

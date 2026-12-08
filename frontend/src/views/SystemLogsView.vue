@@ -364,7 +364,7 @@ onMounted(() => {
             clearable
             :error="dateRangeError || undefined"
           />
-          <BaseSelect v-model="filters.sort_order" label="Sort" size="sm" :options="sortOptions" />
+          <BaseSelect v-model="filters.sort_order" clear-to="desc" label="Sort" size="sm" :options="sortOptions" />
         </div>
         <p class="mt-2 text-xs text-slate-500">
           "Performed by" is the operator who keyed the entry. "Customer" matches the party a

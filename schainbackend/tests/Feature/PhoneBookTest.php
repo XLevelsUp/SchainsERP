@@ -71,7 +71,7 @@ class PhoneBookTest extends TestCase
         // A contact linked to a user: editing and deleting it leaves the user alone.
         $linked = PhoneBook::create(['name' => 'SATHEESH', 'phone_no' => '8778480227', 'role_id' => $this->headRole->id, 'user_id' => $user->user_id]);
         $this->putJson("/api/v1/admin/phone-book/{$linked->id}", ['name' => 'Satheesh R', 'phone_no' => '8778480228'])->assertOk();
-        $this->deleteJson("/api/v1/admin/phone-book/{$linked->id}")->assertOk();
+        $this->deleteJson("/api/v1/admin/phone-book/{$linked->id}", [], $this->withSpecialPassword())->assertOk();
         $this->assertDatabaseMissing('phone_book', ['id' => $linked->id]);
         $user->refresh();
         $this->assertSame('SATHEESH', $user->name);

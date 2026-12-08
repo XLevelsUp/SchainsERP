@@ -1,4 +1,5 @@
 import { api as appApi, type ApiClient, type ApiResponse } from './api'
+import { deleteBody } from './confirmDelete'
 import type { SystemSetting, SystemSettingCreate, SystemSettingUpdate } from '@/types'
 
 const RESOURCE = '/settings'
@@ -28,7 +29,8 @@ export function createSystemSettingsApi(api: ApiClient) {
     update: (key: string, payload: SystemSettingUpdate) =>
       api.put<ApiResponse<SystemSetting>>(keyPath(key), payload).then((r) => r.data),
 
-    remove: (key: string) => api.delete<ApiResponse<null>>(keyPath(key)).then((r) => r.data),
+    remove: (key: string, currentPassword: string) =>
+      api.delete<ApiResponse<null>>(keyPath(key), deleteBody(currentPassword)).then((r) => r.data),
   }
 }
 

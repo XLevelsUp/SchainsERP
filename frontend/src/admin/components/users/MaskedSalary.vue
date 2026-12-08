@@ -14,7 +14,7 @@ const { revealed, ask } = useSalaryReveal()
 
 const hasValue = computed(() => String(props.value ?? '').trim() !== '')
 const shown = computed(() =>
-  Number(props.value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  Number(props.value).toLocaleString('en-IN', { maximumFractionDigits: 0 }),
 )
 </script>
 

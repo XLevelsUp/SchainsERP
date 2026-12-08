@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import SpecialPasswordDialog from '../components/SpecialPasswordDialog.vue'
+import { useConfirmedDelete } from '@/lib/confirmDelete'
+import { createItemsApi } from '@/lib/itemsApi'
+import { adminApiWithSpecialPassword } from '../lib/adminApi'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Check, ChevronLeft, ChevronRight, Download, Eye, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -265,21 +269,16 @@ async function handleSave() {
 // ---- view / delete ------------------------------------------------------------
 
 const viewing = ref<Item | null>(null)
-const deletingId = ref<number | null>(null)
-
-async function handleDelete(item: Item) {
-  if (deletingId.value !== null) return
-  deletingId.value = item.item_id
-  try {
-    await itemsApi.remove(item.item_id)
+const deletion = useConfirmedDelete<Item>({
+  run: async (item, specialPassword) => {
+    await createItemsApi(adminApiWithSpecialPassword(specialPassword)).remove(item.item_id)
     items.value = items.value.filter((i) => i.item_id !== item.item_id)
     toast.show(`${item.item_name} deleted.`, 'success')
-  } catch (err) {
+  },
+  onError: (err) => {
     toast.show(err instanceof ApiError ? err.message : 'Failed to delete the item.', 'error')
-  } finally {
-    deletingId.value = null
-  }
-}
+  },
+})
 </script>
 
 <template>
@@ -385,23 +384,14 @@ async function handleDelete(item: Item) {
             >
               <Pencil class="h-4 w-4" />
             </button>
-            <ConfirmPopover
-              :message="`Delete ${row.item_name}? An item a user or a transaction still uses can't be deleted; switch it off instead.`"
-              confirm-label="Delete"
-              @confirm="handleDelete(row)"
+            <button
+              type="button"
+              class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+              :aria-label="`Delete ${row.item_name}`"
+              @click="deletion.ask(row)"
             >
-              <template #default="{ toggle }">
-                <button
-                  type="button"
-                  class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                  :aria-label="`Delete ${row.item_name}`"
-                  :disabled="deletingId === row.item_id"
-                  @click="toggle"
-                >
-                  <Trash2 class="h-4 w-4" />
-                </button>
-              </template>
-            </ConfirmPopover>
+              <Trash2 class="h-4 w-4" />
+            </button>
           </div>
         </template>
       </DataTable>
@@ -504,5 +494,17 @@ async function handleDelete(item: Item) {
         <BaseButton :icon="Pencil" @click="openEdit(viewing)">Edit</BaseButton>
       </div>
     </BaseModal>
+
+    <SpecialPasswordDialog
+      v-if="deletion.target"
+      title="Delete item"
+      :message="`Delete ${deletion.target.item_name}? An item a user or a transaction still uses can't be deleted; switch it off instead.`"
+      confirm-label="Delete"
+      destructive
+      :submitting="deletion.submitting"
+      :error="deletion.error"
+      @confirm="deletion.confirm"
+      @cancel="deletion.cancel"
+    />
   </div>
 </template>

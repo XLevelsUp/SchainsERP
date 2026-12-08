@@ -310,10 +310,11 @@ class ClosingStockReportTest extends TestCase
     public function test_system_settings_cannot_change_the_per_gram_price(): void
     {
         $this->setRate('13000');
+        $this->ramesh->update(['password_hash' => \Illuminate\Support\Facades\Hash::make('pass-1234')]);
         $this->signInAs($this->ramesh);
 
         $this->putJson('/api/v1/settings/per_gram_price', ['setting_value' => ['1']])->assertStatus(422);
-        $this->deleteJson('/api/v1/settings/per_gram_price')->assertStatus(422);
+        $this->deleteJson('/api/v1/settings/per_gram_price', ['current_password' => 'pass-1234'])->assertStatus(422);
         $this->assertSame('"13000"', DB::table('system_settings')->where('setting_key', 'per_gram_price')->value('setting_value'));
     }
 }

@@ -33,6 +33,9 @@ const props = withDefaults(
     // Re-fetches this dropdown's master list. Shows a reload button inside
     // the box when set; omitted, the select renders exactly as before.
     reload?: () => unknown
+    // What X goes back to when that isn't the list's "all" choice or empty,
+    // e.g. a sort order's default.
+    clearTo?: T
   }>(),
   {
     id: undefined,
@@ -44,6 +47,7 @@ const props = withDefaults(
     size: 'md',
     disabled: false,
     reload: undefined,
+    clearTo: undefined,
   },
 )
 
@@ -143,9 +147,18 @@ function selectOption(option: SelectOption<T>) {
   close()
 }
 
+// X means "show everything" (2026-12-08): a list with its own "all" choice
+// (value 'all' or '') goes to it, any other list is emptied. The X is hidden
+// when there is nothing left to reset.
+const clearTarget = computed<T>(() => {
+  if (props.clearTo !== undefined) return props.clearTo
+  const all = props.options.find((o) => (o.value as unknown) === 'all' || (o.value as unknown) === '')
+  return all ? all.value : (null as T)
+})
+
 function clearValue(event: Event) {
   event.stopPropagation()
-  emit('update:modelValue', null as T)
+  emit('update:modelValue', clearTarget.value)
 }
 
 watch(searchQuery, () => {
@@ -216,7 +229,7 @@ onBeforeUnmount(removeListeners)
         </span>
         <span class="flex shrink-0 items-center gap-1">
           <span
-            v-if="selectedOption && !disabled"
+            v-if="selectedOption && !disabled && modelValue !== clearTarget"
             role="button"
             aria-label="Clear selection"
             class="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"

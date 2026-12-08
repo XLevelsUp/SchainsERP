@@ -100,7 +100,8 @@ export function userToForm(user: UserDetail): UserDetailFormValues {
     head_user_mappings: (user.head_user_mappings ?? []).map((m) => ({ employee_id: m.employee_id })),
     aadhar_number: user.aadhar_number ?? '',
     per_day_salary:
-      user.per_day_salary === null || user.per_day_salary === undefined ? '' : String(user.per_day_salary),
+      // Whole rupees (2026-12-08): an older salary with paise is rounded.
+      user.per_day_salary === null || user.per_day_salary === undefined ? '' : String(Math.round(Number(user.per_day_salary))),
     additional_phone_no: user.additional_phone_no ?? '',
     alloy_value: user.alloy_value === null || user.alloy_value === undefined ? '0' : String(Number(user.alloy_value)),
     is_outside_vendor: Boolean(user.is_outside_vendor),
@@ -246,4 +247,20 @@ export function flagGroupsFor(flags: UserFeatureFlagKey[]) {
     ...g,
     flags: g.flags.filter((f) => allowed.has(f.key)),
   })).filter((g) => g.flags.length > 0)
+}
+
+/**
+ * The per-day salary box takes whole rupees (2026-12-08). Digits typed after
+ * a decimal point are dropped, never joined on: "12.50" stays 12, not 1250.
+ * The point itself stays until the box is left, so the next digit knows.
+ */
+export function wholeRupeesInput(value: string): string {
+  const [whole = '', ...decimals] = value.split('.')
+  const digits = whole.replace(/\D/g, '')
+  return decimals.length && digits ? `${digits}.` : digits
+}
+
+/** The typed salary without its trailing point. */
+export function wholeRupees(value: string): string {
+  return value.replace(/\.$/, '')
 }

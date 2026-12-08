@@ -29,6 +29,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'head.only' => \App\Http\Middleware\EnsureHead::class,
             // The company group's pages: an admin's special password on every load (2026-12-02).
             'company.password' => \App\Http\Middleware\EnsureCompanyPassword::class,
+            // App: deleting asks for the signed-in user's login password (2026-12-08).
+            'login.password' => \App\Http\Middleware\EnsureLoginPassword::class,
             // Admin console (routes/admin.php).
             'admin.session' => \App\Http\Middleware\EnsureAdminSession::class,
             'admin.audit' => \App\Http\Middleware\LogAdminAction::class,

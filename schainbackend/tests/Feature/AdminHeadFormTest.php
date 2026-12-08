@@ -98,7 +98,7 @@ class AdminHeadFormTest extends TestCase
             // Head users are HEAD users only (2026-11-23).
             'head_user_mappings' => [['employee_id' => $this->otherHead->user_id]],
             'aadhar_number' => '1234 5678 9012',
-            'per_day_salary' => '650.50',
+            'per_day_salary' => '650',
             'joining_date' => '2026-05-30',
             'report_password' => 'rpt-secret',
             'is_salary_person' => true,
@@ -129,7 +129,7 @@ class AdminHeadFormTest extends TestCase
 
         $head = UserDetail::where('user_name', 'nihaa_ramesh')->firstOrFail();
         $this->assertSame('1234 5678 9012', $head->aadhar_number);
-        $this->assertEquals(650.5, (float) $head->per_day_salary);
+        $this->assertEquals(650, (float) $head->per_day_salary);
         $this->assertSame('2026-05-30', $head->joining_date->format('Y-m-d'));
         $this->assertTrue(Hash::check('rpt-secret', $head->report_password));
         $this->assertTrue((bool) $head->is_salary_person);

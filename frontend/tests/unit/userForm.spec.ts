@@ -124,7 +124,7 @@ describe('user form helpers', () => {
     expect(form.customer_touch_mappings).toEqual([{ customer_touch_id: 1, is_active: false }])
     expect(form.item_mappings[0]).toEqual({ item_id: 3, item_grams_total: '25.0000', item_purity_total: '0', is_primary: 1 })
     expect(form.aadhar_number).toBe('1234')
-    expect(form.per_day_salary).toBe('650.5')
+    expect(form.per_day_salary).toBe('651') // whole rupees (2026-12-08)
     expect(form.joining_date).toBe('2026-05-30')
     // Files and secrets never come back from the server.
     expect(form.report_password).toBe('')

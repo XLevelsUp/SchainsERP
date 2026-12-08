@@ -157,7 +157,7 @@ class AdminReportTest extends TestCase
         $id = $this->postJson('/api/v1/admin/customer-touch', ['item_name' => 'zz 92 touch'])->assertStatus(201)->json('data.item_id');
         $this->putJson("/api/v1/admin/customer-touch/{$id}", ['item_name' => 'zz 91.6 touch'])->assertOk();
         $this->assertSame('zz 91.6 touch', CustomerTouch::find($id)->item_name);
-        $this->deleteJson("/api/v1/admin/customer-touch/{$id}")->assertOk();
+        $this->deleteJson("/api/v1/admin/customer-touch/{$id}", [], $this->withSpecialPassword())->assertOk();
         $this->assertSame(
             ['CUSTOMER_TOUCH_CREATE', 'CUSTOMER_TOUCH_UPDATE', 'CUSTOMER_TOUCH_DELETE'],
             DB::table('system_logs')->where('reference_table', 'customer_touch')->orderBy('id')->pluck('action')->all(),

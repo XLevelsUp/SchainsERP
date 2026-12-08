@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
+import { LOGIN_PASSWORD_PROMPT, useConfirmedDelete } from '@/lib/confirmDelete'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Search, Plus, Pencil, Trash2, X, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -10,7 +12,6 @@ import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
-import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import { bankDetailsApi } from '@/lib/bankDetailsApi'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/date'
@@ -107,19 +108,15 @@ async function handleSubmit() {
   }
 }
 
-const deletingId = ref<number | null>(null)
-
-async function handleDelete(bank: BankDetail) {
-  deletingId.value = bank.bank_id
-  try {
-    await bankDetailsApi.remove(bank.bank_id)
+const deletion = useConfirmedDelete<BankDetail>({
+  run: async (row, password) => {
+    await bankDetailsApi.remove(row.bank_id, password)
     await loadBanks()
-  } catch (err) {
+  },
+  onError: (err) => {
     loadError.value = err instanceof ApiError ? err.message : 'Failed to delete bank.'
-  } finally {
-    deletingId.value = null
-  }
-}
+  },
+})
 </script>
 
 <template>
@@ -233,25 +230,30 @@ async function handleDelete(bank: BankDetail) {
           >
             <Pencil class="h-4 w-4" />
           </button>
-          <ConfirmPopover
-            :message="`Delete ${(row as BankDetail).account_name}?`"
-            @confirm="handleDelete(row as BankDetail)"
+          <button
+            type="button"
+            class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            aria-label="Delete bank"
+            @click="deletion.ask(row as BankDetail)"
           >
-            <template #default="{ toggle }">
-              <button
-                type="button"
-                class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                aria-label="Delete bank"
-                :disabled="deletingId === (row as BankDetail).bank_id"
-                @click="toggle"
-              >
-                <Trash2 class="h-4 w-4" />
-              </button>
-            </template>
-          </ConfirmPopover>
+            <Trash2 class="h-4 w-4" />
+          </button>
         </div>
       </template>
     </DataTable>
     </LoadingOverlay>
+
+    <SpecialPasswordDialog
+      v-if="deletion.target"
+      v-bind="LOGIN_PASSWORD_PROMPT"
+      title="Delete bank"
+      :message="`Delete ${deletion.target.account_name}?`"
+      confirm-label="Delete"
+      destructive
+      :submitting="deletion.submitting"
+      :error="deletion.error"
+      @confirm="deletion.confirm"
+      @cancel="deletion.cancel"
+    />
   </div>
 </template>

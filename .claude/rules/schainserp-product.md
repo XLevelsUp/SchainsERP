@@ -28,7 +28,8 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 
 * **Users:** create users, assign a role, heads, and the role's fields and permissions.
   * **No Delete** (2026-12-08, "not needed"): commented out in `admin/views/UsersView.vue`, backend route untouched. Switch a user off instead.
-  * **Per-day salary is masked** (2026-12-08) in the list, the View dialog and the edit form: ₹ plus one star per digit of the whole rupees (₹1,250.00 → ₹****). The special password (console verify-password, so the 5-try lock applies) reveals every salary on the page until the admin leaves it or reloads (`admin/lib/salaryMask.ts`, `MaskedSalary.vue`). A screen mask only, by choice: the users API still returns the salary. A new user's salary is typed plainly.
+  * **Per-day salary is masked** (2026-12-08) in the list, the View dialog and the edit form: ₹ plus one star per digit of the whole rupees (₹1,250 → ₹****). The special password (console verify-password, so the 5-try lock applies) reveals every salary on the page until the admin leaves it or reloads (`admin/lib/salaryMask.ts`, `MaskedSalary.vue`). A screen mask only, by choice: the users API still returns the salary. A new user's salary is typed plainly.
+  * **Salary is whole rupees** (2026-12-08): the form drops anything typed after a decimal point (never joins it on), the API refuses decimals (`integer`), and the Users page, View dialog and Closing Stock's Per Day Salary show none (display only; the Closing Stock calculation is unchanged).
 * **Roles:** create, view, and switch the status (2026-11-23). Name edits and delete were offered and declined (2026-11-21).
   * The status is switched from the Status column and needs the special password.
   * Switching a role off locks its users out of the app: sign-in refuses them (403), and an open session ends on its next request (401, `EnsureAppSession` on every `auth:api` route). Switching it back on lets them in again; their own account status is untouched.
@@ -84,6 +85,19 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 * Everywhere a status shows (Users, Roles, Phone Book in both logins, Banks, Clients, Customer Touch, Customer Touch Mappings, Fitem Boxes, and the View dialogs): **Active** green (`bg-emerald-50 text-emerald-700`), **Inactive** red (`bg-red-50 text-red-600`, the Items page's "No"). New pages do the same.
 * The **Users page's Role filter leaves ADMIN out** (same rule as the form's Role list, `roleOffered`, plus the name).
 * **Every status filter starts on Active only** (2026-12-08), and Clear goes back to it: Users, Roles, Phone Book (both logins; the app's gained an "Active and inactive" choice), Head Employee Mappings (employee and head status), Items ("Active: Yes"), Customer Touch Mappings ("Active only" ticked). New pages do the same.
+
+## A filter's X shows everything (agreed 2026-12-08)
+
+* The X on a dropdown filter resets it to show all values: `BaseSelect` goes to the list's own "all" option (value `'all'` or `''`) or else empties it, and hides the X when there's nothing to reset. A sort or other non-"all" dropdown sets `clear-to` to its default.
+* Pages still open on their defaults (e.g. Active), and Clear still goes back to them.
+* Date X's are unchanged: each report keeps its own empty-date rule.
+
+## Every delete asks for a password (agreed 2026-12-08)
+
+* **App:** the signed-in user's **own login password**, sent as `current_password` in the DELETE body (`login.password`, `EnsureLoginPassword`; 5 wrong tries lock 5 minutes).
+* **Console:** the admin's **special password** (`special.password`).
+* One prompt replaces the old Delete pop-up: `useConfirmedDelete` (`lib/confirmDelete.ts`) with `SpecialPasswordDialog`.
+* A new delete route must carry its middleware (`DeletePasswordTest` fails otherwise). Not counted: removing a row on a form before Save, Transaction History's Hide, and column resets.
 
 ## Refresh shows a loader (agreed 2026-12-08)
 
@@ -149,7 +163,7 @@ The admin's second password is required for:
 
 * assigning or changing heads (head lists, cash heads, head users);
 * opening balance updates (below);
-* deleting a user (the button is commented out since 2026-12-08; the route still asks for it);
+* every delete in the console (users, items, customer touch, phone book contacts, cash head mappings; 2026-12-08). The app's deletes ask for the login password instead (below "Every delete asks for a password");
 * showing the masked per-day salaries on the Users page (2026-12-08);
 * switching a role on or off;
 * **every load of a company group page** (2026-12-02), in **both logins**: opening it from the menu (moving between company pages asks again), a refresh, every filter change, Refresh and Export. The password goes with that one request (`X-Special-Password`) and is never stored.

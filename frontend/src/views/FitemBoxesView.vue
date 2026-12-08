@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
+import { LOGIN_PASSWORD_PROMPT, useConfirmedDelete } from '@/lib/confirmDelete'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Search, Plus, Pencil, Trash2, X, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -11,7 +13,6 @@ import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
-import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import { fitemBoxesApi } from '@/lib/fitemBoxesApi'
 import { itemsApi } from '@/lib/itemsApi'
 import { ApiError } from '@/lib/api'
@@ -153,19 +154,15 @@ async function handleSubmit() {
   }
 }
 
-const deletingId = ref<number | null>(null)
-
-async function handleDelete(box: FitemBox) {
-  deletingId.value = box.box_id
-  try {
-    await fitemBoxesApi.remove(box.box_id)
+const deletion = useConfirmedDelete<FitemBox>({
+  run: async (row, password) => {
+    await fitemBoxesApi.remove(row.box_id, password)
     await loadData()
-  } catch (err) {
+  },
+  onError: (err) => {
     loadError.value = err instanceof ApiError ? err.message : 'Failed to delete fitem box.'
-  } finally {
-    deletingId.value = null
-  }
-}
+  },
+})
 </script>
 
 <template>
@@ -282,25 +279,30 @@ async function handleDelete(box: FitemBox) {
           >
             <Pencil class="h-4 w-4" />
           </button>
-          <ConfirmPopover
-            :message="`Delete ${(row as FitemBox).box_name}?`"
-            @confirm="handleDelete(row as FitemBox)"
+          <button
+            type="button"
+            class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            aria-label="Delete box"
+            @click="deletion.ask(row as FitemBox)"
           >
-            <template #default="{ toggle }">
-              <button
-                type="button"
-                class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                aria-label="Delete box"
-                :disabled="deletingId === (row as FitemBox).box_id"
-                @click="toggle"
-              >
-                <Trash2 class="h-4 w-4" />
-              </button>
-            </template>
-          </ConfirmPopover>
+            <Trash2 class="h-4 w-4" />
+          </button>
         </div>
       </template>
     </DataTable>
     </LoadingOverlay>
+
+    <SpecialPasswordDialog
+      v-if="deletion.target"
+      v-bind="LOGIN_PASSWORD_PROMPT"
+      title="Delete box"
+      :message="`Delete ${deletion.target.box_name}?`"
+      confirm-label="Delete"
+      destructive
+      :submitting="deletion.submitting"
+      :error="deletion.error"
+      @confirm="deletion.confirm"
+      @cancel="deletion.cancel"
+    />
   </div>
 </template>

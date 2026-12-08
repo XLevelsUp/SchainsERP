@@ -90,11 +90,11 @@ class ItemOrderTest extends TestCase
         UsersItemsMapping::create(['user_id' => $this->head->user_id, 'item_id' => $used->item_id, 'item_grams_total' => '5', 'item_purity_total' => '0', 'is_primary' => 1, 'added_at' => now()]);
         $this->signInToAdminConsoleAs($this->admin);
 
-        $this->deleteJson("/api/v1/admin/items/{$used->item_id}")->assertStatus(422)
+        $this->deleteJson("/api/v1/admin/items/{$used->item_id}", [], $this->withSpecialPassword())->assertStatus(422)
             ->assertJsonPath('message', "GOLD is still used (users' items), so it can't be deleted. Switch it off instead (Is Active = No).");
         $this->assertTrue(UsersItemsMapping::where('item_id', $used->item_id)->exists());
 
-        $this->deleteJson("/api/v1/admin/items/{$unused->item_id}")->assertOk();
+        $this->deleteJson("/api/v1/admin/items/{$unused->item_id}", [], $this->withSpecialPassword())->assertOk();
         $this->assertNull(Item::find($unused->item_id));
     }
 

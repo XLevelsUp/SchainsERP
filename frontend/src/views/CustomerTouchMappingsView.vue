@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
+import { LOGIN_PASSWORD_PROMPT, useConfirmedDelete } from '@/lib/confirmDelete'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RefreshCw, Pencil, Plus, Trash2, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -7,7 +9,6 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
-import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
@@ -315,27 +316,19 @@ async function saveEdit() {
 // Delete
 // ---------------------------------------------------------------------------
 
-const deletingId = ref<number | null>(null)
-
-async function handleDelete(row: CustomerTouchUserMapping) {
-  if (deletingId.value !== null) return
-  deletingId.value = row.id
-  const label = userLabelFor(row)
-  try {
-    await customerTouchMappingsApi.remove(row.id)
+const deletion = useConfirmedDelete<CustomerTouchUserMapping>({
+  run: async (row, password) => {
+    const label = userLabelFor(row)
+    await customerTouchMappingsApi.remove(row.id, password)
     mappings.value = mappings.value.filter((m) => m.id !== row.id)
     // Editing the row that just vanished would post to a dead id.
     if (editingId.value === row.id) closeEdit()
     toast.show(`Mapping for ${label} deleted.`, 'success')
-  } catch (err) {
-    toast.show(
-      err instanceof ApiError ? err.message : 'Failed to delete the mapping.',
-      'error',
-    )
-  } finally {
-    deletingId.value = null
-  }
-}
+  },
+  onError: (err) => {
+    toast.show(err instanceof ApiError ? err.message : 'Failed to delete the mapping.', 'error')
+  },
+})
 
 function clearFilters() {
   filters.user_id = null
@@ -509,22 +502,14 @@ onMounted(async () => {
           >
             <Pencil class="h-4 w-4" />
           </button>
-          <ConfirmPopover
-            :message="`Delete the mapping for ${userLabelFor(row)}? To keep it but switch it off, use the Active checkbox instead.`"
-            @confirm="handleDelete(row)"
+          <button
+            type="button"
+            class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            aria-label="Delete mapping"
+            @click="deletion.ask(row)"
           >
-            <template #default="{ toggle }">
-              <button
-                type="button"
-                class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                aria-label="Delete mapping"
-                :disabled="deletingId === row.id"
-                @click="toggle"
-              >
-                <Trash2 class="h-4 w-4" />
-              </button>
-            </template>
-          </ConfirmPopover>
+            <Trash2 class="h-4 w-4" />
+          </button>
         </div>
       </template>
     </DataTable>
@@ -534,5 +519,18 @@ onMounted(async () => {
       Delete removes the mapping permanently. To suspend a mapping without losing it, clear its
       Active checkbox instead.
     </p>
+
+    <SpecialPasswordDialog
+      v-if="deletion.target"
+      v-bind="LOGIN_PASSWORD_PROMPT"
+      title="Delete mapping"
+      :message="`Delete the mapping for ${userLabelFor(deletion.target)}? To keep it but switch it off, use the Active checkbox instead.`"
+      confirm-label="Delete"
+      destructive
+      :submitting="deletion.submitting"
+      :error="deletion.error"
+      @confirm="deletion.confirm"
+      @cancel="deletion.cancel"
+    />
   </div>
 </template>

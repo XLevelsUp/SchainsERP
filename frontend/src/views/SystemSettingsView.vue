@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
+import { LOGIN_PASSWORD_PROMPT, useConfirmedDelete } from '@/lib/confirmDelete'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RefreshCw, Plus, Pencil, Trash2, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -7,7 +9,6 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
-import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
@@ -211,23 +212,18 @@ async function saveForm() {
 // Delete
 // ---------------------------------------------------------------------------
 
-const deletingKey = ref<string | null>(null)
-
-async function handleDelete(row: SystemSetting) {
-  if (deletingKey.value !== null) return
-  deletingKey.value = row.setting_key
-  try {
-    await systemSettingsApi.remove(row.setting_key)
+const deletion = useConfirmedDelete<SystemSetting>({
+  run: async (row, password) => {
+    await systemSettingsApi.remove(row.setting_key, password)
     settings.value = settings.value.filter((s) => s.setting_key !== row.setting_key)
     forgetMetalItemIds()
     if (editingKey.value === row.setting_key) closeForm()
     toast.show(`Setting "${row.setting_key}" deleted.`, 'success')
-  } catch (err) {
+  },
+  onError: (err) => {
     toast.show(err instanceof ApiError ? err.message : 'Failed to delete the setting.', 'error')
-  } finally {
-    deletingKey.value = null
-  }
-}
+  },
+})
 
 onMounted(loadSettings)
 </script>
@@ -370,25 +366,30 @@ onMounted(loadSettings)
           >
             <Pencil class="h-4 w-4" />
           </button>
-          <ConfirmPopover
-            :message="`Delete the setting “${row.setting_key}”? Anything reading it falls back to its default.`"
-            @confirm="handleDelete(row)"
+          <button
+            type="button"
+            class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            aria-label="Delete setting"
+            @click="deletion.ask(row)"
           >
-            <template #default="{ toggle }">
-              <button
-                type="button"
-                class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                aria-label="Delete setting"
-                :disabled="deletingKey === row.setting_key"
-                @click="toggle"
-              >
-                <Trash2 class="h-4 w-4" />
-              </button>
-            </template>
-          </ConfirmPopover>
+            <Trash2 class="h-4 w-4" />
+          </button>
         </div>
       </template>
     </DataTable>
     </LoadingOverlay>
+
+    <SpecialPasswordDialog
+      v-if="deletion.target"
+      v-bind="LOGIN_PASSWORD_PROMPT"
+      title="Delete setting"
+      :message="`Delete the setting “${deletion.target.setting_key}”? Anything reading it falls back to its default.`"
+      confirm-label="Delete"
+      destructive
+      :submitting="deletion.submitting"
+      :error="deletion.error"
+      @confirm="deletion.confirm"
+      @cancel="deletion.cancel"
+    />
   </div>
 </template>

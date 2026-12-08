@@ -8,7 +8,7 @@ import { adminApi } from './adminApi'
 | Per-day salary is masked on the Users page (agreed 2026-12-08)
 |--------------------------------------------------------------------------
 | The Users list, the View dialog and the edit form show ₹ and one star per
-| digit of the whole rupees (₹1,250.00 → ₹****). The admin's special
+| digit of the whole rupees (₹1,250 → ₹****). The admin's special
 | password reveals every salary on the page until the page is left or
 | reloaded (UsersView calls forget() when it closes).
 |

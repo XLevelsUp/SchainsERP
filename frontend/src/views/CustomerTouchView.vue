@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
+import { LOGIN_PASSWORD_PROMPT, useConfirmedDelete } from '@/lib/confirmDelete'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Search, Plus, Pencil, Trash2, X, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -10,14 +12,18 @@ import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
-import ConfirmPopover from '@/components/ui/ConfirmPopover.vue'
 import { customerTouchApi as appCustomerTouchApi, type createCustomerTouchApi } from '@/lib/customerTouchApi'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/date'
 import type { CustomerTouch, CustomerTouchFormValues, DataTableColumn } from '@/types'
 
 // The admin console passes its own client (2026-11-24); the app uses its own.
-const props = defineProps<{ api?: ReturnType<typeof createCustomerTouchApi> }>()
+// It also passes its delete, which asks for the special password instead of
+// the login password.
+const props = defineProps<{
+  api?: ReturnType<typeof createCustomerTouchApi>
+  removeWithSpecialPassword?: (id: number, specialPassword: string) => Promise<unknown>
+}>()
 const customerTouchApi = props.api ?? appCustomerTouchApi
 
 const touches = ref<CustomerTouch[]>([])
@@ -105,19 +111,16 @@ async function handleSubmit() {
   }
 }
 
-const deletingId = ref<number | null>(null)
-
-async function handleDelete(touch: CustomerTouch) {
-  deletingId.value = touch.item_id
-  try {
-    await customerTouchApi.remove(touch.item_id)
+const deletion = useConfirmedDelete<CustomerTouch>({
+  run: async (row, password) => {
+    if (props.removeWithSpecialPassword) await props.removeWithSpecialPassword(row.item_id, password)
+    else await customerTouchApi.remove(row.item_id, password)
     await loadTouches()
-  } catch (err) {
+  },
+  onError: (err) => {
     loadError.value = err instanceof ApiError ? err.message : 'Failed to delete customer touch item.'
-  } finally {
-    deletingId.value = null
-  }
-}
+  },
+})
 </script>
 
 <template>
@@ -222,25 +225,30 @@ async function handleDelete(touch: CustomerTouch) {
           >
             <Pencil class="h-4 w-4" />
           </button>
-          <ConfirmPopover
-            :message="`Delete ${(row as CustomerTouch).item_name}?`"
-            @confirm="handleDelete(row as CustomerTouch)"
+          <button
+            type="button"
+            class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+            aria-label="Delete customer touch"
+            @click="deletion.ask(row as CustomerTouch)"
           >
-            <template #default="{ toggle }">
-              <button
-                type="button"
-                class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                aria-label="Delete customer touch"
-                :disabled="deletingId === (row as CustomerTouch).item_id"
-                @click="toggle"
-              >
-                <Trash2 class="h-4 w-4" />
-              </button>
-            </template>
-          </ConfirmPopover>
+            <Trash2 class="h-4 w-4" />
+          </button>
         </div>
       </template>
     </DataTable>
     </LoadingOverlay>
+
+    <SpecialPasswordDialog
+      v-if="deletion.target"
+      v-bind="removeWithSpecialPassword ? {} : LOGIN_PASSWORD_PROMPT"
+      title="Delete customer touch"
+      :message="`Delete ${deletion.target.item_name}?`"
+      confirm-label="Delete"
+      destructive
+      :submitting="deletion.submitting"
+      :error="deletion.error"
+      @confirm="deletion.confirm"
+      @cancel="deletion.cancel"
+    />
   </div>
 </template>

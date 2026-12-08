@@ -134,6 +134,7 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
         ->name('phone-book.update');
     Route::delete('phone-book/{phone_book}', [PhoneBookController::class, 'destroy'])
         ->whereNumber('phone_book')
+        ->middleware('special.password')
         ->name('phone-book.destroy');
 
     // Stock reports for every head (agreed 2026-11-24), read-only. Items OB &
@@ -201,7 +202,9 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
     Route::post('items', [ItemController::class, 'store'])->name('items.store');
     Route::get('items/{item}', [ItemController::class, 'show'])->whereNumber('item')->name('items.show');
     Route::match(['put', 'patch'], 'items/{item}', [ItemController::class, 'update'])->whereNumber('item')->name('items.update');
-    Route::delete('items/{item}', [ItemController::class, 'destroy'])->whereNumber('item')->name('items.destroy');
+    // Deleting needs the special password (2026-12-08), like every console delete.
+    Route::delete('items/{item}', [ItemController::class, 'destroy'])->whereNumber('item')
+        ->middleware('special.password')->name('items.destroy');
     Route::get('customer-touch', [CustomerTouchController::class, 'index'])->name('customer-touch.index');
     // Customer Touch is also managed from the console (2026-11-24); heads keep
     // theirs in the app.
@@ -211,5 +214,6 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
         ->name('customer-touch.update');
     Route::delete('customer-touch/{customer_touch}', [CustomerTouchController::class, 'destroy'])
         ->whereNumber('customer_touch')
+        ->middleware('special.password')
         ->name('customer-touch.destroy');
 });

@@ -39,6 +39,8 @@ import {
   makeEmptyUserForm,
   sameIds,
   userToForm,
+  wholeRupees,
+  wholeRupeesInput,
 } from '../../lib/userForm'
 import { profileForRole, roleOffered } from '../../lib/userFormProfiles'
 import { maskSalary, useSalaryReveal } from '../../lib/salaryMask'
@@ -601,9 +603,11 @@ function validate(): boolean {
   if (has('employee') && (form.alloy_value ?? '').trim() && !/^\d+(\.\d{1,3})?$/.test((form.alloy_value ?? '').trim())) {
     fieldErrors.alloy_value = 'Alloy value must be a number of 0 or more with up to 3 decimals.'
   }
+  // Enter submits without leaving the box.
+  if (form.per_day_salary) form.per_day_salary = wholeRupees(form.per_day_salary)
   if (has('salary') && form.per_day_salary) {
     const salary = Number(form.per_day_salary)
-    if (!Number.isFinite(salary) || salary < 0) fieldErrors.per_day_salary = 'Per day salary must be a positive amount.'
+    if (!Number.isInteger(salary) || salary < 0) fieldErrors.per_day_salary = 'Per day salary must be in whole rupees.'
   }
   if (has('report_password') && form.report_password && form.report_password.length < 4) {
     fieldErrors.report_password = 'Report password must be at least 4 characters.'
@@ -1175,10 +1179,12 @@ const errorFor = (prefix: string) =>
               id="user_per_day_salary"
               v-model="form.per_day_salary"
               label="Per day salary (₹)"
-              type="number"
-              step="0.01"
+              type="text"
+              inputmode="numeric"
+              :sanitize="wholeRupeesInput"
+              @blur="form.per_day_salary = wholeRupees(form.per_day_salary ?? '')"
               :disabled="!form.is_salary_person"
-              :placeholder="form.is_salary_person ? '0.00' : 'Not a salary person'"
+              :placeholder="form.is_salary_person ? '0' : 'Not a salary person'"
               :error="fieldErrors.per_day_salary"
             />
           </template>

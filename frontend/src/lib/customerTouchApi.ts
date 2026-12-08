@@ -1,4 +1,5 @@
 import { api as appApi, type ApiClient, type ApiResponse } from './api'
+import { deleteBody } from './confirmDelete'
 import type { CustomerTouch, CustomerTouchFormValues } from '@/types'
 
 const RESOURCE = '/customer-touch'
@@ -18,7 +19,8 @@ export function createCustomerTouchApi(api: ApiClient) {
     update: (id: number, payload: Partial<CustomerTouchFormValues>) =>
       api.put<ApiResponse<CustomerTouch>>(`${RESOURCE}/${id}`, payload).then((r) => r.data),
 
-    remove: (id: number) => api.delete<ApiResponse<null>>(`${RESOURCE}/${id}`),
+    remove: (id: number, currentPassword?: string) =>
+      api.delete<ApiResponse<null>>(`${RESOURCE}/${id}`, deleteBody(currentPassword)),
   }
 }
 

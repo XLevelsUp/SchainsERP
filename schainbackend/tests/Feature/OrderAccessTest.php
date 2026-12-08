@@ -144,11 +144,13 @@ class OrderAccessTest extends TestCase
     {
         $theirs = OrderDetail::where('customer_id', $this->customerB->user_id)->firstOrFail();
 
+        // The password passes, so the 403 is the ownership rule's.
+        $this->customerA->update(['password_hash' => \Illuminate\Support\Facades\Hash::make('pass-1234')]);
         $this->signInAs($this->customerA);
 
         $this->getJson("/api/v1/orders/{$theirs->order_id}")->assertStatus(403);
         $this->putJson("/api/v1/orders/{$theirs->order_id}", ['status' => 'CANCELLED'])->assertStatus(403);
-        $this->deleteJson("/api/v1/orders/{$theirs->order_id}")->assertStatus(403);
+        $this->deleteJson("/api/v1/orders/{$theirs->order_id}", ['current_password' => 'pass-1234'])->assertStatus(403);
         $this->assertDatabaseHas('order_details', ['order_id' => $theirs->order_id, 'status' => 'PENDING']);
     }
 

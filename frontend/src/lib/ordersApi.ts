@@ -1,4 +1,5 @@
 import { api, type ApiResponse } from './api'
+import { deleteBody } from './confirmDelete'
 import type {
   ApiPagination,
   Order,
@@ -39,6 +40,6 @@ export const ordersApi = {
   update: (orderId: number, payload: OrderUpdate) =>
     api.put<ApiResponse<Order>>(`${RESOURCE}/${orderId}`, payload).then((r) => r.data),
 
-  remove: (orderId: number) =>
-    api.delete<ApiResponse<null>>(`${RESOURCE}/${orderId}`).then((r) => r.data),
+  remove: (orderId: number, currentPassword: string) =>
+    api.delete<ApiResponse<null>>(`${RESOURCE}/${orderId}`, deleteBody(currentPassword)).then((r) => r.data),
 }

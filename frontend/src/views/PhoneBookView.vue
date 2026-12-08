@@ -185,7 +185,7 @@ onMounted(() => {
           size="sm"
           :options="statusOptions"
         />
-        <BaseSelect v-model="filters.sort" label="Sort by" size="sm" :options="sortOptions" />
+        <BaseSelect v-model="filters.sort" clear-to="name" label="Sort by" size="sm" :options="sortOptions" />
       </div>
 
       <div class="mt-4 flex justify-end">

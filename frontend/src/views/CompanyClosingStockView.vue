@@ -20,6 +20,7 @@ import {
   gold,
   itemSettingError,
   money,
+  rupees,
   nil,
   perGramPriceError,
   totalFormula,
@@ -300,7 +301,7 @@ onMounted(() => run({ kind: 'load' }))
               <tr>
                 <th scope="row" class="px-3 py-2 text-left font-medium text-slate-700">Per Day Salary</th>
                 <td class="px-3 py-2 tabular-nums" data-testid="cs-salary">
-                  {{ money(r.closing.per_day_salary) }}
+                  {{ rupees(r.closing.per_day_salary) }}
                   <Info class="ml-1 inline h-4 w-4 text-slate-300" aria-label="Salary (coming soon)" />
                 </td>
               </tr>

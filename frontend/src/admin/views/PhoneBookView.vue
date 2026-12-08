@@ -360,6 +360,7 @@ const viewing = ref<PhoneBookContact | null>(null)
 //   if (deletingId.value !== null) return
 //   deletingId.value = contact.id
 //   try {
+//     // Needs the special password since 2026-12-08 (useConfirmedDelete).
 //     await phoneBookApi.remove(contact.id)
 //     contacts.value = contacts.value.filter((c) => c.id !== contact.id)
 //     setSelected(contact.id, false)

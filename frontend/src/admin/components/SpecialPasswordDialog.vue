@@ -7,7 +7,8 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 
 /*
 | Confirms a one-click sensitive change (e.g. deleting a user) with the
-| admin's special password. Changes made through a form (assigning heads)
+| admin's special password. App deletes use it too, asking for the user's
+| login password (LOGIN_PASSWORD_PROMPT, lib/confirmDelete.ts). Changes made through a form (assigning heads)
 | ask for it in the form instead, so there's never a modal on a modal.
 |
 | The parent runs the change on `confirm` and passes back `error` (e.g. the
@@ -21,8 +22,19 @@ const props = withDefaults(
     destructive?: boolean
     submitting?: boolean
     error?: string
+    label?: string
+    inputId?: string
+    emptyMessage?: string
   }>(),
-  { confirmLabel: 'Confirm', destructive: false, submitting: false, error: '' },
+  {
+    confirmLabel: 'Confirm',
+    destructive: false,
+    submitting: false,
+    error: '',
+    label: 'Special password',
+    inputId: 'special_password_confirm',
+    emptyMessage: 'Enter your special password.',
+  },
 )
 
 const emit = defineEmits<{ confirm: [specialPassword: string]; cancel: [] }>()
@@ -43,7 +55,7 @@ function submit() {
   if (props.submitting) return
   localError.value = ''
   if (!password.value) {
-    localError.value = 'Enter your special password.'
+    localError.value = props.emptyMessage
     return
   }
   emit('confirm', password.value)
@@ -63,9 +75,9 @@ function cancel() {
         <p class="text-sm text-slate-700">{{ message }}</p>
       </div>
       <BaseInput
-        id="special_password_confirm"
+        :id="inputId"
         v-model="password"
-        label="Special password"
+        :label="label"
         secret
         required
         :error="localError || error"

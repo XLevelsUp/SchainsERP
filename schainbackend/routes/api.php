@@ -73,25 +73,30 @@ Route::prefix('v1')->group(function () {
         Route::post('user-details', [UserDetailController::class, 'store'])
             ->middleware(['act.as.head', 'quick.add.customer'])
             ->name('user-details.store');
+        // Every delete in the app asks for the user's login password again
+        // (login.password, 2026-12-08). Column resets aren't deletes of data.
         Route::middleware('head.only')->group(function () use ($adminResources) {
             // Changed only in the admin console (routes/admin.php).
             // Items too (2026-11-24): the Items page is in the console only.
             $adminOwned = ['user-details', 'roles', 'items', 'head-employee-mappings', 'cash-head-employee-mappings'];
             foreach ($adminResources as $name => $controller) {
                 if (!in_array($name, $adminOwned, true)) {
-                    Route::apiResource($name, $controller)->except(['index', 'show']);
+                    Route::apiResource($name, $controller)->except(['index', 'show'])
+                        ->middlewareFor('destroy', 'login.password');
                 }
             }
 
             Route::post('customer-touch-user-mappings', [CustomerTouchUserMappingController::class, 'store']);
             Route::put('customer-touch-user-mappings/{id}', [CustomerTouchUserMappingController::class, 'update']);
             Route::patch('customer-touch-user-mappings/{id}', [CustomerTouchUserMappingController::class, 'update']);
-            Route::delete('customer-touch-user-mappings/{id}', [CustomerTouchUserMappingController::class, 'destroy']);
+            Route::delete('customer-touch-user-mappings/{id}', [CustomerTouchUserMappingController::class, 'destroy'])
+                ->middleware('login.password');
         });
 
         // Creating an order needs the "Create order shown" permission
         // (EnsureUserPermission, 2026-11-21); listing and editing don't.
-        Route::apiResource('orders', \App\Http\Controllers\Api\OrderController::class)->except(['store']);
+        Route::apiResource('orders', \App\Http\Controllers\Api\OrderController::class)->except(['store'])
+            ->middlewareFor('destroy', 'login.password');
         Route::post('orders', [\App\Http\Controllers\Api\OrderController::class, 'store'])
             ->middleware('user.permission:is_create_order_shown')
             ->name('orders.store');
@@ -142,14 +147,18 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('cash-categories', CashCategoryController::class)->only(['index', 'show']);
         Route::apiResource('bank-details', BankDetailController::class)->only(['index', 'show']);
         Route::middleware('head.only')->group(function () {
-            Route::apiResource('cash-categories', CashCategoryController::class)->except(['index', 'show']);
-            Route::apiResource('bank-details', BankDetailController::class)->except(['index', 'show']);
+            Route::apiResource('cash-categories', CashCategoryController::class)->except(['index', 'show'])
+                ->middlewareFor('destroy', 'login.password');
+            Route::apiResource('bank-details', BankDetailController::class)->except(['index', 'show'])
+                ->middlewareFor('destroy', 'login.password');
         });
         Route::apiResource('phone-book', PhoneBookController::class)->only(['index', 'show'])
             ->middleware('user.permission:is_phone_book_need_shown');
         Route::post('cash-txn-details/{id}/images', [CashTxnDetailController::class, 'addImages'])->middleware('act.as.head');
-        Route::delete('cash-txn-images/{imageId}', [CashTxnDetailController::class, 'deleteImage'])->middleware('act.as.head');
-        Route::apiResource('reminders', ReminderController::class);
+        Route::delete('cash-txn-images/{imageId}', [CashTxnDetailController::class, 'deleteImage'])
+            ->middleware(['act.as.head', 'login.password']);
+        Route::apiResource('reminders', ReminderController::class)
+            ->middlewareFor('destroy', 'login.password');
 
         // Entering cash and gold values: heads, or users with the "can act as
         // head" permission (EnsureCanActAsHead).
@@ -171,7 +180,8 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('settings', \App\Http\Controllers\Api\SystemSettingController::class)
             ->except(['index', 'show'])
             ->parameters(['settings' => 'key'])
-            ->middleware('head.only');
+            ->middleware('head.only')
+            ->middlewareFor('destroy', 'login.password');
 
         // System Audit Logs: heads only (checked in the controller). Admin
         // console actions appear here too (module ADMIN).
