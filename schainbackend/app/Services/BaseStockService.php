@@ -8,6 +8,17 @@ use App\Models\UsersItemsMapping;
 abstract class BaseStockService
 {
     /**
+     * Whether a party carries an entry's wastage on their own grams balance.
+     * A HEAD does not; everyone else does. Checked by role name, because role
+     * ids differ between databases (the old `role_id != 1` check treated
+     * CUSTOMER as the head).
+     */
+    protected function carriesWastage(UserDetail $user): bool
+    {
+        return strtoupper(trim((string) optional($user->role)->role)) !== 'HEAD';
+    }
+
+    /**
      * Perform BCMath addition with 4 decimal places.
      */
     protected function add($a, $b): string

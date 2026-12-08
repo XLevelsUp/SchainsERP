@@ -72,10 +72,10 @@ class StockOutService extends BaseStockService
                 // calculate grams changes based on roles (head does not add wastage to their balance)
                 $givenbygrams = $giventograms = $grams;
                 if ($wasteTotal) {
-                    if ($givenBy->role_id != 1) { // Assuming role_id 1 is HEAD/Admin
+                    if ($this->carriesWastage($givenBy)) {
                         $givenbygrams = $this->add($grams, $wasteValue);
                     }
-                    if ($givenTo->role_id != 1) {
+                    if ($this->carriesWastage($givenTo)) {
                         $giventograms = $this->add($grams, $wasteValue);
                     }
                 }

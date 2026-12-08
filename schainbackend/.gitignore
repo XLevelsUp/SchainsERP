@@ -1,8 +1,8 @@
 /node_modules
 /vendor
 .env
-.env.backup
-.env.production
+.env.*
+!.env.example
 .phpunit.result.cache
 /public/build
 /public/hot

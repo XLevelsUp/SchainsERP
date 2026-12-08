@@ -35,39 +35,39 @@ full history.
 
 # 🔴 Now
 
-## 1. Wastage is added to the wrong person's balance  `#21`
+## 1. Past Stock In / Stock Out entries with wastage moved the wrong grams
 
-**Where:** `app/Services/StockInService.php:72` and `:75`,
-`app/Services/StockOutService.php:75` and `:78`
+*The code was fixed on 2026-12-08 (history in `PENDING_WORK.md`): new
+entries use the HEAD role by name.*
 
-**The code:**
+Every Stock In and Stock Out saved before the fix with a wastage
+(`waste_total` ≠ 0) used `role_id != 1` as "not a head", and role 1 is
+CUSTOMER. So on those entries:
 
-```php
-if ($givenBy->role_id != 1) { // Assuming role_id 1 is HEAD/Admin
-    $givenbygrams = $this->add($grams, $wasteValue);
-}
-```
+- a **HEAD** party's grams moved by grams + wastage (should be grams only);
+- a **CUSTOMER** party's grams moved by grams only (should include the
+  wastage);
+- other roles were right. Purity was always right.
 
-**The problem:** that comment is wrong. In `RoleSeeder`, **role 1 is
-`CUSTOMER`**. HEAD is **role 3** — and `UserDetailSeeder` creates `head_admin`
-with `role_id = 3`.
+**Still to do:** count the affected rows on Aiven (`stock_details` and
+`stock_in_details` with `type = 'NORMAL'`, `waste_total` ≠ 0, and a HEAD or
+CUSTOMER party), then decide whether to correct the stored grams balances.
+Correcting changes stored balances, so it's the user's call.
 
-The rule is meant to be *"a head does not carry wastage on their own balance."*
-What actually happens is the reverse:
+---
 
-| User | Intended | Actual |
-|---|---|---|
-| HEAD (role 3) | no wastage added | **wastage added** |
-| CUSTOMER (role 1) | wastage added | **no wastage added** |
+## 2. The old Render database password is in git history
 
-**Why it matters:** every Stock In and Stock Out carrying a wastage value
-writes the wastage onto the wrong party. These are gold balances, and the error
-compounds with every transaction. This is the most serious open item.
+`schainbackend/.env.before-render-switch` was committed on 2026-09-09 and
+2026-10-15. Its `DB_HOST` line holds the old Render PostgreSQL password,
+host and database, and on 2026-12-08 that database still answered on port
+5432 from the internet. The file was taken out of git and `.env.*` is now
+ignored, but **it stays in the history**.
 
-**Fix:** compare against the role that actually means head. Either check
-`$user->role->role === 'HEAD'` (the approach `ReportController::getLiveMetalBalance`
-already uses correctly) or fix the constant to 3. Please don't leave a bare
-integer with a comment — that is what caused this.
+**Still to do (not code):** change that database's password in Render, or
+delete the database if nothing uses it any more (the app uses Aiven).
+Removing the file from history would need a history rewrite and a force
+push; changing the password is what actually closes it.
 
 ---
 
@@ -205,8 +205,8 @@ each. `RoleSeeder` defines only `1 CUSTOMER · 2 EMPLOYEE · 3 HEAD ·
 
 Please add it as a new role rather than reusing PURCHASE — they are
 different things in the old system, and overloading one would make the
-numbering confusion in [§1](#1-wastage-is-added-to-the-wrong-persons-balance--21)
-worse. The frontend matches on the role **name**, so it will pick INVEST up
+role-numbering confusion worse (it caused the wastage bug fixed on
+2026-12-08). The frontend matches on the role **name**, so it will pick INVEST up
 automatically the moment the seeder runs; nothing needs coordinating.
 
 **b. `REPLY OUT` / `REPLY IN` have no endpoint.** Two buttons on the old
@@ -563,8 +563,7 @@ correct the doc, since both teams build from it:
 - **Roles:** §1 says role 4 is RETAILER, but `RoleSeeder` calls it
   PURCHASE. PR #52's comments confirm PURCHASE is the retailer role, so the
   doc should use that name, and refer to roles by name rather than number.
-  Bare numbers are the trap behind [§1](#1-wastage-is-added-to-the-wrong-persons-balance--21)
-  of this file.
+  Bare numbers were the trap behind the wastage bug fixed on 2026-12-08.
 - **Daywise Grand** is described as a daily cash overview. It's a stock
   grams/purity report ([§19](#19-daywise-grand-customer-matches-retailer-tags-not-the-customer)).
 

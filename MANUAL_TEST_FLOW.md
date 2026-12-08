@@ -49,7 +49,7 @@ costs you time and tells us nothing new.
 
 | What you'll see | Why |
 |---|---|
-| **Wastage lands on the wrong party** | Backend gates the wastage adjustment on `role_id != 1`, but role 1 is CUSTOMER, not HEAD. Any transaction with wastage > 0 credits it to the wrong side. **Biggest open bug.** |
+| Old Stock In / Out entries with wastage show odd grams for a head or customer | Fixed for new entries on 2026-12-08; entries saved before that keep the wrong grams until a correction is decided |
 | Metal Live "As of date + time" → 500 | That query branch is invalid on PostgreSQL |
 | `Reply Out`, `Reply In` greyed out | No backend endpoint exists |
 | `Assign to Employee`, `Employee Deliver` greyed out | No backend endpoint exists |

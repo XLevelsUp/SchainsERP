@@ -19,9 +19,42 @@ fixed, struck through, with what changed — this file is the record.
 > When a backend item is fixed: strike it through here with the evidence, and
 > delete it from `BACKEND_TODO.md`.
 
-**Last updated:** 2026-11-23
+**Last updated:** 2026-12-08
 **Backend baseline:** `982afd78` (PR #53) plus our own uncommitted backend
 fixes below. Since 2026-11-06 we own the backend too.
+
+> The page-by-page work from 2026-11-25 to 2026-12-07 (company group pages,
+> Wastage reports, admin hierarchy) is recorded in
+> `.claude/rules/schainserp-product.md`, not here.
+
+### ~~Wastage moved the wrong party's grams~~ — fixed (2026-12-08)
+
+- **Bug** (old `BACKEND_TODO.md` §1, ask #21): `StockInService` and
+  `StockOutService` treated `role_id != 1` as "not a head", but role 1 is
+  CUSTOMER. On every entry with a wastage, a HEAD's grams moved by
+  grams + wastage and a CUSTOMER's by grams only, the reverse of the rule
+  ("a head does not carry wastage on their own balance"). Purity was right.
+- **Fix:** `BaseStockService::carriesWastage()` checks the HEAD role by
+  name, as `AutoEntryService` already did. The rule itself is unchanged.
+- **Not corrected:** entries saved before the fix keep their balances.
+  Counting them on Aiven and deciding on a correction is
+  `BACKEND_TODO.md` §1.
+- **Tests:** new `StockWastageBalanceTest` (3 tests, roles in RoleSeeder's
+  order). It fails on the old code (head 945 g instead of 950) and passes
+  now. Backend 210/210.
+- **Not checked against PostgreSQL:** this laptop has no Aiven credentials
+  yet. The change has no SQL in it.
+
+### Secrets taken out of the repository (2026-12-08)
+
+- `schainbackend/.env.before-render-switch` held the old Render database's
+  password (inside its `DB_HOST` line), and that database still accepts
+  connections. Removed from git (the local copy is kept, untracked), and
+  `schainbackend/.gitignore` now ignores `.env.*` except `.env.example`.
+  It stays in history: the password must be changed in Render
+  (`BACKEND_TODO.md` §2).
+- `frontend/.env.e2e.example` is blank again (it held the admin and
+  `head_admin` logins, as the 2026-11-21 checkpoint noted).
 
 ### Admin console — EMPLOYEE user form (2026-11-25)
 
@@ -2712,6 +2745,11 @@ the head check will not recognise.
     to `role_id => 3`, so the one seeded, loginable HEAD account now
     satisfies the check it never used to — the head-adjustment path in Auto
     Entry is testable for the first time.
+
+    **✅ FIXED 2026-12-08 — the Stock In / Stock Out half.** ~~`StockInService`
+    and `StockOutService` gated wastage on `role_id != 1`.~~ Both now use
+    `BaseStockService::carriesWastage()` (HEAD by role name). Entries saved
+    before the fix are not corrected (`BACKEND_TODO.md` §1).
 
 ### One Day Action report (PR #37 — `GET /report/one-day-action`)
 
