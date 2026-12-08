@@ -24,7 +24,7 @@ import UserFormCard from '../components/users/UserFormCard.vue'
 import UserViewDialog from '../components/users/UserViewDialog.vue'
 import { adminApiWithSpecialPassword } from '../lib/adminApi'
 import { customerTouchApi, itemsApi, rolesApi, userDetailsApi } from '../lib/resources'
-import { userFormProfilesApi } from '../lib/userFormProfiles'
+import { roleOffered, userFormProfilesApi } from '../lib/userFormProfiles'
 
 /*
 |--------------------------------------------------------------------------
@@ -117,9 +117,14 @@ const filters = ref({
   status: 'active' as StatusFilter,
 })
 
+// No ADMIN in the role filter (2026-12-08): nobody can be given it, so the
+// same rule as the form's Role list (roleOffered), plus the name in case the
+// profile catalog didn't load.
 const roleFilterOptions = computed(() => [
   { value: '', label: 'All roles' },
-  ...roles.value.map((r) => ({ value: String(r.id), label: r.role })),
+  ...roles.value
+    .filter((r) => roleOffered(catalog.value, r.id, null) && r.role.trim().toUpperCase() !== 'ADMIN')
+    .map((r) => ({ value: String(r.id), label: r.role })),
 ])
 const salaryOptions: { value: YesNoAll; label: string }[] = [
   { value: 'all', label: 'Salary: all' },
@@ -366,7 +371,7 @@ async function handleDelete(specialPassword: string) {
                 <button
                   type="button"
                   class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium disabled:opacity-50"
-                  :class="row.is_active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                  :class="row.is_active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-red-50 text-red-600 hover:bg-red-100'"
                   :disabled="togglingId === row.id"
                   :title="row.is_active ? 'Click to deactivate' : 'Click to activate'"
                   @click="toggle"

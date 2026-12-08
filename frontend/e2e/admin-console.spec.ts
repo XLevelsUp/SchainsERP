@@ -46,6 +46,13 @@ test.describe('signed in', () => {
     await expect(page.getByPlaceholder('User name…')).toBeVisible()
     await expect(page.getByText(/Showing \d+–\d+ of \d+ users|No users/)).toBeVisible()
     await shot(page, testInfo, 'admin-users-list')
+
+    // The role filter leaves ADMIN out (2026-12-08); the other roles are there.
+    await page.getByRole('button', { name: /All roles/ }).click()
+    const roleOptions = page.getByRole('listbox').getByRole('option')
+    await expect(roleOptions.filter({ hasText: /^\s*HEAD\s*$/ })).toHaveCount(1)
+    await expect(roleOptions.filter({ hasText: /^\s*ADMIN\s*$/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
   })
 
   test('the user form follows the role (HEAD) and never offers ADMIN', async ({ page }, testInfo) => {
@@ -246,8 +253,8 @@ test.describe('signed in', () => {
     await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible()
   })
 
-  // Read-only: the modal is opened, checked and closed without saving.
-  test('the Phone Book lists contacts and opens its modal', async ({ page }, testInfo) => {
+  // Read-only: the View modal is opened and closed.
+  test('the Phone Book lists contacts, with View only', async ({ page }, testInfo) => {
     await signInToAdminConsole(page)
     await page.getByRole('link', { name: 'Phone Book' }).click()
     await expect(page.getByRole('heading', { name: 'Phone Book', exact: true })).toBeVisible()
@@ -263,30 +270,16 @@ test.describe('signed in', () => {
     await expect(page.getByRole('link', { name: /^WhatsApp / }).first()).toHaveAttribute('href', /^https:\/\/wa\.me\/91\d{10}$/)
     await shot(page, testInfo, 'admin-phone-book')
 
-    // The modal: Name, Phone no, Role, Active; checks before sending.
-    await page.getByRole('button', { name: 'New contact' }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('New contact')).toBeVisible()
-    await expect(dialog.locator('#pb_active')).toBeChecked()
-    const phone = dialog.locator('#pb_phone')
-    await phone.fill('99a42 17')
-    await expect(phone).toHaveValue('994217')
-    await dialog.getByRole('button', { name: 'Save' }).click()
-    await expect(dialog.getByText('Name is required.')).toBeVisible()
-    await expect(dialog.getByText('Phone number must be exactly 10 digits.')).toBeVisible()
-    await expect(dialog.getByText('Role is required.')).toBeVisible()
-    await shot(page, testInfo, 'admin-phone-book-modal')
-    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
-    await expect(dialog).toBeHidden()
-
-    // Edit and Delete are commented out (2026-12-08): rows offer WhatsApp and
-    // View only, and the View modal has no Edit button.
+    // New contact, Edit and Delete are commented out (2026-12-08): rows offer
+    // WhatsApp and View only, and the View modal has no Edit button.
+    await expect(page.getByRole('button', { name: 'New contact' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Edit / })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /^Delete / })).toHaveCount(0)
     await page.getByRole('button', { name: /^View / }).first().click()
     const viewDialog = page.getByRole('dialog')
     await expect(viewDialog.getByText('From a user')).toBeVisible()
     await expect(viewDialog.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
+    await shot(page, testInfo, 'admin-phone-book-view')
     await viewDialog.getByRole('button', { name: 'Close', exact: true }).last().click()
     await expect(viewDialog).toBeHidden()
   })

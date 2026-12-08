@@ -198,7 +198,7 @@ async function handleDelete(touch: CustomerTouch) {
       <template #is_active="{ value }">
         <span
           class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium"
-          :class="value ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'"
+          :class="value ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'"
         >
           {{ value ? 'Active' : 'Inactive' }}
         </span>

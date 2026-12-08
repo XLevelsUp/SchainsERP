@@ -8,8 +8,7 @@ import {
   Download,
   Eye,
   MessageCircle,
-  // Pencil, Trash2: Edit and Delete are commented out (2026-12-08), see below.
-  Plus,
+  // Pencil, Trash2, Plus: Edit, Delete and New contact are commented out (2026-12-08), see below.
   RefreshCw,
   UserRound,
   X,
@@ -54,6 +53,12 @@ import { phoneBookApi, rolesApi } from '../lib/resources'
 | openEdit / handleDelete here, the two row buttons and the View modal's
 | Edit button in the template, and the Pencil / Trash2 imports. The backend
 | routes (PUT / DELETE /admin/phone-book/{id}) are still in place.
+|
+| New contact is hidden the same way (2026-12-08): uncomment openCreate, the
+| header's New contact button and the Plus import. The create / edit modal
+| below is kept as it is, so nothing else needs restoring; POST
+| /admin/phone-book is unchanged. New users still reach the phone book
+| through PhoneBookSync.
 |--------------------------------------------------------------------------
 */
 
@@ -288,11 +293,12 @@ function clearErrors() {
   formError.value = ''
 }
 
-function openCreate() {
-  Object.assign(form, { name: '', phone_no: '', role_id: null, is_active: true })
-  clearErrors()
-  formTarget.value = { id: null }
-}
+// New contact is hidden (2026-12-08); see the note at the top.
+// function openCreate() {
+//   Object.assign(form, { name: '', phone_no: '', role_id: null, is_active: true })
+//   clearErrors()
+//   formTarget.value = { id: null }
+// }
 
 // Edit is commented out (2026-12-08); see the note at the top.
 // function openEdit(contact: PhoneBookContact) {
@@ -386,7 +392,9 @@ const viewing = ref<PhoneBookContact | null>(null)
         <BaseButton variant="secondary" class="shrink-0" :icon="RefreshCw" :loading="isLoading" @click="refresh">
           Refresh
         </BaseButton>
+        <!-- New contact is hidden (2026-12-08); see the note at the top of the script.
         <BaseButton class="shrink-0 whitespace-nowrap" :icon="Plus" @click="openCreate">New contact</BaseButton>
+        -->
       </template>
     </PageHeader>
 
@@ -425,7 +433,7 @@ const viewing = ref<PhoneBookContact | null>(null)
         :columns="columns"
         :rows="pageRows"
         size="sm"
-        :empty-message="isFiltered ? 'No contacts match these filters.' : 'No contacts yet. Add the first one.'"
+        :empty-message="isFiltered ? 'No contacts match these filters.' : 'No contacts yet.'"
       >
         <template #header-selected>
           <input
@@ -498,7 +506,7 @@ const viewing = ref<PhoneBookContact | null>(null)
               <button
                 type="button"
                 class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium disabled:opacity-50"
-                :class="row.is_active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                :class="row.is_active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-red-50 text-red-600 hover:bg-red-100'"
                 :disabled="togglingId === row.id"
                 :title="row.is_active ? 'Click to deactivate' : 'Click to activate'"
                 @click="toggle"
@@ -666,7 +674,14 @@ const viewing = ref<PhoneBookContact | null>(null)
         <dt class="text-slate-500">Role</dt>
         <dd class="text-slate-900">{{ roleName(viewing) }}</dd>
         <dt class="text-slate-500">Status</dt>
-        <dd class="text-slate-900">{{ viewing.is_active ? 'Active' : 'Inactive' }}</dd>
+        <dd>
+          <span
+            class="inline-flex rounded px-1.5 py-0.5 text-xs font-medium"
+            :class="viewing.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'"
+          >
+            {{ viewing.is_active ? 'Active' : 'Inactive' }}
+          </span>
+        </dd>
         <dt class="text-slate-500">From a user</dt>
         <dd class="text-slate-900">{{ viewing.user_id ? 'Yes' : 'No — added here' }}</dd>
         <dt class="text-slate-500">Added</dt>

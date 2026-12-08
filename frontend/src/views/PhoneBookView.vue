@@ -222,7 +222,7 @@ onMounted(() => {
       <template #is_active="{ row }">
         <span
           class="inline-flex rounded px-1.5 py-0.5 text-xs font-semibold"
-          :class="row.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'"
+          :class="row.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'"
         >
           {{ row.is_active ? 'Active' : 'Inactive' }}
         </span>

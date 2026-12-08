@@ -27,6 +27,20 @@ fixes below. Since 2026-11-06 we own the backend too.
 > Wastage reports, admin hierarchy) is recorded in
 > `.claude/rules/schainserp-product.md`, not here.
 
+### Phone Book New contact hidden; Inactive badges red; no ADMIN in the Users role filter (2026-12-08)
+
+- **Phone Book (console):** New contact commented out like Edit / Delete
+  (button, `openCreate`, `Plus`); the modal code stays for when it comes
+  back. Empty message is now "No contacts yet." Backend unchanged.
+- **Inactive = red badge** on every status: the table badges of Users,
+  Roles, both Phone Books, Banks, Clients, Customer Touch and Fitem Boxes;
+  Customer Touch Mappings' tick box label; the Users / Roles / Phone Book
+  View dialogs (were plain text). Same red as the Items page's "No".
+- **Users role filter:** ADMIN left out (`roleOffered` + name).
+- **Tests:** Vitest 101/101, vue-tsc and build clean. Playwright updated
+  (Users: ADMIN not in the role filter; Phone Book: no New contact), not
+  run: no Aiven credentials yet.
+
 ### Phone Book Edit / Delete commented out; Refresh shows a loader (2026-12-08)
 
 - **Phone Book (console):** Edit (row button and the View modal's button)

@@ -479,9 +479,15 @@ onMounted(async () => {
         <BaseCheckbox
           :model-value="row.is_active"
           :disabled="isSavingRow(row.id)"
-          :label="row.is_active ? 'Active' : 'Inactive'"
           @update:model-value="toggleActive(row)"
-        />
+        >
+          <span
+            class="inline-flex rounded px-1.5 py-0.5 text-xs font-medium"
+            :class="row.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'"
+          >
+            {{ row.is_active ? 'Active' : 'Inactive' }}
+          </span>
+        </BaseCheckbox>
       </template>
       <template #updated_at="{ row }">
         <span class="whitespace-nowrap text-slate-500">{{ formatDateTime(row.updated_at) }}</span>

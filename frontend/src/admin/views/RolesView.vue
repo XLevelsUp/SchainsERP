@@ -311,7 +311,7 @@ const viewing = ref<Role | null>(null)
           :class="
             isRoleActive(row)
               ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              : 'bg-red-50 text-red-600 hover:bg-red-100'
           "
           :disabled="isChangingStatus && statusTarget?.id === row.id"
           :title="isRoleActive(row) ? 'Click to deactivate' : 'Click to activate'"
@@ -344,7 +344,14 @@ const viewing = ref<Role | null>(null)
         <dt class="text-slate-500">Role</dt>
         <dd class="font-medium text-slate-900">{{ viewing.role }}</dd>
         <dt class="text-slate-500">Status</dt>
-        <dd class="text-slate-900">{{ isRoleActive(viewing) ? 'Active' : 'Inactive' }}</dd>
+        <dd>
+          <span
+            class="inline-flex rounded px-1.5 py-0.5 text-xs font-medium"
+            :class="isRoleActive(viewing) ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'"
+          >
+            {{ isRoleActive(viewing) ? 'Active' : 'Inactive' }}
+          </span>
+        </dd>
         <dt class="text-slate-500">Added</dt>
         <dd class="text-slate-900">{{ formatDateTime(viewing.added_at) }}</dd>
         <dt class="text-slate-500">ID</dt>

@@ -33,7 +33,7 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 * **Phone Book** (2026-11-24): its own `phone_book` table (name, phone, role, active), not the users table.
   * Every user was copied in once (the migration), and each user the console creates is added (`PhoneBookSync`; a number already there is linked, not duplicated).
   * Editing or deleting a contact never changes a user. `user_id` only links a contact to its user, for the picture.
-  * **Edit and Delete are commented out in the console** (2026-12-08, "we will use if needed later"): rows offer WhatsApp, View and the Active switch; New contact stays. The code is kept as comments in `admin/views/PhoneBookView.vue`, and the backend `PUT` / `DELETE /admin/phone-book/{id}` routes are untouched.
+  * **New contact, Edit and Delete are commented out in the console** (2026-12-08, "we will use if needed later"): the page lists contacts, with WhatsApp, View, Export and the Active switch. Contacts come only from users (`PhoneBookSync`). The code is kept as comments in `admin/views/PhoneBookView.vue`, and the backend `POST` / `PUT` / `DELETE /admin/phone-book` routes are untouched.
   * Phones: exactly 10 digits, unique in the phone book.
   * The app's Phone Book page reads the same list, read-only (`is_phone_book_need_shown`).
 * **Head Employee Mappings** and **My account** (login password and special password).
@@ -76,6 +76,11 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
   * Filters: Item (that report's items; the other kind's item → 422), From Date (today), To Date (empty = one day); inclusive. Summary OUT / TOTAL / IN (Grams, Purity, Wastage, Wastage Purity), **TOTAL = OUT − IN** (legacy). The legacy second "Total" line (double counted) and the Enable / Disable User button are left out (agreed). Export CSV with a Side column.
 * **Per(%) rule** (all balance pages, 2026-12-02): worked out from the values rounded to 3 decimals, as the legacy screens do: −0.0002 / −0.0002 is 0, −0.001 / −0.001 is 100.
 * **Customer Touch** is also managed from the console (heads keep theirs in the app).
+
+## Inactive is a red badge (agreed 2026-12-08)
+
+* Everywhere a status shows (Users, Roles, Phone Book in both logins, Banks, Clients, Customer Touch, Customer Touch Mappings, Fitem Boxes, and the View dialogs): **Active** green (`bg-emerald-50 text-emerald-700`), **Inactive** red (`bg-red-50 text-red-600`, the Items page's "No"). New pages do the same.
+* The **Users page's Role filter leaves ADMIN out** (same rule as the form's Role list, `roleOffered`, plus the name).
 
 ## Refresh shows a loader (agreed 2026-12-08)
 

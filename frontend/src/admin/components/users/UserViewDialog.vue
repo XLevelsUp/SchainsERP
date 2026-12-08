@@ -110,8 +110,13 @@ const money = (value: number | string | null | undefined) =>
         </div>
         <div>
           <dt class="text-xs text-slate-500">Status</dt>
-          <dd :class="user.is_active ? 'text-emerald-700' : 'text-slate-500'">
-            {{ user.is_active ? 'Active' : 'Inactive' }}
+          <dd>
+            <span
+              class="inline-flex rounded px-1.5 py-0.5 text-xs font-medium"
+              :class="user.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'"
+            >
+              {{ user.is_active ? 'Active' : 'Inactive' }}
+            </span>
           </dd>
         </div>
         <div>
