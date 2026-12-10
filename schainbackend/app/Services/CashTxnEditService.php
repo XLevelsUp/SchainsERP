@@ -164,6 +164,9 @@ class CashTxnEditService
             }
             $txn->save();
 
+            // A linked Salary Given row follows the corrected amount, date and remarks (2026-12-10).
+            \App\Support\SalaryGivenSync::cashEntryEdited($txn);
+
             // 3. Every later entry of either party.
             foreach (['sender' => $sender->user_id, 'recipient' => $recipient->user_id] as $side => $userId) {
                 foreach (['cash', 'rtgs'] as $dim) {

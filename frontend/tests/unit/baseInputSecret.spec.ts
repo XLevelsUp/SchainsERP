@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 // The special password (2026-12-05): masked, but not a password field, so the
 // browser doesn't offer to save it as the login password.
@@ -46,5 +46,49 @@ describe('BaseInput secret', () => {
     expect(input.attributes('type')).toBe('password')
     expect(input.attributes('autocomplete')).toBe('current-password')
     expect(input.attributes('data-lpignore')).toBeUndefined()
+  })
+
+  // The eye and the copy button (2026-12-10).
+  it('has an eye that shows and hides what was typed', async () => {
+    vi.stubGlobal('CSS', { supports: () => true })
+    const wrapper = await mountInput({ secret: true, modelValue: 'typed-secret' })
+    const eye = wrapper.find('[data-testid="secret-reveal"]')
+    expect(eye.attributes('aria-label')).toBe('Show password')
+    await eye.trigger('click')
+    expect(wrapper.find('input').classes()).not.toContain('secret-input')
+    expect(wrapper.find('input').attributes('type')).toBe('text')
+    expect(eye.attributes('aria-label')).toBe('Hide password')
+    // Shown, it can be copied out like any text.
+    const copy = new Event('copy', { cancelable: true })
+    wrapper.find('input').element.dispatchEvent(copy)
+    expect(copy.defaultPrevented).toBe(false)
+    await eye.trigger('click')
+    expect(wrapper.find('input').classes()).toContain('secret-input')
+  })
+
+  it("shows a password field as text where text can't be masked", async () => {
+    vi.stubGlobal('CSS', { supports: () => false })
+    const wrapper = await mountInput({ secret: true, modelValue: 'typed-secret' })
+    await wrapper.find('[data-testid="secret-reveal"]').trigger('click')
+    expect(wrapper.find('input').attributes('type')).toBe('text')
+  })
+
+  it('copies the typed secret to the clipboard, and is off while empty', async () => {
+    vi.stubGlobal('CSS', { supports: () => true })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    expect((await mountInput({ secret: true })).find('[data-testid="secret-copy"]').attributes('disabled')).toBeDefined()
+    const wrapper = await mountInput({ secret: true, modelValue: 'typed-secret' })
+    const button = wrapper.find('[data-testid="secret-copy"]')
+    await button.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('typed-secret')
+    expect(button.attributes('aria-label')).toBe('Copied')
+  })
+
+  it('gives other fields neither button', async () => {
+    const wrapper = await mountInput({ type: 'password' })
+    expect(wrapper.find('[data-testid="secret-reveal"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="secret-copy"]').exists()).toBe(false)
   })
 })

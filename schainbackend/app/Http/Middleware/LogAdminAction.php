@@ -48,6 +48,13 @@ class LogAdminAction
         'admin.account.special-password' => ['ADMIN_SPECIAL_PASSWORD_CHANGE', 'admins', null],
         'admin.reports.closing-stock.per-gram-price' => ['CLOSING_STOCK_RATE_UPDATE', 'system_settings', null],
         'admin.reports.closing-stock.item-settings' => ['CLOSING_STOCK_ITEM_SETTINGS', 'items', null],
+        // Salary (2026-12-10).
+        'admin.salary.components.store' => ['SALARY_COMPONENT_CREATE', 'salary_components', 'response:data.component_id'],
+        'admin.salary.components.update' => ['SALARY_COMPONENT_UPDATE', 'salary_components', 'component'],
+        'admin.salary.components.destroy' => ['SALARY_COMPONENT_DELETE', 'salary_components', 'component'],
+        'admin.salary.details.store' => ['SALARY_DETAILS_CREATE', 'salary_details', 'response:data.salary_id'],
+        'admin.salary.details.destroy' => ['SALARY_DETAILS_DELETE', 'salary_details', 'detail'],
+        'admin.salary.given.store' => ['SALARY_GIVEN_CREATE', 'salary_given_details', 'response:data.given_id'],
     ];
 
     /** Account changes carry secrets only; their body is never stored. */

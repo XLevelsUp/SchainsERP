@@ -31,6 +31,8 @@ class AdminCustomerFormTest extends TestCase
     private const FLAGS = [
         'is_remainder_shown', 'is_wa_delivery_stock_needed', 'is_delivery_item_shown',
         'is_delivery_chk_need_shown', 'is_cashamt_thermal_shown', 'is_customer_touch_need_shown',
+        // 2026-12-10: Customer FITEM's Out / In switches.
+        'is_customerfitem_cal_enabled', 'is_customerfitem_cal_in_enabled',
     ];
 
     protected function setUp(): void

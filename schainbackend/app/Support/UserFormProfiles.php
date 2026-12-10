@@ -41,7 +41,7 @@ final class UserFormProfiles
         'image',             // the legacy form's "Image Url" (image_url)
         'profile_image',     // "Profile Picture"
         'proof',             // Aadhar number, Aadhar front & back images
-        'salary',            // per-day salary (with the is_salary_person flag)
+        'salary',            // monthly basic and per-day salary (with the is_salary_person flag)
         'joining_date',
         'report_password',
         'account',           // billable / deleted
@@ -66,7 +66,7 @@ final class UserFormProfiles
         'image' => ['image_url'],
         'profile_image' => ['profile_image'],
         'proof' => ['aadhar_number', 'aadhar_image', 'aadhar_back_image'],
-        'salary' => ['per_day_salary'],
+        'salary' => ['per_day_salary', 'monthly_basic_salary'],
         'joining_date' => ['joining_date'],
         'report_password' => ['report_password'],
         'account' => ['is_billable', 'is_delete'],
@@ -182,6 +182,9 @@ final class UserFormProfiles
                 'is_delivery_chk_need_shown',    // Delivery checks shown in stock (employee)
                 'is_cashamt_thermal_shown',      // Cash amount on thermal print in stock
                 'is_customer_touch_need_shown',  // Customer touch shown
+                // 2026-12-10: who Customer FITEM lists in its Out / In tables.
+                'is_customerfitem_cal_enabled',    // Customer f-item calculation (out)
+                'is_customerfitem_cal_in_enabled', // Customer f-item calculation (in)
             ],
         ],
 

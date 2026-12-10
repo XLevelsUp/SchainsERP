@@ -45,6 +45,8 @@ class UserDetailController extends Controller
             'aadhar_number' => 'nullable|string|max:20',
             // Whole rupees only (2026-12-08).
             'per_day_salary' => 'nullable|integer|min:0|max:99999999',
+            // Salary (2026-12-10): whole rupees; when set, per_day_salary = basic / 30.5.
+            'monthly_basic_salary' => 'nullable|integer|min:0|max:99999999',
             // Set or replaced, never read back; stored hashed.
             'report_password' => 'nullable|string|min:4|max:100',
             'is_item_change_need_shown' => 'sometimes|boolean',
@@ -68,6 +70,7 @@ class UserDetailController extends Controller
 
     private const PHONE_MESSAGES = [
         'per_day_salary.integer' => 'Per day salary must be in whole rupees, with no decimals.',
+        'monthly_basic_salary.integer' => 'Monthly basic salary must be in whole rupees, with no decimals.',
         'phone_no.regex' => 'Phone number must be exactly 10 digits.',
         'phone_no.unique' => 'Another user already has this phone number.',
         'additional_phone_no.regex' => 'Additional phone number must be exactly 10 digits.',
@@ -221,6 +224,17 @@ class UserDetailController extends Controller
             }
         }
 
+        // Salary (2026-12-10): a monthly basic sets the per-day salary
+        // (basic / 30.5, rounded, App\Support\SalaryRules); blank keeps the
+        // per-day salary as typed (users entered before the basic existed).
+        if ($request->exists('monthly_basic_salary')) {
+            $basic = $request->input('monthly_basic_salary');
+            $data['monthly_basic_salary'] = filled($basic) ? (int) $basic : null;
+            if (filled($basic) && (int) $basic > 0) {
+                $data['per_day_salary'] = \App\Support\SalaryRules::perDayFromBasic((int) $basic);
+            }
+        }
+
         foreach (self::NEW_PERMISSION_FLAGS as $flag) {
             if ($request->exists($flag)) {
                 $data[$flag] = $request->boolean($flag);
@@ -332,6 +346,7 @@ class UserDetailController extends Controller
                     'role_id' => $user->role_id,
                     'is_salary_person' => (bool) $user->is_salary_person,
                     'per_day_salary' => $user->per_day_salary,
+                    'monthly_basic_salary' => $user->monthly_basic_salary,
                 ];
 
                 // Balances only for heads, or for the signed-in user's own row

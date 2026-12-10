@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { expect, type Page, type TestInfo } from '@playwright/test'
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 
 // Shared helpers for the browser tests. See playwright.config.ts: these run
 // against the shared Aiven database, so tests read and never save.
@@ -417,4 +417,49 @@ export async function badgeCount(page: Page, label: string): Promise<number> {
   const badge = page.getByText(new RegExp(`^\\s*${label}: \\d+\\s*$`))
   await expect(badge).toBeVisible()
   return Number((await badge.innerText()).replace(/\D/g, ''))
+}
+
+/**
+ * Opens the company group in the app's sidebar. Every company page is for
+ * heads (2026-12-10), so others have no group: returns whether it's there.
+ */
+export async function openCompanyGroup(sidebar: Locator): Promise<boolean> {
+  const group = sidebar.getByRole('button', { name: 'NIHAA JEWELS' })
+  if (!(await group.count())) return false
+  if ((await group.getAttribute('aria-expanded')) !== 'true') await group.click()
+  await expect(sidebar.getByRole('link', { name: 'Customer FITEM', exact: true })).toBeVisible()
+  return true
+}
+
+/**
+ * Customer FITEM (2026-12-10), in both logins: Items, Users, From Date (the
+ * 1st of the month) and Date (today); nothing before the special password;
+ * then OUT / TOTAL / IN above and below, the Out and In tables, and the
+ * Details view and back. Read-only.
+ */
+export async function expectCustomerFitemPage(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Customer FITEM' }).first()).toBeVisible()
+  const today = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const month = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`
+  await expect(page.locator('#cf_from_date')).toHaveValue(`${month}-01`)
+  await expect(page.locator('#cf_to_date')).toHaveValue(`${month}-${pad(today.getDate())}`)
+  await expect(page.locator('#cf_item')).toBeVisible()
+  await expect(page.locator('#cf_users')).toBeVisible()
+  await expect(page.getByTestId('cf-summary-top')).toHaveCount(0)
+  if (!(await answerCompanyPrompt(page))) return
+
+  await expect(page.getByTestId('cf-summary-top')).toBeVisible()
+  await expect(page.getByTestId('cf-summary-bottom')).toBeVisible()
+  for (const side of ['out', 'in']) {
+    const table = page.getByTestId(`cf-${side}`)
+    await expect(table).toBeVisible()
+    for (const column of ['Name', 'Total Grams', 'Total Purity', 'Total Wastage', 'Action']) {
+      await expect(table.getByRole('columnheader', { name: column, exact: true })).toBeVisible()
+    }
+  }
+  await page.getByTestId('cf-view-toggle').click()
+  await expect(page.getByTestId('cf-details')).toBeVisible()
+  await page.getByTestId('cf-view-toggle').click()
+  await expect(page.getByTestId('cf-out')).toBeVisible()
 }

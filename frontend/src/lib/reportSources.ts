@@ -16,6 +16,8 @@ import type {
   ClosingStockResult,
   CompleteHistoryQuery,
   CompleteHistoryResult,
+  CustomerFitemQuery,
+  CustomerFitemResult,
   RolesHistoryResult,
   UserDetailListItem,
   WastageKind,
@@ -90,6 +92,11 @@ export type RetailersSource = CompanySheetSource
 export interface CompleteHistorySource {
   fetch: (query: CompleteHistoryQuery, specialPassword: string) => Promise<CompleteHistoryResult>
   loadUsers: () => Promise<UserDetailListItem[]>
+}
+
+// Customer FITEM (2026-12-10): each load with the special password.
+export interface CustomerFitemSource {
+  fetch: (query: CustomerFitemQuery, specialPassword: string) => Promise<CustomerFitemResult>
 }
 
 // Closing Stock (2026-12-02): each request with the special password; the

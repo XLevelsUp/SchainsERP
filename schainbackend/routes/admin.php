@@ -173,6 +173,10 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
         Route::get('complete-history', [AdminReportController::class, 'completeHistory'])
             ->middleware('special.password')
             ->name('complete-history');
+        // Customer FITEM (2026-12-10): same rules.
+        Route::get('customer-fitem', [AdminReportController::class, 'customerFitem'])
+            ->middleware('special.password')
+            ->name('customer-fitem');
         // Closing Stock (2026-12-02): same rules, also for its two settings.
         Route::middleware('special.password')->group(function () {
             Route::get('closing-stock', [AdminReportController::class, 'closingStock'])->name('closing-stock');
@@ -181,6 +185,33 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
             Route::put('closing-stock/item-settings', [AdminReportController::class, 'closingStockItemSettings'])
                 ->name('closing-stock.item-settings');
         });
+    });
+
+    // Salary (agreed 2026-12-10): Salary Components, Salary Details and
+    // Salary Given Details. Every list load needs the special password (each
+    // list comes whole, so paging and filters don't ask again), and so does
+    // every delete. Saves answer with the saved row.
+    Route::prefix('salary')->name('salary.')->group(function () {
+        Route::get('components', [\App\Http\Controllers\Api\Admin\SalaryController::class, 'components'])
+            ->middleware('special.password')->name('components.index');
+        Route::post('components', [\App\Http\Controllers\Api\Admin\SalaryController::class, 'storeComponent'])
+            ->name('components.store');
+        Route::match(['put', 'patch'], 'components/{component}', [\App\Http\Controllers\Api\Admin\SalaryController::class, 'updateComponent'])
+            ->whereNumber('component')->name('components.update');
+        Route::delete('components/{component}', [\App\Http\Controllers\Api\Admin\SalaryController::class, 'destroyComponent'])
+            ->whereNumber('component')->middleware('special.password')->name('components.destroy');
+
+        Route::get('details', [\App\Http\Controllers\Api\Admin\SalaryController::class, 'details'])
+            ->middleware('special.password')->name('details.index');
+        Route::post('details', [\App\Http\Controllers\Api\Admin\SalaryController::class, 'storeDetail'])
+            ->name('details.store');
+        Route::delete('details/{detail}', [\App\Http\Controllers\Api\Admin\SalaryController::class, 'destroyDetail'])
+            ->whereNumber('detail')->middleware('special.password')->name('details.destroy');
+
+        Route::get('given', [\App\Http\Controllers\Api\Admin\SalaryController::class, 'given'])
+            ->middleware('special.password')->name('given.index');
+        Route::post('given', [\App\Http\Controllers\Api\Admin\SalaryController::class, 'storeGiven'])
+            ->name('given.store');
     });
 
     // The company group's pages that load nothing yet ask for the special

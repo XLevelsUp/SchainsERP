@@ -1016,6 +1016,9 @@ class StockOutService extends BaseStockService
             $givenTo->rak_cash_balance = $this->add($givenTo->rak_cash_balance, $amount);
             $givenTo->save();
 
+            // Paying a salary person records it in Salary Given Details (2026-12-10).
+            \App\Support\SalaryGivenSync::recordCashPayment($cashTxn, $givenTo);
+
             // Invalidate user balance cache for both
             Cache::forget("user:{$givenBy->user_id}:balances");
             Cache::forget("user:{$givenTo->user_id}:balances");

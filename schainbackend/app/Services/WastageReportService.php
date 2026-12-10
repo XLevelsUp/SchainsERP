@@ -117,7 +117,34 @@ class WastageReportService
             ->pluck('item_id')->map(fn ($id) => (int) $id)->all();
     }
 
-    private function rows(string $kind, array $itemIds, Carbon $from, Carbon $to)
+    /**
+     * Every entry of the FITEM items over the date range, with or without
+     * wastage, for the Customer FITEM page (2026-12-10). Same rows and rule
+     * as this report's 'fitem' kind, so its OUT / IN totals agree with it;
+     * each row keeps the party ids (_given_by / _given_to). Newest first.
+     *
+     * @return \Illuminate\Support\Collection<int, array>
+     */
+    public function fitemEntries(?int $itemId, string $fromDate, string $toDate)
+    {
+        $from = Carbon::parse($fromDate)->startOfDay();
+        $to = Carbon::parse($toDate)->startOfDay()->addDay();
+        $itemIds = $this->itemIds('fitem', $itemId);
+
+        return $itemIds === [] ? collect() : $this->rows('fitem', $itemIds, $from, $to, false);
+    }
+
+    /** The FITEM items (Orders No order), for the Customer FITEM page's Items filter. */
+    public function fitemItems(): array
+    {
+        return DB::table('items')->where('is_need_fitem_shown', true)
+            ->orderBy('order_no')->orderBy('item_name')
+            ->get(['item_id', 'item_name'])
+            ->map(fn ($i) => ['item_id' => (int) $i->item_id, 'item_name' => (string) $i->item_name])
+            ->all();
+    }
+
+    private function rows(string $kind, array $itemIds, Carbon $from, Carbon $to, bool $withWastageOnly = true)
     {
         $columns = ['item_id', 'type', 'given_by', 'given_to', 'grams', 'touch', 'purity', 'waste_value', 'mtouch', 'remarks', 'added_at'];
 
@@ -133,7 +160,7 @@ class WastageReportService
             ->get(['stock_in_detail_id as id', ...$columns])
             ->map(fn ($r) => $this->row($kind, $r, 'stock_in', 'in'));
 
-        $rows = $stock->concat($stockIn)->filter(fn (array $row) => $row['_keep']);
+        $rows = $stock->concat($stockIn)->filter(fn (array $row) => ! $withWastageOnly || $row['_keep']);
 
         $userIds = $rows->pluck('_given_by')->concat($rows->pluck('_given_to'))->filter()->unique()->values()->all();
         $names = $userIds === [] ? collect() : DB::table('user_details')->whereIn('user_id', $userIds)

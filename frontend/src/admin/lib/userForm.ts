@@ -45,6 +45,7 @@ export function makeEmptyUserForm(): UserDetailFormValues {
     aadhar_back_image: null,
     image_file: null,
     per_day_salary: '',
+    monthly_basic_salary: '',
     report_password: '',
     additional_phone_no: '',
     alloy_value: '0',
@@ -102,6 +103,8 @@ export function userToForm(user: UserDetail): UserDetailFormValues {
     per_day_salary:
       // Whole rupees (2026-12-08): an older salary with paise is rounded.
       user.per_day_salary === null || user.per_day_salary === undefined ? '' : String(Math.round(Number(user.per_day_salary))),
+    monthly_basic_salary:
+      user.monthly_basic_salary === null || user.monthly_basic_salary === undefined ? '' : String(user.monthly_basic_salary),
     additional_phone_no: user.additional_phone_no ?? '',
     alloy_value: user.alloy_value === null || user.alloy_value === undefined ? '0' : String(Number(user.alloy_value)),
     is_outside_vendor: Boolean(user.is_outside_vendor),

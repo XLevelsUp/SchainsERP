@@ -206,6 +206,13 @@ const router = createRouter({
           meta: { headOnly: true },
           component: () => import('@/views/CompanyCompletedHistoryView.vue'),
         },
+        // Customer FITEM (2026-12-10): every customer's FITEM, so heads only.
+        {
+          path: 'company/customer-fitem',
+          name: 'company-customer-fitem',
+          meta: { headOnly: true },
+          component: () => import('@/views/CompanyCustomerFitemView.vue'),
+        },
         // Closing Stock (2026-12-02): everyone's balances, so heads only.
         {
           path: 'company/closing-stock',

@@ -302,7 +302,15 @@ onMounted(() => run({ kind: 'load' }))
                 <th scope="row" class="px-3 py-2 text-left font-medium text-slate-700">Per Day Salary</th>
                 <td class="px-3 py-2 tabular-nums" data-testid="cs-salary">
                   {{ rupees(r.closing.per_day_salary) }}
-                  <Info class="ml-1 inline h-4 w-4 text-slate-300" aria-label="Salary (coming soon)" />
+                  <!-- Salary lives in the console (2026-12-10). -->
+                  <RouterLink
+                    v-if="isConsole"
+                    to="/admin/salary/details"
+                    class="ml-1 inline-flex align-middle text-sky-600 hover:text-sky-800"
+                    title="Salary Details"
+                    aria-label="Open Salary Details"
+                  ><Info class="h-4 w-4" /></RouterLink>
+                  <Info v-else class="ml-1 inline h-4 w-4 text-slate-300" aria-label="Salary is kept in the admin console" />
                 </td>
               </tr>
               <tr>

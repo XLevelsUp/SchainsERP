@@ -7,7 +7,7 @@ use Illuminate\Http\JsonResponse;
 
 /**
  * The company group's password check (agreed 2026-12-02), for its pages
- * that load nothing yet (Customers, Employees, Retailers, Customer FITEM).
+ * that load nothing yet (none since Customer FITEM, 2026-12-10).
  * The password itself is checked by the route's middleware: company.password
  * in the app, special.password in the console. Pages that load data send
  * the password with each load instead.

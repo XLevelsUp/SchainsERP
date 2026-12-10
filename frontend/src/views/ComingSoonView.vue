@@ -4,10 +4,8 @@ import { useRoute } from 'vue-router'
 import { Hourglass } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 
-// A menu entry whose page isn't built yet (2026-11-24): the company group's
-// Customers, Employees, Retailers, Customer FITEM (Roles History is built,
-// 2026-12-01), and the
-// console's Salary. The title comes from the route's meta.
+// A menu entry whose page isn't built yet (2026-11-24). The console's Salary
+// was built on 2026-12-10. The title comes from the route's meta.
 const route = useRoute()
 const title = computed(() => String(route.meta.title ?? 'Coming soon'))
 </script>

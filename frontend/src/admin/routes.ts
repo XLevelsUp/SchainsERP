@@ -97,13 +97,19 @@ export const adminRoutes: RouteRecordRaw[] = [
         name: 'admin-company-completed-history',
         component: () => import('./views/reports/AdminCompletedHistoryPage.vue'),
       },
+      // Customer FITEM (2026-12-10): every listed person's FITEM Out and In.
+      {
+        path: 'company/customer-fitem',
+        name: 'admin-company-customer-fitem',
+        component: () => import('./views/reports/AdminCustomerFitemPage.vue'),
+      },
       // Closing Stock (2026-12-02): every head's and role's figures.
       {
         path: 'company/closing-stock',
         name: 'admin-company-closing-stock',
         component: () => import('./views/reports/AdminClosingStockPage.vue'),
       },
-      // Not built yet: the rest of the company group's pages and Salary.
+      // Not built yet: the rest of the company group's pages.
       // Each asks for the special password on opening (2026-12-02).
       ...COMING_SOON_PAGES.map((p) => ({
         path: `company/${p.slug}`,
@@ -111,11 +117,23 @@ export const adminRoutes: RouteRecordRaw[] = [
         meta: { title: p.label },
         component: () => import('./views/AdminCompanyComingSoonPage.vue'),
       })),
+      // Salary (2026-12-10): the legacy Salary Components, Salary Details and
+      // Salary Given Details. Each load asks for the special password.
+      { path: 'salary', name: 'admin-salary', redirect: { name: 'admin-salary-details' } },
       {
-        path: 'salary',
-        name: 'admin-salary',
-        meta: { title: 'Salary' },
-        component: () => import('@/views/ComingSoonView.vue'),
+        path: 'salary/components',
+        name: 'admin-salary-components',
+        component: () => import('./views/salary/SalaryComponentsView.vue'),
+      },
+      {
+        path: 'salary/details',
+        name: 'admin-salary-details',
+        component: () => import('./views/salary/SalaryDetailsView.vue'),
+      },
+      {
+        path: 'salary/given',
+        name: 'admin-salary-given',
+        component: () => import('./views/salary/SalaryGivenView.vue'),
       },
       {
         path: 'account',

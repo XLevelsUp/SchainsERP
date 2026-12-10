@@ -44,6 +44,7 @@ import {
 } from '../../lib/userForm'
 import { profileForRole, roleOffered } from '../../lib/userFormProfiles'
 import { maskSalary, useSalaryReveal } from '../../lib/salaryMask'
+import { perDayFromBasic } from '@/lib/salary'
 import { isValidPhone, PHONE_ERROR, PHONE_LENGTH, phoneDigits } from '@/lib/phone'
 import { addDecimal, OPENING_FIELD_LABELS, pendingFor, unitOf } from '@/lib/openingBalance'
 import { useToastStore } from '@/stores/toast'
@@ -114,8 +115,21 @@ const hasReportPassword = ref(false)
 // existing user without one, is typed in plainly: there's nothing saved to
 // hide yet. The value itself stays in the form and is saved as it is.
 const savedSalary = ref('')
+// The monthly basic (2026-12-10) is masked and revealed with it.
+const savedBasic = ref('')
 const salaryReveal = useSalaryReveal()
-const salaryMasked = computed(() => savedSalary.value.trim() !== '' && !salaryReveal.revealed.value)
+const salaryMasked = computed(
+  () => (savedSalary.value.trim() !== '' || savedBasic.value.trim() !== '') && !salaryReveal.revealed.value,
+)
+// A monthly basic sets the per-day salary: basic ÷ 30.5, rounded (the server
+// does the same on save). Without one, the per-day salary is typed.
+const basicPerDay = computed(() => {
+  const basic = wholeRupees(form.monthly_basic_salary ?? '').trim()
+  return basic && Number(basic) > 0 ? perDayFromBasic(Number(basic)) : null
+})
+watch(basicPerDay, (perDay) => {
+  if (perDay !== null) form.per_day_salary = String(perDay)
+})
 // The report password input stays closed until asked for (legacy "Edit").
 const isChangingReportPassword = ref(false)
 
@@ -127,6 +141,7 @@ onMounted(async () => {
       await userDetailsApi.get(props.editingId)
     Object.assign(form, userToForm(user))
     savedSalary.value = form.per_day_salary ?? ''
+    savedBasic.value = form.monthly_basic_salary ?? ''
     savedItemIds.value = form.item_mappings.map((row) => row.item_id).filter((id): id is number => id !== null)
     initialRoleId.value = form.role_id
     initialHeadIds.value = headIdsOf(form.head_mappings)
@@ -608,6 +623,11 @@ function validate(): boolean {
   if (has('salary') && form.per_day_salary) {
     const salary = Number(form.per_day_salary)
     if (!Number.isInteger(salary) || salary < 0) fieldErrors.per_day_salary = 'Per day salary must be in whole rupees.'
+  }
+  if (form.monthly_basic_salary) form.monthly_basic_salary = wholeRupees(form.monthly_basic_salary)
+  if (has('salary') && form.monthly_basic_salary) {
+    const basic = Number(form.monthly_basic_salary)
+    if (!Number.isInteger(basic) || basic < 0) fieldErrors.monthly_basic_salary = 'Monthly basic salary must be in whole rupees.'
   }
   if (has('report_password') && form.report_password && form.report_password.length < 4) {
     fieldErrors.report_password = 'Report password must be at least 4 characters.'
@@ -1159,34 +1179,60 @@ const errorFor = (prefix: string) =>
               :options="salaryOptions"
             />
             <!-- A saved salary stays masked until the special password shows it (2026-12-08). -->
-            <div v-if="salaryMasked" class="flex flex-col gap-1.5">
-              <span class="text-sm font-medium text-slate-700">Per day salary (₹)</span>
-              <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm">
-                <span class="tabular-nums tracking-wider text-slate-500" data-testid="masked-salary">{{ maskSalary(savedSalary) }}</span>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700"
-                  title="Show salaries (special password)"
-                  @click="salaryReveal.ask"
-                >
-                  <Eye class="h-3.5 w-3.5" aria-hidden="true" />
-                  Show
-                </button>
+            <template v-if="salaryMasked">
+              <div
+                v-for="field in [
+                  { label: 'Monthly basic salary (₹)', value: savedBasic },
+                  { label: 'Per day salary (₹)', value: savedSalary },
+                ]"
+                :key="field.label"
+                class="flex flex-col gap-1.5"
+              >
+                <span class="text-sm font-medium text-slate-700">{{ field.label }}</span>
+                <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm">
+                  <span class="tabular-nums tracking-wider text-slate-500" data-testid="masked-salary">{{ maskSalary(field.value) || '—' }}</span>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700"
+                    title="Show salaries (special password)"
+                    @click="salaryReveal.ask"
+                  >
+                    <Eye class="h-3.5 w-3.5" aria-hidden="true" />
+                    Show
+                  </button>
+                </div>
               </div>
-            </div>
-            <BaseInput
-              v-else
-              id="user_per_day_salary"
-              v-model="form.per_day_salary"
-              label="Per day salary (₹)"
-              type="text"
-              inputmode="numeric"
-              :sanitize="wholeRupeesInput"
-              @blur="form.per_day_salary = wholeRupees(form.per_day_salary ?? '')"
-              :disabled="!form.is_salary_person"
-              :placeholder="form.is_salary_person ? '0' : 'Not a salary person'"
-              :error="fieldErrors.per_day_salary"
-            />
+            </template>
+            <template v-else>
+              <!-- Salary (2026-12-10): the per-day salary follows the basic (÷ 30.5) when it's set. -->
+              <BaseInput
+                id="user_monthly_basic_salary"
+                v-model="form.monthly_basic_salary"
+                label="Monthly basic salary (₹)"
+                type="text"
+                inputmode="numeric"
+                :sanitize="wholeRupeesInput"
+                @blur="form.monthly_basic_salary = wholeRupees(form.monthly_basic_salary ?? '')"
+                :disabled="!form.is_salary_person"
+                :placeholder="form.is_salary_person ? 'Optional' : 'Not a salary person'"
+                :error="fieldErrors.monthly_basic_salary"
+              />
+              <div>
+                <BaseInput
+                  id="user_per_day_salary"
+                  v-model="form.per_day_salary"
+                  label="Per day salary (₹)"
+                  type="text"
+                  inputmode="numeric"
+                  :sanitize="wholeRupeesInput"
+                  @blur="form.per_day_salary = wholeRupees(form.per_day_salary ?? '')"
+                  :disabled="!form.is_salary_person || basicPerDay !== null"
+                  :placeholder="form.is_salary_person ? '0' : 'Not a salary person'"
+                  :error="fieldErrors.per_day_salary"
+                />
+                <p v-if="basicPerDay !== null" class="mt-1 text-xs text-slate-500">Monthly basic ÷ 30.5, rounded.</p>
+              </div>
+            </template>
           </template>
           <BaseInput
             v-if="has('joining_date')"

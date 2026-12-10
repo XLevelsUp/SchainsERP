@@ -91,6 +91,10 @@ function toPayload(form: UserDetailFormValues, includePassword = true) {
   // HEAD form (2026-11-21).
   if (form.aadhar_number !== undefined) payload.aadhar_number = form.aadhar_number.trim() || null
   if (form.per_day_salary !== undefined) payload.per_day_salary = form.per_day_salary === '' ? null : form.per_day_salary
+  // Salary (2026-12-10): the server works the per-day salary out from it.
+  if (form.monthly_basic_salary !== undefined) {
+    payload.monthly_basic_salary = form.monthly_basic_salary === '' ? null : form.monthly_basic_salary
+  }
   // SALARY form (2026-11-23).
   if (form.additional_phone_no !== undefined) payload.additional_phone_no = form.additional_phone_no.trim() || null
   // EMPLOYEE form (2026-11-25); other roles' saves drop them server-side.

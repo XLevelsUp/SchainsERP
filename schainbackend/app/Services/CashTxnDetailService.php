@@ -197,6 +197,9 @@ class CashTxnDetailService
                 'added_by' => $addedBy,
             ]);
 
+            // Paying a salary person records it in Salary Given Details (2026-12-10).
+            \App\Support\SalaryGivenSync::recordCashPayment($txn, $recipient);
+
             if (!empty($data['images'])) {
                 foreach ($data['images'] as $image) {
                     if ($image->isValid()) {

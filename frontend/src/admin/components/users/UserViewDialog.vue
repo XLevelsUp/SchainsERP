@@ -165,6 +165,11 @@ const money = (value: number | string | null | undefined) =>
             <template v-else>No</template>
           </dd>
         </div>
+        <!-- Salary (2026-12-10): masked with the per-day salary. -->
+        <div v-if="has('salary') && user.is_salary_person && user.monthly_basic_salary">
+          <dt class="text-xs text-slate-500">Monthly basic salary</dt>
+          <dd class="text-slate-900"><MaskedSalary :value="user.monthly_basic_salary" /></dd>
+        </div>
         <div v-if="has('report_password')">
           <dt class="text-xs text-slate-500">Report password</dt>
           <dd class="text-slate-900">{{ user.has_report_password ? 'Set' : 'Not set' }}</dd>

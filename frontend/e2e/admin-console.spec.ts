@@ -6,6 +6,7 @@ import {
   expectItemHistoryPage,
   expectOneDayActionPage,
   expectCustomersPage,
+  expectCustomerFitemPage,
   expectEmployeesPage,
   expectRetailersPage,
   expectWastagePage,
@@ -316,11 +317,13 @@ test.describe('signed in', () => {
       await expect(sidebar.getByRole('link', { name, exact: true })).toBeVisible()
     }
     // Every company page asks for the special password on opening (2026-12-02).
+    // Customer FITEM is built (2026-12-10): every listed person's FITEM Out and In.
     await sidebar.getByRole('link', { name: 'Customer FITEM', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/company\/customer-fitem$/)
     await expect(page.getByTestId('company-locked').getByRole('heading', { name: 'Customer FITEM' })).toBeVisible()
     await shot(page, testInfo, 'admin-company-password-prompt')
-    if (await answerCompanyPrompt(page)) await expect(page.getByText("This page isn't built yet.")).toBeVisible()
-    else await expect(page.getByText("This page isn't built yet.")).toHaveCount(0)
+    await expectCustomerFitemPage(page)
+    await shot(page, testInfo, 'admin-customer-fitem')
     await shot(page, testInfo, 'admin-menu')
     // Moving to another company page asks again: Retailers (built 2026-12-02).
     await sidebar.getByRole('link', { name: 'Retailers', exact: true }).click()
@@ -358,8 +361,25 @@ test.describe('signed in', () => {
     await expectClosingStockPage(page)
     await shot(page, testInfo, 'admin-closing-stock')
 
-    await sidebar.getByRole('link', { name: 'Salary' }).click()
-    await expect(page.getByRole('heading', { name: 'Salary' })).toBeVisible()
+    // Salary (2026-12-10): a group of three pages, each asking for the
+    // special password on every load. Read-only: nothing is saved.
+    await sidebar.getByRole('button', { name: 'Salary', exact: true }).click()
+    const salaryPages = [
+      { name: 'Salary Components', path: /\/admin\/salary\/components$/, shot: 'admin-salary-components', columns: ['Component Name', 'Percentage', 'Is Active'] },
+      { name: 'Salary Details', path: /\/admin\/salary\/details$/, shot: 'admin-salary-details', columns: ['Employee Name', 'Salary Type', 'From Date', 'To Date', 'Total Salary'] },
+      { name: 'Salary Given Details', path: /\/admin\/salary\/given$/, shot: 'admin-salary-given', columns: ['Employee Name', 'Date', 'Amount', 'Remarks'] },
+    ]
+    for (const salary of salaryPages) {
+      await sidebar.getByRole('link', { name: salary.name, exact: true }).click()
+      await expect(page).toHaveURL(salary.path)
+      await expect(page.getByRole('heading', { name: salary.name }).first()).toBeVisible()
+      if (await answerCompanyPrompt(page)) {
+        for (const column of salary.columns) {
+          await expect(page.getByRole('columnheader', { name: column, exact: true }).first()).toBeVisible()
+        }
+      }
+      await shot(page, testInfo, salary.shot)
+    }
 
     await sidebar.getByRole('link', { name: 'Customer Touch' }).click()
     await expect(page).toHaveURL(/\/admin\/customer-touch$/)
@@ -534,6 +554,12 @@ test.describe('signed in', () => {
     expect(await secret.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security'))).toBe('disc')
     await expect(dialog.locator('input[type="password"]')).toHaveCount(0)
     await shot(page, testInfo, 'admin-roles-status-confirm')
+    // The eye shows it and hides it again; the copy button is there (2026-12-10).
+    await dialog.getByRole('button', { name: 'Show password' }).click()
+    expect(await secret.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security'))).not.toBe('disc')
+    await dialog.getByRole('button', { name: 'Hide password' }).click()
+    expect(await secret.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-text-security'))).toBe('disc')
+    await expect(dialog.getByRole('button', { name: 'Copy password' })).toBeEnabled()
 
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toBeHidden()

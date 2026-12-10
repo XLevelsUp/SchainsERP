@@ -247,6 +247,9 @@ Route::prefix('v1/stock')->middleware(['auth:api', 'app.session'])->group(functi
     // The Completed History Report (2026-12-02), a company group page: same rules.
     Route::get('reports/complete-history', [\App\Http\Controllers\Api\CompleteHistoryReportController::class, 'index'])
         ->middleware(['head.only', 'company.password']);
+    // Customer FITEM (2026-12-10), a company group page: same rules.
+    Route::get('reports/customer-fitem', [\App\Http\Controllers\Api\CustomerFitemReportController::class, 'index'])
+        ->middleware(['head.only', 'company.password']);
     // Closing Stock (2026-12-02), a company group page: same rules, also for
     // its two settings (each answers with the refreshed report).
     Route::middleware(['head.only', 'company.password'])->group(function () {

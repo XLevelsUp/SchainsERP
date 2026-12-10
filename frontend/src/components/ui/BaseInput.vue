@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { computed, useAttrs } from 'vue'
-import { X } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref, useAttrs } from 'vue'
+import { Check, Copy, Eye, EyeOff, X } from 'lucide-vue-next'
+import { copyText } from '@/lib/clipboard'
 
 defineOptions({ inheritAttrs: false })
 
@@ -77,7 +78,25 @@ function handleInput(event: Event) {
 
 const masksText = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('-webkit-text-security', 'disc')
 
-const effectiveType = computed(() => (props.secret ? (masksText ? 'text' : 'password') : props.type))
+// A secret field has an eye to show what was typed and a copy button
+// (2026-12-10). Shown text stays out of password managers: the field is
+// still a text field, just without the mask.
+const revealed = ref(false)
+const masked = computed(() => props.secret && !revealed.value)
+
+const copyState = ref<'idle' | 'copied' | 'failed'>('idle')
+let copyTimer: ReturnType<typeof setTimeout> | undefined
+
+async function copySecret() {
+  if (!props.modelValue) return
+  copyState.value = (await copyText(props.modelValue)) ? 'copied' : 'failed'
+  clearTimeout(copyTimer)
+  copyTimer = setTimeout(() => (copyState.value = 'idle'), 1500)
+}
+
+onBeforeUnmount(() => clearTimeout(copyTimer))
+
+const effectiveType = computed(() => (props.secret ? (masksText || revealed.value ? 'text' : 'password') : props.type))
 const effectiveAutocomplete = computed(() => (props.secret ? (masksText ? 'off' : 'new-password') : props.autocomplete))
 // Tell the common password managers to leave a secret field alone.
 const secretAttrs = computed(() =>
@@ -94,9 +113,10 @@ const secretAttrs = computed(() =>
     : {},
 )
 
-// A secret can't be copied out of the field as plain text.
+// A masked secret can't be copied out of the field as plain text: the copy
+// button (or showing it first) is the deliberate way.
 function blockCopy(event: Event) {
-  if (props.secret) event.preventDefault()
+  if (masked.value) event.preventDefault()
 }
 
 const effectiveStep = computed(() => props.step ?? (props.type === 'number' ? '0.001' : undefined))
@@ -144,7 +164,8 @@ const showClear = computed(
           size === 'sm' ? 'px-2.5 py-1.5' : 'px-3 py-2',
           icon ? (size === 'sm' ? 'pl-8' : 'pl-9') : '',
           showClear ? (size === 'sm' ? 'pr-7' : 'pr-9') : '',
-          secret ? 'secret-input' : '',
+          secret ? (size === 'sm' ? 'pr-14' : 'pr-16') : '',
+          masked ? 'secret-input' : '',
         ]"
         :aria-invalid="Boolean(error)"
         :aria-describedby="error && id ? `${id}-error` : undefined"
@@ -162,6 +183,39 @@ const showClear = computed(
       >
         <X class="h-3.5 w-3.5" />
       </button>
+      <div
+        v-if="secret"
+        class="absolute top-1/2 flex -translate-y-1/2 items-center gap-0.5"
+        :class="size === 'sm' ? 'right-1' : 'right-1.5'"
+      >
+        <button
+          type="button"
+          :aria-label="revealed ? 'Hide password' : 'Show password'"
+          :title="revealed ? 'Hide password' : 'Show password'"
+          :aria-pressed="revealed"
+          :aria-controls="id"
+          data-testid="secret-reveal"
+          class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30"
+          @click="revealed = !revealed"
+        >
+          <EyeOff v-if="revealed" class="h-4 w-4" aria-hidden="true" />
+          <Eye v-else class="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          :aria-label="copyState === 'copied' ? 'Copied' : 'Copy password'"
+          :title="copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'The browser blocked the clipboard' : 'Copy password'"
+          :disabled="!modelValue"
+          data-testid="secret-copy"
+          class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+          @click="copySecret"
+        >
+          <Check v-if="copyState === 'copied'" class="h-4 w-4 text-emerald-600" aria-hidden="true" />
+          <X v-else-if="copyState === 'failed'" class="h-4 w-4 text-red-600" aria-hidden="true" />
+          <Copy v-else class="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+      <span class="sr-only" aria-live="polite">{{ copyState === 'copied' ? 'Password copied' : copyState === 'failed' ? "Couldn't copy the password" : '' }}</span>
     </div>
     <p v-if="error" :id="id ? `${id}-error` : undefined" class="text-sm text-red-600">{{ error }}</p>
   </div>

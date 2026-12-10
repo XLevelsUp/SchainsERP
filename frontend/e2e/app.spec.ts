@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { answerCompanyPrompt, appCredentials, expectItemHistoryPage, expectOneDayActionPage, expectCompletedHistoryPage, expectClosingStockPage, expectCustomersPage, expectEmployeesPage, expectRetailersPage, expectWastagePage, expectRolesHistoryPage, shot } from './support'
+import { appCredentials, expectCustomerFitemPage, openCompanyGroup, expectItemHistoryPage, expectOneDayActionPage, expectCompletedHistoryPage, expectClosingStockPage, expectCustomersPage, expectEmployeesPage, expectRetailersPage, expectWastagePage, expectRolesHistoryPage, shot } from './support'
 
 // The operational app: its sign-in, and that pages need a session and the
 // right permission. Read-only.
@@ -29,7 +29,8 @@ test.describe('signed in', () => {
     // The agreed order (2026-11-24); Phone Book only with its permission,
     // everything else under More, the company group named from the setting.
     const sidebar = page.getByRole('navigation').first()
-    await expect(sidebar.getByRole('button', { name: 'NIHAA JEWELS' })).toBeVisible()
+    // Every company page is for heads (2026-12-10): others have no company group.
+    const isHead = await openCompanyGroup(sidebar)
     const top = (await sidebar.locator(':scope > a, :scope > div > button').allInnerTexts()).map((t) => t.trim())
     expect(top.filter((t) => t !== 'Phone Book')).toEqual([
       'Stocks',
@@ -37,17 +38,21 @@ test.describe('signed in', () => {
       'Consolidated Report',
       'Items OB CB',
       'One Day Action Report',
-      'NIHAA JEWELS',
+      ...(isHead ? ['NIHAA JEWELS'] : []),
       'ID Wise',
       'More',
     ])
 
-    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
-    await sidebar.getByRole('link', { name: 'Customer FITEM' }).click()
-    await expect(page).toHaveURL(/\/company\/customer-fitem$/)
-    // Every company page asks for an admin's special password (2026-12-02).
-    if (await answerCompanyPrompt(page)) await expect(page.getByText("This page isn't built yet.")).toBeVisible()
-    else await expect(page.getByText("This page isn't built yet.")).toHaveCount(0)
+    // Customer FITEM (2026-12-10): heads only, the special password on opening.
+    if (isHead) {
+      await sidebar.getByRole('link', { name: 'Customer FITEM', exact: true }).click()
+      await expect(page).toHaveURL(/\/company\/customer-fitem$/)
+      await expectCustomerFitemPage(page)
+      await shot(page, testInfo, 'app-customer-fitem')
+    } else {
+      await page.goto('/company/customer-fitem')
+      await expect(page).not.toHaveURL(/\/company\/customer-fitem$/)
+    }
 
     // More opens itself while one of its pages (e.g. the Dashboard) is open.
     const more = sidebar.getByRole('button', { name: 'More', exact: true })
@@ -115,8 +120,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).not.toHaveURL(/\/login/)
     const sidebar = page.getByRole('navigation').first()
-    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
-    await expect(sidebar.getByRole('link', { name: 'Customers', exact: true })).toBeVisible()
+    // Every company page is for heads (2026-12-10): others have no company group.
+    await openCompanyGroup(sidebar)
 
     const link = sidebar.getByRole('link', { name: 'Roles History', exact: true })
     if (await link.count()) {
@@ -140,8 +145,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).not.toHaveURL(/\/login/)
     const sidebar = page.getByRole('navigation').first()
-    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
-    await expect(sidebar.getByRole('link', { name: 'Employees', exact: true })).toBeVisible()
+    // Every company page is for heads (2026-12-10): others have no company group.
+    await openCompanyGroup(sidebar)
 
     const link = sidebar.getByRole('link', { name: 'Customers', exact: true })
     if (await link.count()) {
@@ -164,8 +169,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).not.toHaveURL(/\/login/)
     const sidebar = page.getByRole('navigation').first()
-    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
-    await expect(sidebar.getByRole('link', { name: 'Customer FITEM', exact: true })).toBeVisible()
+    // Every company page is for heads (2026-12-10): others have no company group.
+    await openCompanyGroup(sidebar)
 
     const link = sidebar.getByRole('link', { name: 'Employees', exact: true })
     if (await link.count()) {
@@ -188,8 +193,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).not.toHaveURL(/\/login/)
     const sidebar = page.getByRole('navigation').first()
-    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
-    await expect(sidebar.getByRole('link', { name: 'Customer FITEM', exact: true })).toBeVisible()
+    // Every company page is for heads (2026-12-10): others have no company group.
+    await openCompanyGroup(sidebar)
 
     const link = sidebar.getByRole('link', { name: 'Retailers', exact: true })
     if (await link.count()) {
@@ -212,8 +217,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).not.toHaveURL(/\/login/)
     const sidebar = page.getByRole('navigation').first()
-    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
-    await expect(sidebar.getByRole('link', { name: 'Customer FITEM', exact: true })).toBeVisible()
+    // Every company page is for heads (2026-12-10): others have no company group.
+    await openCompanyGroup(sidebar)
 
     const link = sidebar.getByRole('link', { name: 'Completed History Report', exact: true })
     if (await link.count()) {
@@ -265,8 +270,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).not.toHaveURL(/\/login/)
     const sidebar = page.getByRole('navigation').first()
-    await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
-    await expect(sidebar.getByRole('link', { name: 'Customer FITEM', exact: true })).toBeVisible()
+    // Every company page is for heads (2026-12-10): others have no company group.
+    await openCompanyGroup(sidebar)
 
     const link = sidebar.getByRole('link', { name: 'Closing Stock', exact: true })
     if (await link.count()) {

@@ -150,6 +150,12 @@ class AdminReportController extends Controller
         return \App\Http\Controllers\Api\CompleteHistoryReportController::respond($request, $reports);
     }
 
+    /** Customer FITEM (2026-12-10): every listed person's FITEM Out and In. */
+    public function customerFitem(Request $request, \App\Services\CustomerFitemReportService $reports): JsonResponse
+    {
+        return \App\Http\Controllers\Api\CustomerFitemReportController::respond($request, $reports);
+    }
+
     /** Closing Stock (2026-12-02): the day's report. */
     public function closingStock(Request $request, \App\Services\ClosingStockReportService $reports): JsonResponse
     {

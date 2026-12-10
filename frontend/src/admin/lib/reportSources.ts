@@ -12,12 +12,14 @@ import type {
   EmployeesSource,
   RetailersSource,
   CompleteHistorySource,
+  CustomerFitemSource,
   ClosingStockSource,
   WastageReportSource,
 } from '@/lib/reportSources'
 import { createWastageReportApi } from '@/lib/wastageReport'
 import { createClosingStockApi } from '@/lib/closingStock'
 import { createCompleteHistoryApi } from '@/lib/completeHistory'
+import { createCustomerFitemApi } from '@/lib/customerFitem'
 import { createCustomersReportApi, createEmployeesReportApi, createRetailersReportApi, createRolesHistoryApi } from '@/lib/rolesHistory'
 import { adminApi } from './adminApi'
 import { itemsApi, rolesApi, userDetailsApi } from './resources'
@@ -86,6 +88,11 @@ export const adminRetailersSource: RetailersSource = {
 export const adminCompleteHistorySource: CompleteHistorySource = {
   fetch: createCompleteHistoryApi(adminApi, '/reports').get,
   loadUsers: lookups.loadUsers,
+}
+
+// Customer FITEM (2026-12-10): every listed person's FITEM Out and In.
+export const adminCustomerFitemSource: CustomerFitemSource = {
+  fetch: createCustomerFitemApi(adminApi, '/reports').get,
 }
 
 // Closing Stock (2026-12-02): the console's own requests, with the admin's special password.

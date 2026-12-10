@@ -101,6 +101,8 @@ class UserDetail extends Model
         'aadhar_back_image',
         'image_url', // the form's "Image" (legacy "Image Url"), a stored file path
         'per_day_salary',
+        // Salary (2026-12-10): per_day_salary is worked out from it when set.
+        'monthly_basic_salary',
         'report_password',
         'is_item_change_need_shown',
         'is_item_conversion_need_shown',
@@ -194,6 +196,7 @@ class UserDetail extends Model
 
         'order_grand_total' => 'float',
         'per_day_salary' => 'float',
+        'monthly_basic_salary' => 'integer',
         'rak_cash_balance' => 'float',
         'rak_rtgs_balance' => 'float',
 

@@ -107,6 +107,12 @@ describe('the side menus (2026-11-24)', () => {
     const company = group(items, 'NIHAA JEWELS')
     expect(company.children.map((c) => c.label)).toEqual(COMPANY_CHILDREN)
     expect(company.children.every((c) => c.to.startsWith('/admin/company/'))).toBe(true)
+    // Salary is a group of the three legacy pages (2026-12-10).
+    expect(group(items, 'Salary').children.map((c) => [c.label, c.to])).toEqual([
+      ['Salary Components', '/admin/salary/components'],
+      ['Salary Details', '/admin/salary/details'],
+      ['Salary Given Details', '/admin/salary/given'],
+    ])
   })
 
   it('falls back to a plain name when the setting is missing or not text', () => {
@@ -134,7 +140,8 @@ describe('Roles History (2026-12-01)', () => {
       'Closing Stock',
     ])
     // Retailers too (2026-12-02): every retailer's balance.
-    expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true, false))).toEqual(['Customer FITEM'])
+    // Customer FITEM too (2026-12-10): every customer's FITEM. Nothing is left for others.
+    expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true, false))).toEqual([])
     // Left out, isHead counts as false.
     expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true))).not.toContain('Roles History')
   })

@@ -8,6 +8,9 @@ import {
   Hand,
   HandCoins,
   KeyRound,
+  ListChecks,
+  ReceiptIndianRupee,
+  WalletCards,
   Network,
   Repeat,
   ShieldCheck,
@@ -22,8 +25,8 @@ import type { NavItem } from '@/types/nav'
  * Phone Book, Users, ID Wise, One Day Action Report, (2026-11-25) Item
  * Conversion Group History, Item Change History, Consolidated Report,
  * Items OB CB, (2026-12-03) Wastage Report, Gold Wastage Report, the company group, Customer Touch, Salary — then Head
- * Employee Mappings and My account. Salary and the company group's pages
- * aren't built yet (ComingSoonView).
+ * Employee Mappings and My account. Salary is a group (2026-12-10): Salary
+ * Components, Salary Details and Salary Given Details, as in the legacy menu.
  */
 export function buildAdminNavItems(companyName: string): NavItem[] {
   return [
@@ -49,7 +52,16 @@ export function buildAdminNavItems(companyName: string): NavItem[] {
     { type: 'link', label: 'Customer Touch', to: '/admin/customer-touch', icon: Hand },
     // The Items page (2026-11-24), console only.
     { type: 'link', label: 'Items', to: '/admin/items', icon: Gem },
-    { type: 'link', label: 'Salary', to: '/admin/salary', icon: HandCoins },
+    {
+      type: 'group',
+      label: 'Salary',
+      icon: HandCoins,
+      children: [
+        { type: 'link', label: 'Salary Components', to: '/admin/salary/components', icon: ListChecks },
+        { type: 'link', label: 'Salary Details', to: '/admin/salary/details', icon: ReceiptIndianRupee },
+        { type: 'link', label: 'Salary Given Details', to: '/admin/salary/given', icon: WalletCards },
+      ],
+    },
     { type: 'link', label: 'Head Employee Mappings', to: '/admin/head-employee-mappings', icon: Network },
     { type: 'link', label: 'My account', to: '/admin/account', icon: KeyRound },
   ]

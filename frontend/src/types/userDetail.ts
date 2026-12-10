@@ -31,6 +31,8 @@ export interface UserDetailListItem {
   role_id?: number | null
   is_salary_person?: boolean
   per_day_salary?: string | number | null
+  // Salary (2026-12-10): whole rupees; sets per_day_salary (÷ 30.5) when set.
+  monthly_basic_salary?: number | null
   // module=stock (or omitted — the backend defaults to 'stock')
   gm?: string
   purity?: string
@@ -71,6 +73,8 @@ export interface UserDetail extends Partial<UserFeatureFlags> {
   // 2026-11-21 (YYYY-MM-DD).
   joining_date?: string | null
   per_day_salary?: string | number | null
+  // Salary (2026-12-10): whole rupees; sets per_day_salary (÷ 30.5) when set.
+  monthly_basic_salary?: number | null
   // HEAD form (2026-11-21).
   aadhar_number?: string | null
   // SALARY form (2026-11-23): optional, 10 digits, unique across both phones.
@@ -255,6 +259,8 @@ export interface UserDetailFormValues extends UserFeatureFlags {
   image_file?: File | null
   // '' = 0. Only sent when the role has the salary section.
   per_day_salary?: string
+  // Salary (2026-12-10). '' = none (the per-day salary stays as typed).
+  monthly_basic_salary?: string
   // SALARY form (2026-11-23). '' = none.
   additional_phone_no?: string
   // EMPLOYEE form (2026-11-25). '' = 0.

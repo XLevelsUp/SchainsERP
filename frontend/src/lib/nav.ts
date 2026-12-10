@@ -65,7 +65,8 @@ export const COMPANY_PAGES = [
   { slug: 'employees', label: 'Employees', icon: UserRound, headOnly: true },
   // 2026-12-02: every retailer's (PURCHASE role) balance, so heads only in the app.
   { slug: 'retailers', label: 'Retailers', icon: Store, headOnly: true },
-  { slug: 'customer-fitem', label: 'Customer FITEM', icon: Package },
+  // 2026-12-10: every customer's FITEM Out and In (heads only in the app).
+  { slug: 'customer-fitem', label: 'Customer FITEM', icon: Package, headOnly: true },
   // 2026-12-02: a new page in the group, every user's records (heads only in the app).
   { slug: 'completed-history', label: 'Completed History Report', icon: ClipboardCheck, headOnly: true },
   // 2026-12-02: the day's closing stock, everyone's balances (heads only in the app).
@@ -91,7 +92,9 @@ export function companyGroup(companyName: string, base: '' | '/admin'): NavGroup
 }
 
 /** The company pages still waiting for their screens (Customers, Employees, Retailers built 2026-12-02). */
-const BUILT_COMPANY_PAGES: readonly string[] = ['roles-history', 'customers', 'employees', 'retailers', 'completed-history', 'closing-stock']
+const BUILT_COMPANY_PAGES: readonly string[] = [
+  'roles-history', 'customers', 'employees', 'retailers', 'customer-fitem', 'completed-history', 'closing-stock',
+]
 export const COMING_SOON_PAGES = COMPANY_PAGES.filter((p) => !BUILT_COMPANY_PAGES.includes(p.slug))
 
 /**
