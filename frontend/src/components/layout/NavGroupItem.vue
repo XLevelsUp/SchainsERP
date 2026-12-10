@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { ChevronRight } from 'lucide-vue-next'
 import { RouterLink, useRoute } from 'vue-router'
 import type { NavGroup } from '@/types/nav'
+import { NAV_GROUP_OPEN, NAV_ITEM_ACTIVE, NAV_ITEM_IDLE } from './navClasses'
 
 const props = defineProps<{ group: NavGroup; collapsed: boolean }>()
 const emit = defineEmits<{ (e: 'expand-sidebar'): void }>()
@@ -33,12 +34,7 @@ function toggle() {
     <button
       type="button"
       class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
-      :class="[
-        isActive || isOpen
-          ? 'bg-brand-50 text-brand-600'
-          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-        collapsed ? 'justify-center' : '',
-      ]"
+      :class="[isActive || isOpen ? NAV_GROUP_OPEN : NAV_ITEM_IDLE, collapsed ? 'justify-center' : '']"
       :title="collapsed ? group.label : undefined"
       :aria-expanded="isOpen"
       @click="toggle"
@@ -58,11 +54,7 @@ function toggle() {
         :key="child.to"
         :to="child.to"
         class="flex items-center gap-3 rounded-lg py-2 pr-3 pl-5 text-sm font-medium transition-colors"
-        :class="
-          route.path === child.to
-            ? 'bg-brand-50 text-brand-600'
-            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-        "
+        :class="route.path === child.to ? NAV_ITEM_ACTIVE : NAV_ITEM_IDLE"
       >
         <component :is="child.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
         {{ child.label }}

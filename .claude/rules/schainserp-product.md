@@ -115,6 +115,15 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 * Tables repeated on a page (OUT / IN, per head, per group) share one setup; One Day Action's Stock and Cash are separate.
 * A new table does the same: declare its columns with `locked` / `pinned`, `useTableColumns('<table-key>', columns)`, render `.columns`, add `<ColumnPicker>`, and pass `.customKeys` to its export. Never change a table key or column key once released: saved setups refer to them.
 
+## Brand theme (agreed 2026-12-10)
+
+* `frontend/SChains_ERP_Brand_and_Style_Guidelines.pdf` is the visual standard. Trialled on One Day Action, then rolled out to every page in both logins.
+* It lives in `main.css` `@theme`, which redefines Tailwind's scales: slate = warm neutrals (50 ivory canvas, 900 graphite), brand = graphite with champagne tints, red / emerald / amber / sky = the guide's destructive / success / warning / info. New code keeps using the usual class names.
+* **Charcoal sidebar** in both logins (`components/layout/navClasses.ts`): champagne marker on the active item.
+* Inter for text, IBM Plex Sans Condensed (`font-figure`) for figures. **Compact density**: `DataTable` defaults to `compact` (about 36px rows).
+* Not adopted from the guide: sentence-case renames of legacy labels, a Review step in transactions, its menu grouping, grey Inactive (stays red). Champagne `#C6A66B` is never used for text (2.3:1); gold text is `gold-700`.
+* Polishing each page like One Day Action (figure font on weights and amounts, `DirectionTag` for IN/OUT, neutral total badges) is done **page by page**, when a page is next worked on.
+
 ## Side menus (agreed 2026-11-24)
 
 * **App:** Stocks, Cash Management, Consolidated Report, Items OB CB, One Day Action Report, Item Conversion Group History, Item Change History (2026-11-25, each with its permission), *company group*, ID Wise, Phone Book. Every other screen is in **More** at the bottom (Wastage Report and Gold Wastage Report there since 2026-12-03, heads only).

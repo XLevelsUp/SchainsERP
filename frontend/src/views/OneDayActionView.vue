@@ -9,6 +9,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import DirectionTag from '@/components/ui/DirectionTag.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
 import { reportApi } from '@/lib/reportApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
@@ -299,10 +300,10 @@ function formatAmount(value: number | string | null): string {
   return toNumber(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-function flowClass(type: string): string {
-  if (type === 'IN') return 'bg-inflow-50 text-inflow-700'
-  if (type === 'OUT') return 'bg-outflow-50 text-outflow-700'
-  return 'bg-slate-100 text-slate-600'
+// IN / OUT get the direction stamp (arrow + colour + text, so colour is never
+// the only cue); anything else shows as a neutral label.
+function isFlow(type: string): boolean {
+  return type === 'IN' || type === 'OUT'
 }
 
 // Totals only once every row of the section is loaded, so they never
@@ -404,7 +405,7 @@ onMounted(() => {
       </p>
 
       <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
-        <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
+        <BaseButton variant="ghost" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
         <BaseButton
           variant="secondary"
           type="button"
@@ -420,7 +421,11 @@ onMounted(() => {
       </div>
     </BaseCard>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p
+      v-if="loadError"
+      role="alert"
+      class="mb-4 rounded-lg border border-outflow-200 bg-outflow-50 px-4 py-3 text-sm text-outflow-700"
+    >
       {{ loadError }}
     </p>
 
@@ -430,17 +435,22 @@ onMounted(() => {
       <button
         type="button"
         class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-slate-50"
+        :class="stock.open ? 'shadow-[inset_3px_0_0_var(--color-gold-500)]' : ''"
         :aria-expanded="stock.open"
         aria-controls="oda_stock_body"
         @click="stock.open = !stock.open"
       >
-        <ChevronDown class="h-4 w-4 shrink-0 text-slate-400 transition-transform" :class="{ '-rotate-90': !stock.open }" />
-        <h2 id="oda_stock_title" class="text-sm font-semibold text-slate-900">Stock Report</h2>
-        <span class="rounded bg-inflow-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-inflow-700">
-          Total: {{ hasSearched ? stock.total : '…' }}
+        <ChevronDown class="h-4 w-4 shrink-0 text-slate-500 transition-transform" :class="{ '-rotate-90': !stock.open }" />
+        <h2 id="oda_stock_title" class="text-base font-semibold text-slate-900">Stock Report</h2>
+        <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+          Total: <span class="font-figure font-semibold tabular-nums">{{ hasSearched ? stock.total : '…' }}</span>
         </span>
-        <span v-if="hasSearched && stock.total > 0 && stockFullyLoaded" class="ml-auto text-xs tabular-nums text-slate-500">
-          Grams {{ formatGrams(stockGrams) }} · Purity {{ formatGrams(stockPurity) }}
+        <span
+          v-if="hasSearched && stock.total > 0 && stockFullyLoaded"
+          class="ml-auto flex items-baseline gap-4 text-xs text-slate-500"
+        >
+          <span>Grams <span class="font-figure text-sm font-semibold tabular-nums text-slate-900">{{ formatGrams(stockGrams) }}</span></span>
+          <span>Purity <span class="font-figure text-sm font-semibold tabular-nums text-gold-700">{{ formatGrams(stockPurity) }}</span></span>
         </span>
       </button>
       <div v-show="stock.open" id="oda_stock_body" class="border-t border-slate-200 p-3">
@@ -453,13 +463,14 @@ onMounted(() => {
           :empty-message="isLoading ? 'Loading…' : 'No stock movements for these filters.'"
         >
           <template #added_at="{ row }">
-            <span class="whitespace-nowrap">{{ formatRowTime(row.added_at) }}</span>
+            <span class="whitespace-nowrap tabular-nums text-slate-600">{{ formatRowTime(row.added_at) }}</span>
           </template>
           <template #id="{ row }">
-            <span class="tabular-nums text-slate-700">{{ row.id }}</span>
+            <span class="font-figure font-medium tabular-nums text-slate-900">{{ row.id }}</span>
           </template>
           <template #stock_type="{ row }">
-            <span class="inline-flex rounded px-1.5 py-0.5 text-xs font-semibold" :class="flowClass(row.stock_type)">
+            <DirectionTag v-if="isFlow(row.stock_type)" :direction="row.stock_type === 'IN' ? 'in' : 'out'" variant="pill">{{ row.stock_type }}</DirectionTag>
+            <span v-else class="inline-flex rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">
               {{ row.stock_type }}
             </span>
           </template>
@@ -473,23 +484,23 @@ onMounted(() => {
             <span class="whitespace-nowrap">{{ row.item_name }}</span>
           </template>
           <template #grams="{ row }">
-            <span class="font-medium tabular-nums">{{ formatGrams(row.grams) }}</span>
+            <span class="font-figure font-semibold tabular-nums text-slate-900">{{ formatGrams(row.grams) }}</span>
           </template>
           <template #touch="{ row }">
-            <span class="tabular-nums">{{ formatGrams(row.touch) }}</span>
+            <span class="font-figure tabular-nums">{{ formatGrams(row.touch) }}</span>
           </template>
           <template #purity="{ row }">
-            <span class="tabular-nums">{{ formatGrams(row.purity) }}</span>
+            <span class="font-figure font-medium tabular-nums text-gold-700">{{ formatGrams(row.purity) }}</span>
           </template>
           <template #waste_total="{ row }">
-            <span class="tabular-nums text-slate-500">{{ formatGrams(row.waste_total) }}</span>
+            <span class="font-figure tabular-nums text-slate-500">{{ formatGrams(row.waste_total) }}</span>
           </template>
           <template #remarks="{ row }">
             <span class="text-slate-500">{{ row.remarks || '—' }}</span>
           </template>
         </DataTable>
         <div v-if="stock.pageNo < stock.totalPages" class="mt-3 flex items-center justify-center gap-3">
-          <span class="text-xs text-slate-500">{{ stock.rows.length }} of {{ stock.total }}</span>
+          <span class="text-xs tabular-nums text-slate-500">{{ stock.rows.length }} of {{ stock.total }}</span>
           <BaseButton variant="secondary" type="button" :disabled="stock.loadingMore" @click="loadMore('stock')">
             {{ stock.loadingMore ? 'Loading…' : 'Load More' }}
           </BaseButton>
@@ -502,17 +513,25 @@ onMounted(() => {
       <button
         type="button"
         class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-slate-50"
+        :class="cash.open ? 'shadow-[inset_3px_0_0_var(--color-gold-500)]' : ''"
         :aria-expanded="cash.open"
         aria-controls="oda_cash_body"
         @click="cash.open = !cash.open"
       >
-        <ChevronDown class="h-4 w-4 shrink-0 text-slate-400 transition-transform" :class="{ '-rotate-90': !cash.open }" />
-        <h2 id="oda_cash_title" class="text-sm font-semibold text-slate-900">Cash Management Report</h2>
-        <span class="rounded bg-inflow-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-inflow-700">
-          Total: {{ hasSearched ? cash.total : '…' }}
+        <ChevronDown class="h-4 w-4 shrink-0 text-slate-500 transition-transform" :class="{ '-rotate-90': !cash.open }" />
+        <h2 id="oda_cash_title" class="text-base font-semibold text-slate-900">Cash Management Report</h2>
+        <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+          Total: <span class="font-figure font-semibold tabular-nums">{{ hasSearched ? cash.total : '…' }}</span>
         </span>
-        <span v-if="hasSearched && cash.total > 0 && cashFullyLoaded" class="ml-auto text-xs tabular-nums text-slate-500">
-          IN {{ formatAmount(cashIn) }} · OUT {{ formatAmount(cashOut) }}
+        <span v-if="hasSearched && cash.total > 0 && cashFullyLoaded" class="ml-auto flex items-center gap-4">
+          <span class="inline-flex items-center gap-1.5">
+            <DirectionTag direction="in">IN</DirectionTag>
+            <span class="font-figure text-sm font-semibold tabular-nums text-slate-900">{{ formatAmount(cashIn) }}</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <DirectionTag direction="out">OUT</DirectionTag>
+            <span class="font-figure text-sm font-semibold tabular-nums text-slate-900">{{ formatAmount(cashOut) }}</span>
+          </span>
         </span>
       </button>
       <div v-show="cash.open" id="oda_cash_body" class="border-t border-slate-200 p-3">
@@ -525,10 +544,10 @@ onMounted(() => {
           :empty-message="isLoading ? 'Loading…' : 'No cash transactions for these filters.'"
         >
           <template #added_at="{ row }">
-            <span class="whitespace-nowrap">{{ formatRowTime(row.added_at) }}</span>
+            <span class="whitespace-nowrap tabular-nums text-slate-600">{{ formatRowTime(row.added_at) }}</span>
           </template>
           <template #id="{ row }">
-            <span class="tabular-nums text-slate-700">{{ row.id }}</span>
+            <span class="font-figure font-medium tabular-nums text-slate-900">{{ row.id }}</span>
           </template>
           <template #type="{ row }">
             <span
@@ -545,7 +564,7 @@ onMounted(() => {
             <span class="whitespace-nowrap text-slate-600">{{ row.category_name || '—' }}</span>
           </template>
           <template #amount="{ row }">
-            <span class="font-semibold tabular-nums text-slate-900">{{ formatAmount(row.amount) }}</span>
+            <span class="font-figure font-semibold tabular-nums text-slate-900">{{ formatAmount(row.amount) }}</span>
           </template>
           <template #payment_method="{ row }">
             <span class="whitespace-nowrap">{{ cashMethodLabel(row.payment_method, row.bank_name) }}</span>
@@ -555,7 +574,7 @@ onMounted(() => {
           </template>
         </DataTable>
         <div v-if="cash.pageNo < cash.totalPages" class="mt-3 flex items-center justify-center gap-3">
-          <span class="text-xs text-slate-500">{{ cash.rows.length }} of {{ cash.total }}</span>
+          <span class="text-xs tabular-nums text-slate-500">{{ cash.rows.length }} of {{ cash.total }}</span>
           <BaseButton variant="secondary" type="button" :disabled="cash.loadingMore" @click="loadMore('cash')">
             {{ cash.loadingMore ? 'Loading…' : 'Load More' }}
           </BaseButton>

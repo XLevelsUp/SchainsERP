@@ -1,48 +1,129 @@
 @import 'tailwindcss';
 
+/*
+|--------------------------------------------------------------------------
+| SChains brand theme: Brand & Style Guidelines v1.0 (08 Dec 2026),
+| frontend/SChains_ERP_Brand_and_Style_Guidelines.pdf.
+|--------------------------------------------------------------------------
+| Trialled on One Day Action and rolled out app-wide on 2026-12-10. It works
+| by redefining Tailwind's own colour scales, so every existing class
+| (`text-slate-500`, `bg-red-50`, `bg-brand-600`...) picks up the guide
+| without page edits. New code keeps using these same class names.
+|
+|  - slate = the guide's warm neutrals: 50 Warm Ivory (canvas), 200 Border
+|    Neutral, 900 Graphite Charcoal. 500 is #5F6570, not the guide's
+|    #737982, which is only 4.4:1 on white (fails AA for small text).
+|  - brand = Graphite for primary buttons, focus and links, with Champagne
+|    as the light / accent shades (selected options, active menu item).
+|    Champagne #C6A66B is 2.3:1 on white: fills, borders and markers only,
+|    never text. Gold text uses gold-700 (#84662A, 5.4:1).
+|  - Status hues: red = Destructive / Stock OUT #C64B4B, emerald = Success /
+|    Stock IN #16845B, amber = Warning #D69A35, sky / blue = Information
+|    #52749B. Active / Inactive stay green / red (agreed 2026-12-08), in
+|    the guide's shades.
+|  - Inter for the UI; figures keep IBM Plex Sans Condensed (font-figure)
+|    so dense grids still fit. Both loaded in index.html.
+|  - Density stays compact (DataTable defaults to `compact`, about 36px
+|    rows), not the guide's 44-48px.
+|--------------------------------------------------------------------------
+*/
 @theme {
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
+  --color-slate-50: #f6f5f1;
+  --color-slate-100: #efede7;
+  --color-slate-200: #e9e7e0;
+  --color-slate-300: #d6d2c7;
+  --color-slate-400: #9a9890;
+  --color-slate-500: #5f6570;
+  --color-slate-600: #4e535c;
+  --color-slate-700: #3a3f47;
+  --color-slate-800: #2a2e35;
+  --color-slate-900: #20242b;
+  --color-slate-950: #16191e;
+
+  --color-brand-50: #f5efe3;
+  --color-brand-100: #ece0c8;
+  --color-brand-200: #dcc79f;
+  --color-brand-400: #c6a66b;
+  --color-brand-500: #c6a66b;
+  --color-brand-600: #20242b;
+  --color-brand-700: #3a3f47;
+
+  --color-red-50: #fbeeee;
+  --color-red-100: #f5d7d7;
+  --color-red-200: #ebb6b6;
+  --color-red-300: #e09797;
+  --color-red-400: #d67b7b;
+  --color-red-500: #cd6262;
+  --color-red-600: #c64b4b;
+  --color-red-700: #a33b3b;
+  --color-red-800: #842f2f;
+  --color-red-900: #6b2727;
+
+  --color-emerald-50: #e9f4ef;
+  --color-emerald-100: #cfe7db;
+  --color-emerald-200: #a9d3bf;
+  --color-emerald-300: #7dbd9f;
+  --color-emerald-400: #4aa27c;
+  --color-emerald-500: #1f9468;
+  --color-emerald-600: #16845b;
+  --color-emerald-700: #106a48;
+  --color-emerald-800: #0d553a;
+  --color-emerald-900: #0a432e;
+
+  --color-amber-50: #fbf4e7;
+  --color-amber-100: #f6e6c6;
+  --color-amber-200: #eed09a;
+  --color-amber-300: #e4b86a;
+  --color-amber-400: #dca74f;
+  --color-amber-500: #d69a35;
+  --color-amber-600: #b97f22;
+  --color-amber-700: #93641b;
+  --color-amber-800: #744f17;
+  --color-amber-900: #5c3f14;
+
+  --color-sky-50: #eef2f7;
+  --color-sky-100: #dbe3ee;
+  --color-sky-200: #b9c8dc;
+  --color-sky-600: #52749b;
+  --color-sky-700: #435f80;
+  --color-sky-800: #364c66;
+  --color-blue-600: #52749b;
 
   /*
   | Ledger palette — first adopted by Stock and Cash Management.
   |
   | Direction is the colour system: every OUT/PAY action, badge and figure
-  | uses `outflow`, every IN/RECEIVE one uses `inflow`. They are the legacy
-  | screen's red/green convention, kept for operator recognition but pulled
-  | down to oxblood/verdigris so a screen full of them stays calm.
+  | uses `outflow`, every IN/RECEIVE one uses `inflow` (the guide's Stock
+  | OUT / Stock IN colours, 2026-12-10).
   |
-  | `gold` is the accent and only the accent — fine-gold (purity) figures
-  | and focus rings — never a surface. `ink` is the charcoal used for the
-  | primary action and the strongest figures.
+  | `gold` is the accent and only the accent — fine-gold (purity) figures,
+  | markers and focus rings — never a surface. `ink` is the charcoal used
+  | for the primary action and the strongest figures.
   */
   --color-ink-700: #3a3f47;
   --color-ink-800: #2a2e35;
-  --color-ink-900: #1b1e23;
+  --color-ink-900: #20242b;
 
   --color-gold-50: #faf6ec;
   --color-gold-100: #f3e9d2;
   --color-gold-200: #e6d3a6;
-  --color-gold-500: #b38b3a;
+  --color-gold-500: #c6a66b;
   --color-gold-600: #9c7730;
   --color-gold-700: #84662a;
 
-  --color-outflow-50: #fbf2f0;
-  --color-outflow-100: #f5dfda;
-  --color-outflow-200: #e9bfb6;
-  --color-outflow-600: #a23b2e;
-  --color-outflow-700: #862f24;
+  --color-outflow-50: #fbeeee;
+  --color-outflow-100: #f5d7d7;
+  --color-outflow-200: #ebb6b6;
+  --color-outflow-600: #c64b4b;
+  --color-outflow-700: #a33b3b;
 
-  --color-inflow-50: #eef6f2;
-  --color-inflow-100: #d6eae0;
-  --color-inflow-200: #b1d3c2;
-  --color-inflow-600: #2e6b55;
-  --color-inflow-700: #245644;
+  --color-inflow-50: #e9f4ef;
+  --color-inflow-100: #cfe7db;
+  --color-inflow-200: #a9d3bf;
+  --color-inflow-600: #16845b;
+  --color-inflow-700: #106a48;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
   /*
   | Figures face: grams, touch, purity, amounts, and the small uppercase

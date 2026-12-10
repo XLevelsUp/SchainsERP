@@ -4,12 +4,17 @@ import { ChevronsLeft, ChevronsRight, LogOut, Menu, ShieldCheck, X } from 'lucid
 import { RouterLink, useRoute } from 'vue-router'
 import type { NavItem, NavLink } from '@/types/nav'
 import NavGroupItem from './NavGroupItem.vue'
+import { NAV_ITEM_ACTIVE, NAV_ITEM_IDLE } from './navClasses'
 
 /*
 | Presentational: the shells own the session. AppShell passes the app's
 | navigation and store, AdminShell the admin console's, so both realms share
 | one sidebar and look like one product. `variant: 'admin'` swaps the mark
 | for a shield and shows the badge, so it's always clear which side you're on.
+|
+| Charcoal navigation rail (brand guide, 2026-12-10): graphite surface,
+| light labels, and a champagne marker on the active item. The classes are
+| shared with NavGroupItem through navClasses.ts.
 */
 const props = withDefaults(
   defineProps<{
@@ -41,31 +46,30 @@ function expandSidebar() {
   isCollapsed.value = false
 }
 
-const markClass = props.variant === 'admin' ? 'bg-slate-900' : 'bg-brand-600'
+// App: a champagne tile with the graphite "S". Console: the shield in
+// champagne on a lighter tile, next to the Admin badge.
+const markClass = props.variant === 'admin' ? 'bg-white/10 text-gold-500' : 'bg-gold-500 text-slate-900'
 </script>
 
 <template>
   <header
-    class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 lg:hidden print:hidden"
+    class="flex h-14 shrink-0 items-center justify-between border-b border-white/10 bg-slate-900 px-4 lg:hidden print:hidden"
   >
     <div class="flex items-center gap-2">
-      <div
-        class="flex h-8 w-8 items-center justify-center rounded-md text-sm font-semibold text-white"
-        :class="markClass"
-      >
+      <div class="flex h-8 w-8 items-center justify-center rounded-md text-sm font-bold" :class="markClass">
         <ShieldCheck v-if="variant === 'admin'" class="h-4 w-4" aria-hidden="true" />
         <template v-else>S</template>
       </div>
-      <span class="text-sm font-semibold text-slate-900">{{ title }}</span>
+      <span class="text-sm font-semibold text-white">{{ title }}</span>
       <span
         v-if="badge"
-        class="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase"
+        class="rounded bg-gold-500 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-900 uppercase"
         >{{ badge }}</span
       >
     </div>
     <button
       type="button"
-      class="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+      class="rounded-md p-2 text-slate-300 hover:bg-white/10 hover:text-white"
       aria-label="Toggle menu"
       @click="isMobileOpen = !isMobileOpen"
     >
@@ -80,23 +84,21 @@ const markClass = props.variant === 'admin' ? 'bg-slate-900' : 'bg-brand-600'
   />
 
   <aside
-    class="fixed inset-y-0 left-0 z-40 flex h-screen w-64 shrink-0 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 print:hidden lg:static lg:translate-x-0"
+    class="fixed inset-y-0 left-0 z-40 flex h-screen w-64 shrink-0 -translate-x-full flex-col bg-slate-900 transition-transform duration-200 print:hidden lg:static lg:translate-x-0"
     :class="[isMobileOpen ? 'translate-x-0' : '', isCollapsed ? 'lg:w-[68px]' : 'lg:w-64']"
   >
-    <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 px-4">
+    <div class="flex h-16 shrink-0 items-center gap-2 border-b border-white/10 px-4">
       <div
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-semibold text-white"
+        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-bold"
         :class="markClass"
       >
         <ShieldCheck v-if="variant === 'admin'" class="h-4 w-4" aria-hidden="true" />
         <template v-else>S</template>
       </div>
-      <span v-if="!isCollapsed" class="truncate text-sm font-semibold text-slate-900">{{
-        title
-      }}</span>
+      <span v-if="!isCollapsed" class="truncate text-sm font-semibold text-white">{{ title }}</span>
       <span
         v-if="badge && !isCollapsed"
-        class="rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white uppercase"
+        class="rounded bg-gold-500 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-900 uppercase"
         >{{ badge }}</span
       >
     </div>
@@ -113,12 +115,7 @@ const markClass = props.variant === 'admin' ? 'bg-slate-900' : 'bg-brand-600'
           v-else
           :to="item.to"
           class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
-          :class="[
-            route.path === item.to
-              ? 'bg-brand-50 text-brand-600'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-            isCollapsed ? 'justify-center' : '',
-          ]"
+          :class="[route.path === item.to ? NAV_ITEM_ACTIVE : NAV_ITEM_IDLE, isCollapsed ? 'justify-center' : '']"
           :title="isCollapsed ? item.label : undefined"
           @click="isMobileOpen = false"
         >
@@ -128,15 +125,15 @@ const markClass = props.variant === 'admin' ? 'bg-slate-900' : 'bg-brand-600'
       </template>
     </nav>
 
-    <div class="shrink-0 border-t border-slate-200 p-3">
-      <div v-if="userName && !isCollapsed" class="truncate px-3 pb-2 text-sm text-slate-600">
+    <div class="shrink-0 border-t border-white/10 p-3">
+      <div v-if="userName && !isCollapsed" class="truncate px-3 pb-2 text-sm text-slate-400">
         {{ userName }}
       </div>
       <RouterLink
         v-if="footerLink"
         :to="footerLink.to"
-        class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-        :class="isCollapsed ? 'justify-center' : ''"
+        class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium"
+        :class="[NAV_ITEM_IDLE, isCollapsed ? 'justify-center' : '']"
         :title="isCollapsed ? footerLink.label : undefined"
         @click="isMobileOpen = false"
       >
@@ -145,8 +142,8 @@ const markClass = props.variant === 'admin' ? 'bg-slate-900' : 'bg-brand-600'
       </RouterLink>
       <button
         type="button"
-        class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
-        :class="isCollapsed ? 'justify-center' : ''"
+        class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60"
+        :class="[NAV_ITEM_IDLE, isCollapsed ? 'justify-center' : '']"
         :title="isCollapsed ? 'Sign out' : undefined"
         :disabled="isSigningOut"
         @click="emit('sign-out')"
@@ -156,7 +153,7 @@ const markClass = props.variant === 'admin' ? 'bg-slate-900' : 'bg-brand-600'
       </button>
       <button
         type="button"
-        class="mt-1 hidden w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:flex"
+        class="mt-1 hidden w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-400 hover:bg-white/5 hover:text-white lg:flex"
         :aria-label="isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
         @click="toggleCollapsed"
       >

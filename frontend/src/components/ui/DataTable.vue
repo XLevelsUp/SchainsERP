@@ -2,25 +2,29 @@
 import type { DataTableColumn } from '@/types/table'
 
 /*
-| `size`, `flush` and `maxHeight` are all opt-in: omitting them renders
+| `flush` and `maxHeight` are opt-in: omitting them renders
 | exactly what this table has always rendered. `flush` drops the card
 | chrome so the table can sit inside a panel that already has a border,
 | and `maxHeight` turns the wrapper into its own scroll pane with a
 | sticky header — used where two tables sit side by side and each needs
 | to page independently.
+|
+| `size`: `compact` is the default since the brand rollout (2026-12-10):
+| about 36px rows, 13px text. `md` (~44px) is the old roomy size; `sm` is
+| for dense entry grids.
 */
 withDefaults(
   defineProps<{
     columns: DataTableColumn<T>[]
     rows: T[]
     emptyMessage?: string
-    size?: 'md' | 'sm'
+    size?: 'md' | 'compact' | 'sm'
     flush?: boolean
     maxHeight?: string
   }>(),
   {
     emptyMessage: undefined,
-    size: 'md',
+    size: 'compact',
     flush: false,
     maxHeight: undefined,
   },
@@ -46,8 +50,8 @@ withDefaults(
             class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase"
             :class="[
               column.align === 'right' ? 'text-right' : 'text-left',
-              size === 'sm' ? 'px-2.5 py-2' : 'px-4 py-3',
-              maxHeight ? 'sticky top-0 z-10 shadow-[inset_0_-1px_0_#e2e8f0]' : '',
+              size === 'sm' ? 'px-2.5 py-2' : size === 'compact' ? 'px-3 py-2.5 whitespace-nowrap' : 'px-4 py-3',
+              maxHeight ? 'sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--color-slate-200)]' : '',
             ]"
           >
             <!-- Opt-in, e.g. a select-all checkbox; the label otherwise. -->
@@ -60,7 +64,7 @@ withDefaults(
           <td
             :colspan="columns.length"
             class="text-center text-sm text-slate-500"
-            :class="size === 'sm' ? 'px-2.5 py-8' : 'px-4 py-10'"
+            :class="size === 'md' ? 'px-4 py-10' : 'px-2.5 py-8'"
           >
             {{ emptyMessage ?? 'No data yet.' }}
           </td>
@@ -72,7 +76,7 @@ withDefaults(
             class="text-slate-700"
             :class="[
               column.align === 'right' ? 'text-right' : '',
-              size === 'sm' ? 'px-2.5 py-1.5 text-[13px]' : 'px-4 py-3 text-sm',
+              size === 'sm' ? 'px-2.5 py-1.5 text-[13px]' : size === 'compact' ? 'px-3 py-2 text-[13px]' : 'px-4 py-3 text-sm',
             ]"
           >
             <slot :name="String(column.key)" :row="row" :value="row[column.key]">
