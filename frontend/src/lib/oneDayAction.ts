@@ -1,5 +1,6 @@
 import { arrangeFields } from './columnPrefs'
 import { cashMethodLabel, cashTypeBadge } from './cashTxnTypes'
+import { STOCK_IN_TAG } from './stockSource'
 import type {
   OneDayActionCashRow,
   OneDayActionQuery,
@@ -59,7 +60,8 @@ interface CsvField<R> {
 }
 
 const STOCK_FIELDS: CsvField<OneDayActionStockRow>[] = [
-  { col: 'id', header: 'ID', value: (r) => r.id },
+  // Stock In entries are numbered separately (2026-12-10): "9 Stock In".
+  { col: 'id', header: 'ID', value: (r) => (r.source === 'stock_in' ? `${r.id} ${STOCK_IN_TAG}` : r.id) },
   { col: 'added_at', header: 'Date', value: (r) => r.added_at },
   { col: 'stock_type', header: 'Flow', value: (r) => r.stock_type },
   { col: 'entry_type', header: 'Type', value: (r) => r.entry_type },

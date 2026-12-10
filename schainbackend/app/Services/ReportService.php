@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\StockDetails;
+use App\Models\StockLedgerEntry;
 use App\Models\UserDetail;
 use App\Models\RetailerUser; 
 use App\Models\UsersItemsMapping;
@@ -62,7 +63,9 @@ class ReportService
         $mappedEmployeeIds = \App\Models\HeadEmployeeMapping::where('head_id', $headId)->pluck('employee_id')->toArray();
         $allMappedIds = array_unique(array_merge([$headId], $mappedEmployeeIds));
 
-        $query = StockDetails::with(['item', 'givenTo', 'givenBy', 'toItem'])
+        // Both stock tables: Stock In / GMS In / Numeric Wastage In live in
+        // stock_in_details (StockLedgerEntry, 2026-12-10).
+        $query = StockLedgerEntry::with(['item', 'givenTo', 'givenBy', 'toItem'])
             ->where('is_hided', 0)
             ->where('is_freezed', 0);
 
@@ -230,15 +233,15 @@ class ReportService
         $inTotalCount = $inQuery->count();
 
         if (isset($filters['is_export']) && $filters['is_export']) {
-            $outRecords = $outQuery->orderBy('stock_id', 'desc')->get();
-            $inRecords = $inQuery->orderBy('stock_id', 'desc')->get();
+            $outRecords = $outQuery->newestFirst()->get();
+            $inRecords = $inQuery->newestFirst()->get();
         } else {
-            $outRecords = $outQuery->orderBy('stock_id', 'desc')
+            $outRecords = $outQuery->newestFirst()
                 ->skip(($pageNoOut - 1) * $pageSize)
                 ->take($pageSize)
                 ->get();
     
-            $inRecords = $inQuery->orderBy('stock_id', 'desc')
+            $inRecords = $inQuery->newestFirst()
                 ->skip(($pageNoIn - 1) * $pageSize)
                 ->take($pageSize)
                 ->get();
@@ -297,6 +300,7 @@ class ReportService
                     }
                     return [
                         'stock_id' => $record->stock_id,
+                        'source' => $record->source,
                         'entry_type' => $record->entry_type,
                         'stock_type' => $record->stock_type,
                         'type' => $record->type,
@@ -326,6 +330,7 @@ class ReportService
                     }
                     return [
                         'stock_id' => $record->stock_id,
+                        'source' => $record->source,
                         'entry_type' => $record->entry_type,
                         'stock_type' => $record->stock_type,
                         'type' => $record->type,
@@ -347,25 +352,41 @@ class ReportService
         ];
     }
 
-    public function getIdWiseStockReport(int $stockId, int $headId): array
+    /**
+     * $source 'stock_in' opens a Stock In / GMS In / Numeric Wastage In entry
+     * (stock_in_details, its own numbering; 2026-12-10). Lots are drawn only
+     * from stock_details, so such an entry is its own lot with no drawdowns.
+     */
+    public function getIdWiseStockReport(int $stockId, int $headId, string $source = StockLedgerEntry::SOURCE_STOCK): array
     {
-        $baseStock = StockDetails::with(['item', 'toItem', 'givenBy', 'givenTo', 'bill'])->findOrFail($stockId);
-        
-        if ($baseStock->stock_type === 'OUT' && $baseStock->stock_in_id) {
-            $parentLot = StockDetails::with(['item', 'givenBy', 'givenTo', 'bill'])->findOrFail($baseStock->stock_in_id);
-        } else {
-            $parentLot = $baseStock;
-        }
+        $relations = ['item', 'toItem', 'givenBy', 'givenTo', 'bill'];
 
-        $transactions = StockDetails::with(['item', 'toItem', 'givenBy', 'givenTo', 'bill'])
-            ->where(function ($q) use ($parentLot) {
-                $q->where('stock_id', $parentLot->stock_id)
-                  ->orWhere('stock_in_id', $parentLot->stock_id);
-            })
-            ->orderBy('added_at', 'asc')
-            ->get();
+        if ($source === StockLedgerEntry::SOURCE_STOCK_IN) {
+            $baseStock = StockLedgerEntry::with($relations)
+                ->where('source', StockLedgerEntry::SOURCE_STOCK_IN)
+                ->where('stock_id', $stockId)
+                ->firstOrFail();
+            $parentLot = $baseStock;
+            $transactions = collect([$baseStock]);
+        } else {
+            $baseStock = StockDetails::with($relations)->findOrFail($stockId);
+
+            if ($baseStock->stock_type === 'OUT' && $baseStock->stock_in_id) {
+                $parentLot = StockDetails::with(['item', 'givenBy', 'givenTo', 'bill'])->findOrFail($baseStock->stock_in_id);
+            } else {
+                $parentLot = $baseStock;
+            }
+
+            $transactions = StockDetails::with($relations)
+                ->where(function ($q) use ($parentLot) {
+                    $q->where('stock_id', $parentLot->stock_id)
+                      ->orWhere('stock_in_id', $parentLot->stock_id);
+                })
+                ->orderBy('added_at', 'asc')
+                ->get();
+        }
             
-            $formattedTransactions = $transactions->map(function($txn) use ($headId) {
+            $formattedTransactions = $transactions->map(function($txn) use ($headId, $source) {
                 $itemName = $txn->item ? $txn->item->item_name : '';
                 if ($txn->type === 'ITEMCHANGE' || $txn->type === 'ITEMCONVERSION') {
                     $toItemName = $txn->toItem ? $txn->toItem->item_name : '';
@@ -376,6 +397,7 @@ class ReportService
                 
                 return [
                     'id' => $txn->stock_id,
+                    'source' => $source,
                     'added_at' => (string)$txn->added_at,
                     'item_name' => $itemName,
                     'stock_type' => $txn->stock_type,
@@ -394,11 +416,13 @@ class ReportService
                 ];
             })->toArray();
 
-            $totalConsumed = $transactions->sum('grams');
+            // Nothing is drawn from a Stock In entry (lots are stock_details rows).
+            $totalConsumed = $source === StockLedgerEntry::SOURCE_STOCK_IN ? 0 : $transactions->sum('grams');
             
             return [
                 'stock_summary' => [
                     'queried_id' => $baseStock->stock_id,
+                    'source' => $source,
                     'queried_type' => $baseStock->stock_type,
                     'item_name' => $baseStock->item->item_name ?? '-',
                 ],
@@ -448,7 +472,8 @@ class ReportService
             }
         }
 
-        $query = StockDetails::with(['item', 'toItem', 'givenBy', 'givenTo', 'bill'])
+        // Both stock tables (StockLedgerEntry, 2026-12-10).
+        $query = StockLedgerEntry::with(['item', 'toItem', 'givenBy', 'givenTo', 'bill'])
             ->where('is_freezed', false);
 
         $mappedEmployeeIds = \App\Models\HeadEmployeeMapping::where('head_id', $headId)->pluck('employee_id')->toArray();
@@ -517,9 +542,9 @@ class ReportService
 
         // 5. Pagination & Fetch
         if (isset($filters['is_export']) && $filters['is_export']) {
-            $records = $query->orderBy('stock_id', 'desc')->get();
+            $records = $query->newestFirst()->get();
         } else {
-            $records = $query->orderBy('stock_id', 'desc')
+            $records = $query->newestFirst()
                 ->skip(($pageNo - 1) * $pageSize)
                 ->take($pageSize)
                 ->get();
@@ -617,6 +642,7 @@ class ReportService
 
             return [
                 'stock_id' => $stock->stock_id,
+                'source' => $stock->source,
                 'given_by_name' => $stock->givenBy->name ?? '-',
                 'given_to_name' => $stock->givenTo->name ?? '-',
                 'stock_type' => $displayStockType,
@@ -811,8 +837,12 @@ class ReportService
         $mappedEmployeeIds = \App\Models\HeadEmployeeMapping::where('head_id', $headId)->pluck('employee_id')->toArray();
         $allMappedIds = array_unique(array_merge([$headId], $mappedEmployeeIds));
 
-        $query = StockDetails::with(['item', 'toItem', 'givenBy', 'givenTo', 'addedBy'])
-            ->where('is_freezed', 0);
+        // Both stock tables (StockLedgerEntry, 2026-12-10). Hidden rows are
+        // left out; `hidden=1` lists only them, for Unhide.
+        $showHidden = filter_var($filters['hidden'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $query = StockLedgerEntry::with(['item', 'toItem', 'givenBy', 'givenTo', 'addedBy'])
+            ->where('is_freezed', 0)
+            ->where('is_hided', $showHidden ? 1 : 0);
             
         if ($employeeId) {
             $query->where(function($q) use ($employeeId) {
@@ -875,7 +905,7 @@ class ReportService
         $totalPurity = $totalsQuery->sum('purity');
         $totalPcs = $totalsQuery->sum('no_of_pcs');
 
-        $paginated = $query->orderBy('stock_id', 'desc')->paginate($perPage);
+        $paginated = $query->newestFirst()->paginate($perPage);
 
         // Format the output specifically for the frontend Transaction History table
         $paginated->getCollection()->transform(function ($txn) use ($perspectiveIds) {
@@ -915,6 +945,8 @@ class ReportService
 
             return [
                 'id' => $txn->stock_id,
+                'source' => $txn->source,
+                'is_hided' => (bool) $txn->is_hided,
                 'item_name' => $itemName,
                 'stock_type' => $stockType,
                 'type' => $txn->type,
@@ -1081,7 +1113,8 @@ class ReportService
 
     private function oneDayStockQuery(array $filters, ?int $headId, string $fromDate, string $toDate): Builder
     {
-        $query = StockDetails::with(['item', 'givenBy', 'givenTo'])
+        // Both stock tables (StockLedgerEntry, 2026-12-10).
+        $query = StockLedgerEntry::with(['item', 'givenBy', 'givenTo'])
             ->whereIn('entry_type', [
                 'NORMAL', 'SALES', 'HEADTOHEAD',
                 'OUT_CASH_CONVERTER', 'IN_CASH_CONVERTER',
@@ -1106,7 +1139,7 @@ class ReportService
 
         $this->applyOneDayParties($query, $filters, $headId, 'given_by', 'given_to');
 
-        return $query->orderByDesc('added_at')->orderByDesc('stock_id');
+        return $query->newestFirst();
     }
 
     private function oneDayCashQuery(array $filters, ?int $headId, string $fromDate, string $toDate): Builder
@@ -1174,6 +1207,7 @@ class ReportService
     {
         return [
             'id' => $stock->stock_id,
+            'source' => $stock->source,
             'entry_type' => $stock->entry_type,
             'stock_type' => $stock->stock_type,
             'given_by' => $stock->givenBy?->name ?? '-',

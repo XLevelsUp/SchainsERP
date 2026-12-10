@@ -1,3 +1,4 @@
+import type { StockSource } from './stockSource'
 // GET /report/one-day-action (app) and /admin/reports/one-day-action
 // (console): ReportService::getOneDayActionReport.
 //
@@ -33,6 +34,7 @@ export interface OneDayActionQuery {
 
 export interface OneDayActionStockRow {
   id: number
+  source: StockSource
   entry_type: string
   stock_type: string
   // Resolved names, "-" when the relation is missing.

@@ -7,6 +7,7 @@ import type {
   IdWiseReportResult,
   ItemsObcbQuery,
   ItemsObcbResult,
+  StockSource,
 } from '@/types'
 
 function buildQuery<T extends object>(params: T): string {
@@ -52,10 +53,13 @@ export function createStockReportsApi(api: ApiClient, resource: string, realm: D
 
     // Lot lineage for one stock row: the parent lot it belongs to, every
     // child transaction drawn from that lot, and a received/consumed/balance
-    // reconciliation. 404s if stock_id doesn't exist.
-    getIdWise: (stockId: number) =>
+    // reconciliation. 404s if stock_id doesn't exist. source 'stock_in' opens a
+    // Stock In / GMS In / Numeric Wastage In entry (its own numbering, 2026-12-10).
+    getIdWise: (stockId: number, source: StockSource = 'stock') =>
       api
-        .get<ApiResponse<IdWiseReportResult>>(`${resource}/id-wise${buildQuery({ stock_id: stockId })}`)
+        .get<ApiResponse<IdWiseReportResult>>(
+          `${resource}/id-wise${buildQuery(source === 'stock_in' ? { stock_id: stockId, source } : { stock_id: stockId })}`,
+        )
         .then((r) => r.data),
   }
 }

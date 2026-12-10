@@ -278,7 +278,7 @@ class StockDetailsController extends Controller
     public function postHide(HideStockRequest $request): JsonResponse
     {
         try {
-            $this->stockOutService->hideStocks($request->input('stock_ids'));
+            $this->stockOutService->hideStocks($request->input('stock_ids', []), $request->input('stock_in_ids', []));
 
             return response()->json([
                 'success' => true,
@@ -299,7 +299,7 @@ class StockDetailsController extends Controller
     public function postUnhide(HideStockRequest $request): JsonResponse
     {
         try {
-            $this->stockOutService->unhideStocks($request->input('stock_ids'));
+            $this->stockOutService->unhideStocks($request->input('stock_ids', []), $request->input('stock_in_ids', []));
 
             return response()->json([
                 'success' => true,
@@ -447,21 +447,25 @@ class StockDetailsController extends Controller
     {
         try {
             $request->validate([
-                'stock_id' => 'required|integer'
+                'stock_id' => 'required|integer',
+                'source' => 'nullable|in:stock,stock_in',
             ]);
+            $source = $request->input('source') ?: \App\Models\StockLedgerEntry::SOURCE_STOCK;
 
             if ($denied = $this->forbidOtherUsersRecords($request, ['head_id'])) {
                 return $denied;
             }
 
             // A non-head may only open a stock row they are a party to.
-            $stock = StockDetails::find($request->input('stock_id'));
+            $stock = $source === \App\Models\StockLedgerEntry::SOURCE_STOCK_IN
+                ? \App\Models\StockInDetail::find($request->input('stock_id'))
+                : StockDetails::find($request->input('stock_id'));
             if ($stock && ($denied = $this->forbidUnlessParty($request, $stock->given_by, $stock->given_to))) {
                 return $denied;
             }
 
             $headId = $request->query('head_id') ?? $this->getActingUserId($request);
-            $result = $this->reportService->getIdWiseStockReport($request->input('stock_id'), $headId);
+            $result = $this->reportService->getIdWiseStockReport((int) $request->input('stock_id'), (int) $headId, $source);
 
             return response()->json([
                 'success' => true,

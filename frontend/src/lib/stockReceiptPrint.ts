@@ -1,5 +1,7 @@
 import { nextTick, ref } from 'vue'
 import { stockReportsApi } from './stockReportsApi'
+import type { StockSource } from '@/types'
+import { stockRowKey } from './stockSource'
 import { useToastStore } from '@/stores/toast'
 
 /*
@@ -55,9 +57,12 @@ async function loadReceipt(
   stockId: number,
   viewer: StockReceiptViewer,
   pcs: number | null,
+  source: StockSource,
 ): Promise<StockReceipt> {
-  const lot = await stockReportsApi.getIdWise(stockId)
-  const txn = lot.transactions.find((row) => row.id === stockId)
+  // source 'stock_in': a Stock In / GMS In / Numeric Wastage In entry, whose
+  // id is numbered separately from stock_details (2026-12-10).
+  const lot = await stockReportsApi.getIdWise(stockId, source)
+  const txn = lot.transactions.find((row) => row.id === stockId && (row.source ?? 'stock') === source)
   if (!txn) throw new Error(`Transaction #${stockId} was not returned by the stock report.`)
 
   const [date, time] = txn.added_at.split(' ')
@@ -72,7 +77,7 @@ async function loadReceipt(
           page_size: 100,
         })
       : null
-  const balance = ledger?.records.find((row) => row.stock_id === stockId) ?? null
+  const balance = ledger?.records.find((row) => row.stock_id === stockId && (row.source ?? 'stock') === source) ?? null
 
   return {
     givenBy: txn.given_by,
@@ -94,13 +99,19 @@ export function useStockReceiptPrint() {
   const receipt = ref<StockReceipt | null>(null)
   // The row being fetched — its button shows busy and every print button
   // is held off until the dialog opens, so a double click can't race.
-  const printingId = ref<number | null>(null)
+  // stockRowKey(source, id): the two stock tables number their ids separately.
+  const printingId = ref<string | null>(null)
 
-  async function printReceipt(stockId: number, viewer: StockReceiptViewer, pcs: number | null = null) {
+  async function printReceipt(
+    stockId: number,
+    viewer: StockReceiptViewer,
+    pcs: number | null = null,
+    source: StockSource = 'stock',
+  ) {
     if (printingId.value !== null) return
-    printingId.value = stockId
+    printingId.value = stockRowKey(source, stockId)
     try {
-      receipt.value = await loadReceipt(stockId, viewer, pcs)
+      receipt.value = await loadReceipt(stockId, viewer, pcs, source)
       document.body.classList.add(STOCK_RECEIPT_PRINT_CLASS)
       await nextTick()
       // afterprint rather than a synchronous cleanup: window.print() blocks

@@ -95,6 +95,19 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
   * **Monthly basic salary** (`user_details.monthly_basic_salary`, whole rupees, SALARY profile): on the user form; when set, Per day salary follows it (÷ 30.5, rounded) and can't be typed. Masked like the per-day salary.
   * Closing Stock's Per Day Salary ⓘ opens Salary Details in the console (the app keeps a grey icon: salary is console-only).
 
+## Stock In entries are in every listing (agreed 2026-12-10)
+
+* Stock In, GMS In and Numeric Wastage In are saved in `stock_in_details`; every other stock entry is in `stock_details`.
+* **Transaction History, One Day Action, Items OB CB, Consolidated and ID Wise list both tables**, through `App\Models\StockLedgerEntry` (a read-only `UNION ALL`).
+  * Each row carries `source` (`stock` | `stock_in`): the two tables number their ids separately, so a row is (source, id).
+  * On screen, a Stock In id carries a small "Stock In" tag (`StockIdCell`, `lib/stockSource.ts`). ID Wise opens it with `source=stock_in`.
+  * A new stock listing does the same.
+* **Lot pickers stay `stock_details` only** (Metal, Item Change, Item Conversion: the legacy query). A Stock In entry is never a lot.
+* **Item Conversion alloys are a record only:** they move no balance and aren't added to the converted grams.
+* **Hide / Unhide** (Stocks page Transaction History):
+  * Hidden rows leave the history. **Show hidden** lists only them, with **Unhide**.
+  * Both take `stock_ids` and `stock_in_ids`. Hiding a `stock_details` row also hides its parent lot.
+
 ## Inactive is a red badge (agreed 2026-12-08)
 
 * Everywhere a status shows (Users, Roles, Phone Book in both logins, Banks, Clients, Customer Touch, Customer Touch Mappings, Fitem Boxes, and the View dialogs): **Active** green (`bg-emerald-50 text-emerald-700`), **Inactive** red (`bg-red-50 text-red-600`, the Items page's "No"). New pages do the same.

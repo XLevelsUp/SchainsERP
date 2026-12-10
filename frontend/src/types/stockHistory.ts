@@ -1,8 +1,13 @@
 // GET /stock-details/history — paginated transaction history for a head,
 // with grand totals calculated across the full filtered dataset (not just
 // the current page).
+import type { StockSource } from './stockSource'
+
 export interface StockHistoryRow {
   id: number
+  source: StockSource
+  // Only true when the history was asked for hidden rows (hidden=1).
+  is_hided: boolean
   item_name: string
   stock_type: 'IN' | 'OUT'
   grams: number
@@ -40,4 +45,6 @@ export interface StockHistoryQuery {
   to_date?: string
   page_size?: number
   page?: number
+  // true: only the hidden rows (for Unhide); otherwise hidden rows are left out.
+  hidden?: boolean
 }

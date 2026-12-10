@@ -1,3 +1,4 @@
+import type { StockSource } from './stockSource'
 // GET /stock/reports/items-obcb — StockDetailsController::getHistoryItemsObcb
 // -> ReportService::getItemsObcbReport (PR #31).
 //
@@ -12,6 +13,7 @@
 
 export interface ItemsObcbRow {
   stock_id: number
+  source: StockSource
   given_by_name: string
   given_to_name: string
   // Resolved to the head's perspective server-side: an OUT row addressed to

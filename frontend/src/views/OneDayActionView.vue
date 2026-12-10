@@ -9,6 +9,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import StockIdCell from '@/components/stock/StockIdCell.vue'
 import DirectionTag from '@/components/ui/DirectionTag.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
 import { reportApi } from '@/lib/reportApi'
@@ -466,7 +467,7 @@ onMounted(() => {
             <span class="whitespace-nowrap tabular-nums text-slate-600">{{ formatRowTime(row.added_at) }}</span>
           </template>
           <template #id="{ row }">
-            <span class="font-figure font-medium tabular-nums text-slate-900">{{ row.id }}</span>
+            <StockIdCell :id="row.id" :source="row.source" />
           </template>
           <template #stock_type="{ row }">
             <DirectionTag v-if="isFlow(row.stock_type)" :direction="row.stock_type === 'IN' ? 'in' : 'out'" variant="pill">{{ row.stock_type }}</DirectionTag>

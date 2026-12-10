@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\OverAllBill;
 use App\Models\BillingEntry;
 use App\Models\StockDetails;
+use App\Models\StockInDetail;
 use App\Models\ItemChangeHistory;
 use App\Models\GmsHistory;
 use App\Models\NumericWastage;
@@ -925,63 +926,69 @@ class StockOutService extends BaseStockService
     /**
      * 6. Hide specific stock details and their parent
      */
-    public function hideStocks(array $stockIds): void
+    public function hideStocks(array $stockIds, array $stockInIds = []): void
     {
-        DB::transaction(function () use ($stockIds) {
-            foreach ($stockIds as $id) {
-                $stock = StockDetails::findOrFail($id);
-                $stock->is_hided = true;
-                $stock->save();
-
-                // If parent stock_in_id is linked, hide it as well
-                if ($stock->stock_in_id) {
-                    $parent = StockDetails::find($stock->stock_in_id);
-                    if ($parent) {
-                        $parent->is_hided = true;
-                        $parent->save();
-                    }
-                }
-            }
-
-            SystemLogService::log(
-                'STOCK',
-                'STOCK_HIDE',
-                null,
-                count($stockIds) > 0 ? $stockIds[0] : null,
-                'stock_details',
-                "Hidden " . count($stockIds) . " stock records",
-                ['stock_ids' => $stockIds]
-            );
-        });
+        $this->setHidden($stockIds, $stockInIds, true);
     }
 
-    public function unhideStocks(array $stockIds): void
+    public function unhideStocks(array $stockIds, array $stockInIds = []): void
     {
-        DB::transaction(function () use ($stockIds) {
+        $this->setHidden($stockIds, $stockInIds, false);
+    }
+
+    /**
+     * Hide / Unhide: $stockIds are stock_details rows (each also sets its
+     * parent lot, stock_in_id); $stockInIds are Stock In / GMS In / Numeric
+     * Wastage In entries in stock_in_details (2026-12-10), which have no
+     * parent lot. Never a delete: balances are untouched.
+     */
+    private function setHidden(array $stockIds, array $stockInIds, bool $hidden): void
+    {
+        DB::transaction(function () use ($stockIds, $stockInIds, $hidden) {
             foreach ($stockIds as $id) {
                 $stock = StockDetails::findOrFail($id);
-                $stock->is_hided = false;
+                $stock->is_hided = $hidden;
                 $stock->save();
 
-                // If parent stock_in_id is linked, unhide it as well
+                // If parent stock_in_id is linked, (un)hide it as well
                 if ($stock->stock_in_id) {
                     $parent = StockDetails::find($stock->stock_in_id);
                     if ($parent) {
-                        $parent->is_hided = false;
+                        $parent->is_hided = $hidden;
                         $parent->save();
                     }
                 }
             }
 
-            SystemLogService::log(
-                'STOCK',
-                'STOCK_UNHIDE',
-                null,
-                count($stockIds) > 0 ? $stockIds[0] : null,
-                'stock_details',
-                "Unhidden " . count($stockIds) . " stock records",
-                ['stock_ids' => $stockIds]
-            );
+            foreach ($stockInIds as $id) {
+                $entry = StockInDetail::findOrFail($id);
+                $entry->is_hided = $hidden;
+                $entry->save();
+            }
+
+            $verb = $hidden ? 'Hidden' : 'Unhidden';
+            if ($stockIds) {
+                SystemLogService::log(
+                    'STOCK',
+                    $hidden ? 'STOCK_HIDE' : 'STOCK_UNHIDE',
+                    null,
+                    $stockIds[0],
+                    'stock_details',
+                    "{$verb} " . count($stockIds) . " stock records",
+                    ['stock_ids' => $stockIds]
+                );
+            }
+            if ($stockInIds) {
+                SystemLogService::log(
+                    'STOCK',
+                    $hidden ? 'STOCK_HIDE' : 'STOCK_UNHIDE',
+                    null,
+                    $stockInIds[0],
+                    'stock_in_details',
+                    "{$verb} " . count($stockInIds) . " stock in records",
+                    ['stock_in_ids' => $stockInIds]
+                );
+            }
         });
     }
 

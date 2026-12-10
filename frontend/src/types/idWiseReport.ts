@@ -1,3 +1,5 @@
+import type { StockSource } from './stockSource'
+
 // GET /stock/reports/id-wise?stock_id= — StockDetailsController::
 // getIdWiseReport -> ReportService::getIdWiseStockReport (PR #33).
 //
@@ -8,6 +10,7 @@
 
 export interface IdWiseStockSummary {
   queried_id: number
+  source: StockSource
   queried_type: string
   item_name: string
 }
@@ -32,6 +35,7 @@ export interface IdWiseQuantitySummary {
 
 export interface IdWiseTransaction {
   id: number
+  source: StockSource
   added_at: string
   item_name: string
   stock_type: string

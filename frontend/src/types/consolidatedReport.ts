@@ -1,3 +1,4 @@
+import type { StockSource } from './stockSource'
 // GET /stock/reports/consolidated — StockDetailsController::
 // getConsolidatedReport -> ReportService::getConsolidatedReport (PR #31).
 //
@@ -14,6 +15,7 @@ export interface ConsolidatedTotals {
 
 export interface ConsolidatedRow {
   stock_id: number
+  source: StockSource
   entry_type: string
   stock_type: string
   // StockDetails casts these as `decimal:4` and this service passes the

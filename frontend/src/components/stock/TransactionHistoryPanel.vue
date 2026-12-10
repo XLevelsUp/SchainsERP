@@ -3,7 +3,7 @@ import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
 import { arrangeFields, totalRow } from '@/lib/columnPrefs'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, Printer, EyeOff } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Printer, Eye, EyeOff } from 'lucide-vue-next'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
@@ -11,7 +11,8 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import DirectionTag from '@/components/ui/DirectionTag.vue'
 import StockReceiptSlip from '@/components/stock/StockReceiptSlip.vue'
 import { stockHistoryApi } from '@/lib/stockHistoryApi'
-import { stockApi } from '@/lib/stockApi'
+import { stockApi, type StockHideSelection } from '@/lib/stockApi'
+import { STOCK_IN_TAG, stockRowKey } from '@/lib/stockSource'
 import { ApiError } from '@/lib/api'
 import { nowTimestamp } from '@/lib/date'
 import { useStockReceiptPrint } from '@/lib/stockReceiptPrint'
@@ -55,14 +56,19 @@ import type { Item, StockHistoryRow, StockHistoryTotals, UserDetailListItem } fr
 | Hide (POST /stock/hide) lives here because this is the only screen that
 | lists stock_ids. It is NOT a delete: the rows stay in the ledger and keep
 | affecting balances, they just stop being listed by getHistory and
-| getAvailableMetals, both of which filter is_hided.
+| getAvailableMetals, both of which filter is_hided. hideStocks also hides
+| the PARENT lot of any row that has a stock_in_id, so hiding one child can
+| take a whole lot out of the metal picker; the operator is told before
+| confirming.
 |
-| Two things about it the operator has to be told before confirming, because
-| neither is reversible from this app:
-|   - hideStocks also hides the PARENT lot of any row that has a stock_in_id,
-|     so hiding one child can take a whole lot out of the metal picker.
-|   - there is no unhide endpoint. Nothing in the API sets is_hided back to
-|     false, so this is one-way until the backend adds one.
+| Show hidden (2026-12-10) lists only the hidden rows (hidden=1), where the
+| selection offers Unhide (POST /stock/unhide) instead, no confirmation: it
+| only puts rows back.
+|
+| Rows come from both stock tables (2026-12-10): Stock In / GMS In / Numeric
+| Wastage In entries are `source: 'stock_in'`, numbered separately, so rows
+| and the selection are keyed by stockRowKey(source, id), and Hide / Unhide
+| send those ids as stock_in_ids.
 |--------------------------------------------------------------------------
 */
 
@@ -86,6 +92,7 @@ const itemFilter = ref<number | null>(null)
 const fromDate = ref('')
 const toDate = ref('')
 const page = ref(1)
+const showHidden = ref(false)
 
 const rows = ref<StockHistoryRow[]>([])
 const totals = ref<StockHistoryTotals>({ grams: 0, purity: 0, pcs: 0 })
@@ -141,6 +148,7 @@ async function load() {
       to_date: toDate.value || undefined,
       page_size: PER_PAGE,
       page: page.value,
+      hidden: showHidden.value || undefined,
     })
     rows.value = result.transactions.data
     lastPage.value = result.transactions.last_page
@@ -154,7 +162,7 @@ async function load() {
 }
 
 onMounted(load)
-watch([typeFilter, itemFilter, fromDate, toDate, () => props.employeeId], () => {
+watch([typeFilter, itemFilter, fromDate, toDate, showHidden, () => props.employeeId], () => {
   page.value = 1
   load()
 })
@@ -167,20 +175,33 @@ function nextPage() {
   if (page.value < lastPage.value) page.value += 1
 }
 /*
-| Hide selection. Keyed by stock id rather than row index so it survives a
-| re-sort, and cleared on every load so a selection can never outlive the
-| page it was made on.
+| Hide / Unhide selection. Keyed by stockRowKey(source, id) rather than row
+| index so it survives a re-sort, and cleared on every load so a selection
+| can never outlive the page it was made on.
 */
-const selectedIds = ref<Set<number>>(new Set())
+const selectedIds = ref<Set<string>>(new Set())
 const isHiding = ref(false)
 const confirmingHide = ref(false)
 
 const selectedCount = computed(() => selectedIds.value.size)
 const allOnPageSelected = computed(
-  () => rows.value.length > 0 && rows.value.every((row) => selectedIds.value.has(row.id)),
+  () => rows.value.length > 0 && rows.value.every((row) => selectedIds.value.has(rowKey(row))),
 )
 
-function toggleRow(id: number) {
+function rowKey(row: StockHistoryRow): string {
+  return stockRowKey(row.source, row.id)
+}
+
+/** The selected rows on this page, split by table for the API. */
+function selection(): StockHideSelection {
+  const picked = rows.value.filter((row) => selectedIds.value.has(rowKey(row)))
+  return {
+    stock: picked.filter((row) => row.source !== 'stock_in').map((row) => row.id),
+    stock_in: picked.filter((row) => row.source === 'stock_in').map((row) => row.id),
+  }
+}
+
+function toggleRow(id: string) {
   // Reassigned rather than mutated — a Set mutation is not reactive.
   const next = new Set(selectedIds.value)
   if (next.has(id)) next.delete(id)
@@ -190,8 +211,8 @@ function toggleRow(id: number) {
 
 function toggleAllOnPage() {
   const next = new Set(selectedIds.value)
-  if (allOnPageSelected.value) rows.value.forEach((row) => next.delete(row.id))
-  else rows.value.forEach((row) => next.add(row.id))
+  if (allOnPageSelected.value) rows.value.forEach((row) => next.delete(rowKey(row)))
+  else rows.value.forEach((row) => next.add(rowKey(row)))
   selectedIds.value = next
 }
 
@@ -199,7 +220,7 @@ async function confirmHide() {
   if (isHiding.value || selectedIds.value.size === 0) return
   isHiding.value = true
   try {
-    await stockApi.postHideStocks([...selectedIds.value])
+    await stockApi.postHideStocks(selection())
     toast.show(`Hid ${selectedIds.value.size} transaction(s).`, 'success')
     confirmingHide.value = false
     selectedIds.value = new Set()
@@ -212,6 +233,29 @@ async function confirmHide() {
   } finally {
     isHiding.value = false
   }
+}
+
+async function unhideSelected() {
+  if (isHiding.value || selectedIds.value.size === 0) return
+  isHiding.value = true
+  try {
+    await stockApi.postUnhideStocks(selection())
+    toast.show(`Unhid ${selectedIds.value.size} transaction(s).`, 'success')
+    selectedIds.value = new Set()
+    await load()
+  } catch (err) {
+    toast.show(
+      err instanceof ApiError ? err.message : 'Failed to unhide the selected transactions.',
+      'error',
+    )
+  } finally {
+    isHiding.value = false
+  }
+}
+
+function toggleShowHidden() {
+  confirmingHide.value = false
+  showHidden.value = !showHidden.value
 }
 
 // The one name this panel doesn't otherwise carry: whichever user the
@@ -254,7 +298,7 @@ const { receipt, printingId, printReceipt } = useStockReceiptPrint()
 function printRow(row: StockHistoryRow) {
   const viewerId = props.employeeId ?? auth.user?.user_id
   if (viewerId === undefined) return
-  printReceipt(row.id, { userId: viewerId, name: headName.value }, row.pcs || null)
+  printReceipt(row.id, { userId: viewerId, name: headName.value }, row.pcs || null, row.source)
 }
 
 // Header button — the current page of the table, not the whole app shell.
@@ -292,7 +336,7 @@ function headerClass(key: string): string {
 // The printed page report has no ID column unless the columns were changed.
 const printColumns = computed(() => {
   const all = [
-    { col: 'id', label: 'ID', num: false, text: (r: StockHistoryRow) => String(r.id) },
+    { col: 'id', label: 'ID', num: false, text: (r: StockHistoryRow) => (r.source === 'stock_in' ? `${r.id} ${STOCK_IN_TAG}` : String(r.id)) },
     { col: 'item_name', label: 'Item', num: false, text: (r: StockHistoryRow) => r.item_name || '—' },
     { col: 'stock_type', label: 'Type', num: false, text: (r: StockHistoryRow) => (r.stock_type === 'IN' ? 'In' : 'Out') },
     { col: 'grams', label: 'Grams', num: true, text: (r: StockHistoryRow) => formatNumber(r.grams) },
@@ -326,12 +370,31 @@ defineExpose({ refresh: load })
       <div class="flex shrink-0 items-center gap-2">
         <ColumnPicker :table="tableColumns" />
         <button
-          v-if="selectedCount > 0"
+          v-if="selectedCount > 0 && !showHidden"
           type="button"
           class="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-outflow-700 hover:bg-outflow-50"
           @click="confirmingHide = true"
         >
           <EyeOff class="h-3.5 w-3.5" /> Hide {{ selectedCount }} selected
+        </button>
+        <button
+          v-if="selectedCount > 0 && showHidden"
+          type="button"
+          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-40"
+          :disabled="isHiding"
+          @click="unhideSelected"
+        >
+          <Eye class="h-3.5 w-3.5" /> {{ isHiding ? 'Unhiding…' : `Unhide ${selectedCount} selected` }}
+        </button>
+        <button
+          type="button"
+          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:bg-slate-100"
+          :class="showHidden ? 'bg-slate-100 text-ink-900' : 'text-slate-500'"
+          :aria-pressed="showHidden"
+          title="List only the hidden transactions, to unhide them"
+          @click="toggleShowHidden"
+        >
+          <component :is="showHidden ? Eye : EyeOff" class="h-3.5 w-3.5" /> {{ showHidden ? 'Showing hidden' : 'Show hidden' }}
         </button>
         <button
           type="button"
@@ -356,7 +419,7 @@ defineExpose({ refresh: load })
       <p class="mt-1 text-slate-700">
         They stay in the ledger and keep affecting balances — they just stop appearing in this
         history and in the metal picker. Any selected row drawn from a parent lot hides that lot
-        too. <strong class="text-outflow-700">There is no way to un-hide from this app.</strong>
+        too. <strong class="text-outflow-700">Show hidden</strong> lists them again, to unhide.
       </p>
       <div class="mt-2 flex items-center gap-2">
         <BaseButton variant="secondary" :disabled="isHiding" @click="confirmingHide = false">
@@ -458,13 +521,19 @@ defineExpose({ refresh: load })
           <tbody class="divide-y divide-slate-100">
             <tr v-if="rows.length === 0">
               <td :colspan="tableColumns.columns.length" class="px-4 py-8 text-center text-slate-500">
-                {{ hasFilters ? 'No transactions match these filters.' : 'No transactions recorded yet.' }}
+                {{
+                  showHidden
+                    ? 'No hidden transactions.'
+                    : hasFilters
+                      ? 'No transactions match these filters.'
+                      : 'No transactions recorded yet.'
+                }}
               </td>
             </tr>
             <tr
               v-for="(row, index) in rows"
-              :key="row.id"
-              :class="selectedIds.has(row.id) ? 'bg-gold-50' : 'hover:bg-slate-50'"
+              :key="rowKey(row)"
+              :class="selectedIds.has(rowKey(row)) ? 'bg-gold-50' : 'hover:bg-slate-50'"
             >
               <template v-for="column in tableColumns.columns" :key="column.key">
                 <td v-if="column.key === 'select'" class="px-3 py-1.5">
@@ -472,14 +541,17 @@ defineExpose({ refresh: load })
                     type="checkbox"
                     class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
                     :aria-label="`Select transaction ${row.id}`"
-                    :checked="selectedIds.has(row.id)"
-                    @change="toggleRow(row.id)"
+                    :checked="selectedIds.has(rowKey(row))"
+                    @change="toggleRow(rowKey(row))"
                   />
                 </td>
                 <td v-else-if="column.key === 'sno'" class="px-4 py-1.5 font-figure tabular-nums text-slate-400">
                   {{ (page - 1) * PER_PAGE + index + 1 }}
                 </td>
-                <td v-else-if="column.key === 'id'" class="px-3 py-1.5 font-figure tabular-nums text-slate-500">{{ row.id }}</td>
+                <td v-else-if="column.key === 'id'" class="px-3 py-1.5 whitespace-nowrap font-figure tabular-nums text-slate-500">
+                  {{ row.id }}
+                  <span v-if="row.source === 'stock_in'" class="font-sans text-[11px] text-slate-400" title="A Stock In / GMS In / Numeric Wastage In entry (its own numbering)">{{ STOCK_IN_TAG }}</span>
+                </td>
                 <td v-else-if="column.key === 'item_name'" class="px-3 py-1.5 whitespace-nowrap text-slate-800">
                   {{ row.item_name || '—' }}
                 </td>
@@ -517,7 +589,7 @@ defineExpose({ refresh: load })
                     :disabled="printingId !== null"
                     @click="printRow(row)"
                   >
-                    <Printer class="h-4 w-4" :class="printingId === row.id ? 'animate-pulse' : ''" />
+                    <Printer class="h-4 w-4" :class="printingId === rowKey(row) ? 'animate-pulse' : ''" />
                   </button>
                 </td>
               </template>
@@ -572,7 +644,7 @@ defineExpose({ refresh: load })
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in rows" :key="row.id">
+        <tr v-for="row in rows" :key="rowKey(row)">
           <td v-for="column in printColumns" :key="column.col" :class="{ 'tp-num': column.num }">{{ column.text(row) }}</td>
         </tr>
       </tbody>

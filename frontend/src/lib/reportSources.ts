@@ -1,4 +1,5 @@
 import type {
+  StockSource,
   ConsolidatedQuery,
   ConsolidatedResult,
   IdWiseReportResult,
@@ -68,7 +69,7 @@ export interface ItemConversionGroupSource {
 }
 
 export interface IdWiseSource {
-  fetch: (stockId: number) => Promise<IdWiseReportResult>
+  fetch: (stockId: number, source?: StockSource) => Promise<IdWiseReportResult>
 }
 
 // Roles History (2026-12-01): the balances (each load with the special

@@ -26,6 +26,7 @@ import {
   wastageReportApi,
 } from '@/lib/wastageReport'
 import { itemsApi } from '@/lib/itemsApi'
+import { STOCK_IN_TAG, idWiseQuery } from '@/lib/stockSource'
 import type { WastageReportSource } from '@/lib/reportSources'
 import type { Item, WastageKind, WastageReportResult } from '@/types'
 
@@ -306,16 +307,14 @@ onMounted(async () => {
                 <tr v-for="row in section.data.rows" :key="`${row.source}-${row.id}`" class="hover:bg-slate-50">
                   <template v-for="column in tableColumns.columns" :key="column.key">
                     <td v-if="column.key === 'id'" class="px-2.5 py-1.5 whitespace-nowrap tabular-nums">
+                      <!-- Stock In entries open in ID Wise too, by source (2026-12-10). -->
                       <RouterLink
-                        v-if="row.source === 'stock'"
-                        :to="{ path: idWisePath, query: { stock_id: row.id } }"
+                        :to="{ path: idWisePath, query: idWiseQuery(row.id, row.source) }"
                         class="font-medium text-gold-700 hover:underline"
                       >
                         {{ row.id }}
                       </RouterLink>
-                      <span v-else class="text-slate-700" title="A Stock In entry (its own numbering)">
-                        {{ row.id }} <span class="text-[11px] text-slate-400">Stock In</span>
-                      </span>
+                      <span v-if="row.source === 'stock_in'" class="ml-1 text-[11px] text-slate-400" title="A Stock In entry (its own numbering)">{{ STOCK_IN_TAG }}</span>
                     </td>
                     <td
                       v-else

@@ -22,6 +22,7 @@ const filters = (over: Partial<OneDayActionFilterValues> = {}): OneDayActionFilt
 })
 
 const stockRow: OneDayActionStockRow = {
+  source: 'stock',
   id: 7,
   entry_type: 'NORMAL',
   stock_type: 'OUT',
@@ -98,6 +99,11 @@ describe('oneDayActionCsv', () => {
     expect(lines[1]).toContain('"10.5","92","9.66"')
     expect(lines[2]).toContain('"CASH","9","2026-11-25 11:00:00","IN","Receive","CUST","HEAD A","","SALES"')
     expect(lines[2]).toContain('"1000.00","SBI"')
+  })
+
+  it('marks a Stock In entry id, whose numbering is separate', () => {
+    const lines = oneDayActionCsv([{ ...stockRow, source: 'stock_in', id: 7 }], []).split('\n')
+    expect(lines[1]).toMatch(/^"STOCK","7 Stock In",/)
   })
 
   it('is just the header when nothing matched', () => {

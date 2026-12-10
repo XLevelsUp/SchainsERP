@@ -1,3 +1,4 @@
+import type { StockSource } from './stockSource'
 // The Wastage Report and the Gold Wastage Report (2026-12-03):
 // GET /stock/reports/wastage|gold-wastage (app, heads only) and
 // /admin/reports/wastage|gold-wastage (console). The stock entries carrying
@@ -8,7 +9,7 @@ export type WastageKind = 'fitem' | 'gold'
 
 export interface WastageRow {
   /** 'stock' rows open in ID Wise; 'stock_in' rows (Stock In entries) have their own ids. */
-  source: 'stock' | 'stock_in'
+  source: StockSource
   id: number
   item_id: number
   item_name: string

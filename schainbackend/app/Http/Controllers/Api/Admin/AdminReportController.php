@@ -176,12 +176,16 @@ class AdminReportController extends Controller
 
     public function idWise(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), ['stock_id' => 'required|integer']);
+        $validator = Validator::make($request->all(), ['stock_id' => 'required|integer', 'source' => 'nullable|in:stock,stock_in']);
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => 'Validation error', 'errors' => $validator->errors()], 422);
         }
 
-        $stock = StockDetails::find($request->integer('stock_id'));
+        // source=stock_in: a Stock In / GMS In / Numeric Wastage In entry (2026-12-10).
+        $source = $request->input('source') ?: \App\Models\StockLedgerEntry::SOURCE_STOCK;
+        $stock = $source === \App\Models\StockLedgerEntry::SOURCE_STOCK_IN
+            ? \App\Models\StockInDetail::find($request->integer('stock_id'))
+            : StockDetails::find($request->integer('stock_id'));
         if (!$stock) {
             return response()->json(['success' => false, 'message' => 'Stock ID not found.'], 404);
         }
@@ -189,7 +193,7 @@ class AdminReportController extends Controller
         try {
             // The service takes a head for its signature only; the lineage is
             // the same whoever looks at it.
-            $result = $this->reports->getIdWiseStockReport($stock->stock_id, (int) ($stock->given_by ?: $stock->given_to));
+            $result = $this->reports->getIdWiseStockReport($request->integer('stock_id'), (int) ($stock->given_by ?: $stock->given_to), $source);
 
             return response()->json(['success' => true, 'message' => 'ID-Wise stock report compiled successfully.', 'data' => $result], 200);
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {

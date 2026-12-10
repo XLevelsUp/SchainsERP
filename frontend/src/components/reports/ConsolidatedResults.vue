@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
+import StockIdCell from '@/components/stock/StockIdCell.vue'
 import { recordFields } from '@/lib/columnPrefs'
 import { useTableColumns } from '@/lib/useTableColumns'
 import { ApiError } from '@/lib/api'
@@ -249,6 +250,9 @@ const panes = computed(() => [
           max-height="30rem"
           :empty-message="isLoading ? 'Loading…' : pane.empty"
         >
+          <template #stock_id="{ row }">
+            <StockIdCell :id="row.stock_id" :source="row.source" />
+          </template>
           <template #added_at="{ row }">
             <span class="whitespace-nowrap">{{ formatDateTime(row.added_at) }}</span>
           </template>

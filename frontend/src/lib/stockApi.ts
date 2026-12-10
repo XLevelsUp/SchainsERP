@@ -24,6 +24,19 @@ import type {
 
 const RESOURCE = '/stock'
 
+// Rows picked for Hide / Unhide, by table: the ids are numbered separately.
+export interface StockHideSelection {
+  stock: number[]
+  stock_in: number[]
+}
+
+function hidePayload(rows: StockHideSelection): { stock_ids?: number[]; stock_in_ids?: number[] } {
+  return {
+    ...(rows.stock.length ? { stock_ids: rows.stock } : {}),
+    ...(rows.stock_in.length ? { stock_in_ids: rows.stock_in } : {}),
+  }
+}
+
 function toStockOutPayload(form: StockOutFormValues) {
   return {
     given_by: form.given_by,
@@ -364,8 +377,16 @@ export const stockApi = {
   // from. getHistory and getAvailableMetals both filter is_hided, so hidden
   // rows leave Transaction History and the metal picker. Not a delete — the
   // row stays in the ledger and still moves balances.
-  postHideStocks: (stockIds: number[]) =>
-    api.post<ApiResponse<null>>(`${RESOURCE}/hide`, { stock_ids: stockIds }),
+  //
+  // stock_in_ids (2026-12-10) are Stock In / GMS In / Numeric Wastage In
+  // entries (stock_in_details), which have no parent lot.
+  postHideStocks: (rows: StockHideSelection) =>
+    api.post<ApiResponse<null>>(`${RESOURCE}/hide`, hidePayload(rows)),
+
+  // POST /stock/unhide (2026-12-10 in the UI): the reverse, same payload;
+  // a stock_details row's parent lot is unhidden with it.
+  postUnhideStocks: (rows: StockHideSelection) =>
+    api.post<ApiResponse<null>>(`${RESOURCE}/unhide`, hidePayload(rows)),
 
   // POST /stock/cash-out — routed in PR #42, method implemented in PR #31
   // with no route at all until now.

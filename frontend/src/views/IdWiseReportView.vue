@@ -14,9 +14,10 @@ import { stockReportsApi } from '@/lib/stockReportsApi'
 import { formatDateTime } from '@/lib/date'
 import { ApiError } from '@/lib/api'
 import { useStockReceiptPrint } from '@/lib/stockReceiptPrint'
+import { stockRowKey } from '@/lib/stockSource'
 import { useAuthStore } from '@/stores/auth'
 import type { IdWiseSource } from '@/lib/reportSources'
-import type { IdWiseReportResult, IdWiseTransaction } from '@/types'
+import type { IdWiseReportResult, IdWiseTransaction, StockSource } from '@/types'
 
 /*
 |--------------------------------------------------------------------------
@@ -45,10 +46,15 @@ import type { IdWiseReportResult, IdWiseTransaction } from '@/types'
 // any stock ID). A row's receipt is printed from the signed-in head's own
 // ledger, so the console has no row print buttons (the page print stays).
 const props = defineProps<{ source?: IdWiseSource }>()
-const fetchReport = (stockId: number) => (props.source ? props.source.fetch(stockId) : stockReportsApi.getIdWise(stockId))
+const fetchReport = (stockId: number, source: StockSource) =>
+  props.source ? props.source.fetch(stockId, source) : stockReportsApi.getIdWise(stockId, source)
 const canPrintReceipts = computed(() => !props.source)
 
 const stockIdInput = ref('')
+// Stock In / GMS In / Numeric Wastage In entries are numbered separately
+// (stock_in_details, 2026-12-10): ticked, the ID is one of those.
+const isStockInEntry = ref(false)
+const stockSource = computed<StockSource>(() => (isStockInEntry.value ? 'stock_in' : 'stock'))
 const report = ref<IdWiseReportResult | null>(null)
 const hasSearched = ref(false)
 const isLoading = ref(false)
@@ -112,7 +118,7 @@ async function runSearch(stockId: number) {
   isLoading.value = true
   loadError.value = ''
   try {
-    report.value = await fetchReport(stockId)
+    report.value = await fetchReport(stockId, stockSource.value)
     hasSearched.value = true
   } catch (err) {
     report.value = null
@@ -147,6 +153,11 @@ watch(stockIdInput, () => {
   autoSearchTimer = setTimeout(() => runSearch(stockId), AUTO_SEARCH_DELAY_MS)
 })
 
+// Switching between the two numberings searches the typed ID again.
+watch(isStockInEntry, () => {
+  if (parseStockId() !== null) submitSearch()
+})
+
 onBeforeUnmount(() => {
   if (autoSearchTimer) clearTimeout(autoSearchTimer)
 })
@@ -157,6 +168,8 @@ const route = useRoute()
 onMounted(async () => {
   const fromQuery = route.query.stock_id
   if (typeof fromQuery !== 'string' || !/^\d+$/.test(fromQuery)) return
+  // &source=stock_in: a Stock In entry's link (2026-12-10).
+  isStockInEntry.value = route.query.source === 'stock_in'
   stockIdInput.value = fromQuery
   // Let the input watcher run first, then search now instead of after its delay.
   await nextTick()
@@ -171,7 +184,7 @@ const auth = useAuthStore()
 const { receipt, printingId, printReceipt } = useStockReceiptPrint()
 
 function printRow(row: IdWiseTransaction) {
-  if (auth.user) printReceipt(row.id, { userId: auth.user.user_id, name: auth.user.name })
+  if (auth.user) printReceipt(row.id, { userId: auth.user.user_id, name: auth.user.name }, null, row.source)
 }
 </script>
 
@@ -193,6 +206,10 @@ function printRow(row: IdWiseTransaction) {
           placeholder="e.g. 112"
           class="max-w-xs"
         />
+        <label class="flex h-8 items-center gap-2 text-sm text-slate-700" title="Stock In, GMS In and Numeric Wastage In entries have their own numbering">
+          <input v-model="isStockInEntry" type="checkbox" class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900" />
+          Stock In entry
+        </label>
         <BaseButton type="submit" :disabled="isLoading">
           {{ isLoading ? 'Searching…' : 'Search' }}
         </BaseButton>
@@ -210,7 +227,7 @@ function printRow(row: IdWiseTransaction) {
       <div class="mb-6 grid gap-4 lg:grid-cols-2">
         <div class="rounded-lg border border-slate-200 bg-white p-4">
           <div class="mb-3 text-sm font-semibold text-slate-900">
-            Lot #{{ report.lot_details.lot_id }} — {{ report.lot_details.item_name }}
+            {{ report.stock_summary.source === 'stock_in' ? 'Stock In' : 'Lot' }} #{{ report.lot_details.lot_id }} — {{ report.lot_details.item_name }}
           </div>
           <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
@@ -303,7 +320,7 @@ function printRow(row: IdWiseTransaction) {
                 No transactions have been drawn from this lot yet.
               </td>
             </tr>
-            <tr v-for="row in report.transactions" :key="row.id" class="hover:bg-slate-50">
+            <tr v-for="row in report.transactions" :key="stockRowKey(row.source, row.id)" class="hover:bg-slate-50">
               <template v-for="column in tableColumns.columns" :key="column.key">
                 <td v-if="column.key === 'id'" class="px-3 py-2 text-slate-500">{{ row.id }}</td>
                 <td v-else-if="column.key === 'item_name'" class="px-3 py-2 text-slate-700">{{ row.item_name || '—' }}</td>
@@ -343,7 +360,7 @@ function printRow(row: IdWiseTransaction) {
                     :disabled="printingId !== null"
                     @click="printRow(row)"
                   >
-                    <Printer class="h-4 w-4" :class="printingId === row.id ? 'animate-pulse' : ''" />
+                    <Printer class="h-4 w-4" :class="printingId === stockRowKey(row.source, row.id) ? 'animate-pulse' : ''" />
                   </button>
                 </td>
               </template>

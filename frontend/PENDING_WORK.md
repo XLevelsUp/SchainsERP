@@ -27,6 +27,46 @@ fixes below. Since 2026-11-06 we own the backend too.
 > Wastage reports, admin hierarchy) is recorded in
 > `.claude/rules/schainserp-product.md`, not here.
 
+### ~~Stock In entries missing from the listings; Hide had no Unhide~~ — fixed (2026-12-10)
+
+- **Found** testing the Stocks page as a head (test data `zz_stock_*`, kept
+  on Aiven). Stock In, GMS In and Numeric Wastage In are saved in
+  `stock_in_details`. Balances counted them, but Transaction History, One Day
+  Action, Items OB CB, Consolidated and ID Wise read only `stock_details`,
+  so those entries were missing from every listing. Items OB CB's running
+  OB / CB jumped where they belonged.
+- **Fix:**
+  - `App\Models\StockLedgerEntry` reads a `UNION ALL` of both tables,
+    aliased `stock_details`, so the reports' filters stay as they were.
+    Every row carries `source` (`stock` | `stock_in`), because the two tables
+    number their ids separately. Rows are sorted newest first by `added_at`.
+  - ID Wise takes `source=stock_in`, in both logins. A Stock In entry is its
+    own lot, with nothing consumed.
+  - On screen, a Stock In id carries a small "Stock In" tag
+    (`StockIdCell.vue`, `lib/stockSource.ts`). Wastage report links now open
+    Stock In entries in ID Wise too.
+  - The One Day Action CSV writes the id as "9 Stock In".
+- **Lot pickers unchanged (agreed):** Metal, Item Change and Item Conversion
+  lots stay `stock_details` rows, as in the legacy query.
+- **Alloys unchanged (agreed):** Item Conversion alloys stay a record only
+  and move no balance.
+- **Hide:**
+  - Transaction History never actually left hidden rows out, although the
+    comments said it did. It now does.
+  - **Show hidden** lists only the hidden rows (`hidden=1`), where **Unhide**
+    puts them back (`POST /stock/unhide`, which already existed).
+  - Hide / Unhide take `stock_in_ids` as well as `stock_ids`.
+  - The stale "there is no unhide endpoint" comments are corrected.
+- **Tests:** `StockLedgerListingsTest`, plus unit tests `stockSource.spec.ts`
+  and `oneDayAction.spec.ts`. Checked against Postgres on the test head:
+  - Consolidated IN − OUT = 181.957 g / 167.305 purity, the head's balances;
+  - Items OB CB's closing figures equal the stored balances;
+  - Hide → Show hidden → Unhide was run on a Stock In entry, which ended
+    visible again.
+- **Still open:**
+  - Hide / Unhide check no party: any signed-in user can hide any row. This
+    was already so before this change.
+
 ### ~~Editing a user: heads, cash heads and the item sync~~ — fixed (2026-12-10)
 
 - **Ticket** (old `BACKEND_TODO.md` §10): `PUT /user-details/{id}` ignored
