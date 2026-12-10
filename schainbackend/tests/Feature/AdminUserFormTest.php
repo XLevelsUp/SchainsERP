@@ -278,6 +278,93 @@ class AdminUserFormTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_editing_heads_and_cash_heads_saves_both_without_duplicates(): void
+    {
+        // Ticket: PUT /user-details/{id} used to ignore both lists.
+        $kept = HeadEmployeeMapping::create(['head_id' => $this->head->user_id, 'employee_id' => $this->employee->user_id, 'added_at' => now()->subMonth()]);
+        $keptCash = CashHeadEmployeeMapping::create(['head_id' => $this->head->user_id, 'employee_id' => $this->employee->user_id, 'added_at' => now()->subMonth()]);
+        $this->signInToAdminConsoleAs($this->admin);
+        $url = '/api/v1/admin/user-details/' . $this->employee->user_id;
+        $both = [['head_id' => $this->head->user_id], ['head_id' => $this->otherHead->user_id]];
+        $edit = $this->editBase($this->employee) + ['head_mappings' => $both, 'cash_head_mappings' => $both];
+
+        $this->putJson($url, $edit, $this->withSpecialPassword())->assertOk();
+        // Sent again unchanged: still one row per head, the existing rows kept.
+        $this->putJson($url, $edit, $this->withSpecialPassword())->assertOk();
+
+        foreach ([HeadEmployeeMapping::class, CashHeadEmployeeMapping::class] as $model) {
+            $heads = $model::where('employee_id', $this->employee->user_id)->pluck('head_id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+            $this->assertSame([$this->head->user_id, $this->otherHead->user_id], $heads, $model);
+        }
+        $this->assertTrue(HeadEmployeeMapping::whereKey($kept->getKey())->exists());
+        $this->assertTrue(CashHeadEmployeeMapping::whereKey($keptCash->getKey())->exists());
+
+        // The cash list on its own replaces only the cash heads.
+        $this->putJson($url, $this->editBase($this->employee) + [
+            'cash_head_mappings' => [['head_id' => $this->otherHead->user_id]],
+        ], $this->withSpecialPassword())->assertOk();
+        $this->assertSame([$this->otherHead->user_id], CashHeadEmployeeMapping::where('employee_id', $this->employee->user_id)->pluck('head_id')->map(fn ($id) => (int) $id)->all());
+        $this->assertSame(2, HeadEmployeeMapping::where('employee_id', $this->employee->user_id)->count());
+
+        // A head repeated in one request is a 422, not a duplicate row.
+        $this->putJson($url, $this->editBase($this->employee) + [
+            'cash_head_mappings' => [['head_id' => $this->head->user_id], ['head_id' => $this->head->user_id]],
+        ], $this->withSpecialPassword())->assertStatus(422);
+        $this->assertSame(1, CashHeadEmployeeMapping::where('employee_id', $this->employee->user_id)->count());
+    }
+
+    public function test_saving_a_user_updates_item_rows_in_place_and_keeps_live_balances(): void
+    {
+        // Ticket: an existing item row used to 500 (updated_at isn't a column),
+        // rows were re-created (losing added_at, the cost totals and
+        // last_txn_date), and the form's stale totals overwrote the balance.
+        $row = UsersItemsMapping::create([
+            'user_id' => $this->employee->user_id, 'item_id' => $this->gold->item_id,
+            'item_grams_total' => '25', 'item_purity_total' => '23', 'is_primary' => 1,
+            'added_at' => '2026-01-05 10:00:00',
+            'stone_cost_grand_total' => 120.5, 'beads_cost_grand_total' => 40, 'beads_stone_cost_grand_total' => 160.5,
+            'last_txn_date' => '2026-11-30 17:45:00',
+        ]);
+        $this->signInToAdminConsoleAs($this->admin);
+        $url = '/api/v1/admin/user-details/' . $this->employee->user_id;
+
+        // The admin opens the form, which shows the balance as it was then.
+        $this->getJson($url)->assertOk();
+        // A transaction moves the balance while the form is open.
+        UsersItemsMapping::whereKey($row->getKey())->update(['item_grams_total' => '31.5', 'item_purity_total' => '29']);
+
+        // The form is saved with the old totals and the row id, as an older
+        // frontend sent it, plus a primary change.
+        $this->putJson($url, $this->editBase($this->employee) + ['item_mappings' => [[
+            'id' => $row->getKey(), 'item_id' => $this->gold->item_id, 'is_primary' => 0,
+            'item_grams_total' => '25', 'item_purity_total' => '23',
+        ]]])->assertOk();
+
+        $rows = UsersItemsMapping::where('user_id', $this->employee->user_id)->get();
+        $this->assertCount(1, $rows);
+        $saved = $rows->first();
+        $this->assertSame($row->getKey(), $saved->getKey());
+        $this->assertSame(0, (int) $saved->is_primary);
+        $this->assertEquals(31.5, (float) $saved->item_grams_total);
+        $this->assertEquals(29, (float) $saved->item_purity_total);
+        $this->assertSame('2026-01-05 10:00:00', $saved->added_at->format('Y-m-d H:i:s'));
+        $this->assertEquals(120.5, $saved->stone_cost_grand_total);
+        $this->assertEquals(40, $saved->beads_cost_grand_total);
+        $this->assertEquals(160.5, $saved->beads_stone_cost_grand_total);
+        $this->assertSame('2026-11-30 17:45:00', \Illuminate\Support\Carbon::parse($saved->last_txn_date)->format('Y-m-d H:i:s'));
+
+        // Bad item rows are a 422, never a 500, and change nothing.
+        foreach ([
+            [['item_id' => 9999, 'is_primary' => 1]],
+            [['is_primary' => 1]],
+            [['item_id' => $this->gold->item_id, 'is_primary' => 1], ['item_id' => $this->gold->item_id, 'is_primary' => 0]],
+        ] as $bad) {
+            $this->putJson($url, $this->editBase($this->employee) + ['item_mappings' => $bad])
+                ->assertStatus(422)->assertJsonValidationErrors(['item_mappings.0.item_id']);
+        }
+        $this->assertSame(1, UsersItemsMapping::where('user_id', $this->employee->user_id)->count());
+    }
+
     public function test_admins_choose_items_but_never_change_their_totals(): void
     {
         UsersItemsMapping::create([

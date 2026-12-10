@@ -1443,6 +1443,17 @@ class UserDetailController extends Controller
                     'cash_head_mappings.*.head_id' =>
                         'required|integer|distinct|exists:user_details,user_id',
 
+                    // Items (2026-12-10): which items and which is primary. The
+                    // totals sent are ignored (live balances), so not checked.
+                    'item_mappings' =>
+                        'nullable|array',
+
+                    'item_mappings.*.item_id' =>
+                        'required|integer|distinct|exists:items,item_id',
+
+                    'item_mappings.*.is_primary' =>
+                        'sometimes|boolean',
+
                     ...self::formSectionRules(),
 
 
@@ -1868,71 +1879,22 @@ class UserDetailController extends Controller
 
                 /*
                 |--------------------------------------------------------------------------
-                | SYNC ITEM MAPPINGS (Yii2 Parity)
+                | ITEM MAPPINGS
                 |--------------------------------------------------------------------------
-                | Replicates the Yii2 createMultiple/deleteAll sync pattern:
-                | 1. Compute IDs to delete (old - incoming)
-                | 2. Delete removed mappings
-                | 3. Update existing / Create new mappings
+                | Users are edited only in the admin console (routes/admin.php).
+                | The admin chooses which items and which is primary. Rows are
+                | matched by item and updated in place, so added_at, the stone /
+                | beads cost totals and last_txn_date stay as they are. The gram /
+                | purity totals are live balances and are never taken from the
+                | form (it may be stale). An item holding a balance can't be
+                | removed (422).
+                |
+                | The old head-side sync (by row id, writing the form's totals and
+                | a non-existent updated_at column) was removed on 2026-12-10: the
+                | app has no update route, so it could no longer run.
                 */
 
-                // Only a head may change item mappings here: they carry running totals
-                // (item_grams_total / item_purity_total) that non-heads can't see,
-                // so a non-head's edit form would send them back blank and wipe
-                // the balances (App\Support\BalanceVisibility).
-                if ($request->has('item_mappings') && \App\Support\BalanceVisibility::viewerIsHead()) {
-
-                    $newMappings = $request->input('item_mappings', []);
-
-                    $existingIds = UsersItemsMapping::where(
-                        'user_id', $user->user_id
-                    )->pluck('id')->toArray();
-
-                    $incomingIds = array_filter(
-                        array_column($newMappings, 'id')
-                    );
-
-                    /*
-                    | Delete removed mappings
-                    */
-                    $toDelete = array_diff($existingIds, $incomingIds);
-
-                    if (!empty($toDelete)) {
-                        UsersItemsMapping::whereIn('id', $toDelete)->delete();
-                    }
-
-                    /*
-                    | Update existing / Create new mappings
-                    */
-                    foreach ($newMappings as $mapping) {
-
-                        if (!empty($mapping['id'])) {
-
-                            UsersItemsMapping::where('id', $mapping['id'])
-                                ->where('user_id', $user->user_id)
-                                ->update([
-                                    'item_id'          => $mapping['item_id'],
-                                    'item_grams_total' => $mapping['item_grams_total'] ?? '0',
-                                    'item_purity_total' => $mapping['item_purity_total'] ?? '0',
-                                    'is_primary'       => $mapping['is_primary'],
-                                    'updated_at'       => now(),
-                                ]);
-
-                        } else {
-
-                            UsersItemsMapping::create([
-                                'item_id'          => $mapping['item_id'],
-                                'user_id'          => $user->user_id,
-                                'item_grams_total' => $mapping['item_grams_total'] ?? '0',
-                                'item_purity_total' => $mapping['item_purity_total'] ?? '0',
-                                'is_primary'       => $mapping['is_primary'],
-                                'added_at'         => now(),
-                            ]);
-                        }
-                    }
-                } elseif ($request->has('item_mappings') && \App\Support\BalanceVisibility::viewerIsAdmin()) {
-                    // Admins (2026-11-21): which items and which is primary;
-                    // totals are kept, and an item holding a balance can't go.
+                if ($request->has('item_mappings') && \App\Support\BalanceVisibility::viewerIsAdmin()) {
                     $sync->syncItemsKeepingTotals($user, (array) $request->input('item_mappings', []));
                 }
 

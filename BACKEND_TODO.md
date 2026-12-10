@@ -10,7 +10,7 @@ file — the history lives in
 **PR #53** (`982afd78`, merging `43e620eb`). PR #53 changed three backend
 files: `UserDetailController` (user edits now save item mappings),
 `ReportService` (stock history's In/Out filter) and `UserDetail` (an unused
-import). It closed part of §10 and added the old §23, a regression in the
+import). It closed part of the old §10 (fixed 2026-12-10) and added the old §23, a regression in the
 stock history filter (fixed 2026-11-12, along with §24). PR #52 (`2502a051`, 2026-11-04) closed the old §21 and two
 points of §22. Nothing else in the backend has changed since the full re-read
 on 2026-10-29, so every other item stands as checked then. §16–§20 and §22
@@ -221,77 +221,6 @@ CUSTOMER gets Customer Deliver. No route, controller or table for either.
 All four buttons ship **disabled with a tooltip** in the meantime, so the
 screen matches the old layout and the gaps are visible rather than silently
 absent.
-
----
-
-## 10. Editing a user: heads and cash heads still aren't saved, and the new item sync has problems
-
-*PR #53 (`43e620eb`) made `update()` save item mappings. Everything below is
-still open.*
-
-**Where:** `app/Http/Controllers/Api/UserDetailController.php:1482–1532`
-(`update()`, `PUT /user-details/{id}`)
-
-**Still not saved:** `head_mappings` and `cash_head_mappings`. Only
-`store()` reads them. The frontend sends them on `PUT /user-details/{id}` in
-the shape `store()` accepts (`[{ head_id }]`), and they are ignored with a
-`200`. Please **replace** the set when the key is present, the way
-`PUT /head-employee-mappings/{employee_id}` already does for heads. Don't
-re-insert the way `store()` does, which would duplicate every mapping on
-each save.
-
-**Problems in the new item sync:**
-
-1. **Updating an existing row fails the whole save.** For rows that carry an
-   `id`, the code sets `'updated_at' => now()`, but `users_items_mappings`
-   has no `updated_at` column (see
-   `2026_07_25_160555_create_users_items_mappings_table.php`; the model also
-   has `$timestamps = false`). Postgres rejects the statement, the
-   transaction rolls back, and the user save returns `500`. Please drop
-   `updated_at` from that update. The frontend won't send row ids until
-   this is fixed.
-2. **Without ids, every save deletes and re-creates all of the user's
-   rows.** That resets `added_at` and wipes `stone_cost_grand_total`,
-   `beads_cost_grand_total`, `beads_stone_cost_grand_total` and
-   `last_txn_date`, which the request doesn't carry. Once point 1 is fixed,
-   the frontend can send ids so rows are updated in place.
-3. **Saving can put back stale balances.** `item_grams_total` and
-   `item_purity_total` are live running balances, and the sync overwrites
-   them with whatever the form sent. If stock moves for that user while the
-   edit form is open, saving restores the old figure. Suggestion: on update,
-   ignore the two totals for existing rows (only add or remove rows and
-   toggle `is_primary`), and use the sent totals only for new rows. Until
-   then the edit form warns operators to reopen the user if stock has moved.
-4. **No validation.** `store()` validates `item_mappings.*` (around line
-   400); `update()` doesn't, so a missing `is_primary` or a bad `item_id`
-   gives a `500` instead of a `422`. Please copy the `store()` rules.
-5. **An empty list can't be sent with a file upload.** When a proof image is
-   attached the frontend has to send multipart, and multipart can't carry an
-   empty array. The empty-string fallback arrives as `null`, which
-   `array_column()` throws on. If `update()` treated a `null` or empty
-   `item_mappings` as `[]`, a user's last item could be removed in the same
-   save as an image upload. Today the frontend sends `[]` on JSON saves
-   only.
-
-**Checked with real saves on 2026-11-06** (test user 7, "Claude Test",
-through `PUT /user-details/7`):
-
-| Request | Result |
-|---|---|
-| Rows without ids (what the frontend sends) | `200`. Rows 19–20 deleted and re-created as 21–22, `stone_cost_grand_total` (123.45) and `last_txn_date` wiped, `added_at` reset. `head_mappings: []` ignored, head 1 still mapped |
-| A row with its id | `500`: `column "updated_at" of relation "users_items_mappings" does not exist`. Nothing changed |
-| Multipart with `item_mappings=''` | `500`: `array_column(): Argument #1 ($array) must be of type array, null given` |
-| `item_mappings: []` | `200`, all rows removed |
-| A row without `is_primary` | `500`: `Undefined array key "is_primary"` |
-
-The `500` responses also return the raw exception text in `error`, which
-for SQL errors includes the database host name. That's
-`UserDetailController::update()`'s catch block, and it doesn't depend on
-`APP_DEBUG`.
-
-The edit form's **amber banner** says items save but heads and cash heads
-don't, and points to the Head Employee Mappings screen for reports-to
-changes.
 
 ---
 

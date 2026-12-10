@@ -19,13 +19,39 @@ fixed, struck through, with what changed — this file is the record.
 > When a backend item is fixed: strike it through here with the evidence, and
 > delete it from `BACKEND_TODO.md`.
 
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-10
 **Backend baseline:** `982afd78` (PR #53) plus our own uncommitted backend
 fixes below. Since 2026-11-06 we own the backend too.
 
 > The page-by-page work from 2026-11-25 to 2026-12-07 (company group pages,
 > Wastage reports, admin hierarchy) is recorded in
 > `.claude/rules/schainserp-product.md`, not here.
+
+### ~~Editing a user: heads, cash heads and the item sync~~ — fixed (2026-12-10)
+
+- **Ticket** (old `BACKEND_TODO.md` §10): `PUT /user-details/{id}` ignored
+  `head_mappings` / `cash_head_mappings`, and PR #53's item sync 500'd on an
+  existing row (`updated_at` isn't a column of `users_items_mappings`),
+  re-created rows (losing `added_at`, the stone / beads cost totals and
+  `last_txn_date`) and wrote the form's stale totals over live balances.
+- **Where it stands:** users are edited only in the console
+  (`PUT /admin/user-details/{id}`). Heads and cash heads are replaced when
+  their key is sent (`UserMappingSyncService::syncHeads`, no duplicates).
+  Items go through `syncItemsKeepingTotals`: rows matched by item and
+  updated in place (only `is_primary`), totals never taken from the form,
+  an item holding a balance can't be removed (422).
+- **Done today:** removed the old head-side item sync from `update()` (the
+  `updated_at` / stale-totals code, unreachable since users moved to the
+  console), and added `item_mappings` validation (unknown, missing or
+  repeated item → 422, not 500). The raw-error leak and the edit form's
+  amber banner were already gone.
+- **Tests:** `AdminUserFormTest` +2 (heads and cash heads without
+  duplicates; item rows kept in place with their history and the live
+  balance; bad items → 422). `php artisan test` 247/247. Checked on Aiven
+  through the controller inside a rolled-back transaction: two saves → heads
+  1,2 and cash heads 1,2 once each, same item row id, balance 31.5 / 29
+  kept over the form's 25 / 23, `added_at`, costs and `last_txn_date`
+  unchanged. Nothing left on Aiven.
 
 ### Salary masked; user Delete hidden; status filters start on Active (2026-12-08)
 
@@ -1924,17 +1950,13 @@ amber banners rather than hidden:
       be removed.**~~ **Done 2026-11-06.** (`views/UsersView.vue`,
       `lib/userDetailsApi.ts`)
 
-- [ ] **Send item-mapping row ids once BACKEND_TODO §10 point 1 is fixed.**
-      Keep each row's `id` when the edit form loads (`openEdit`), and send it
-      in `toPayload()`. Rows will then update in place instead of being
-      deleted and re-created. Don't do it before the `updated_at` fix, or
-      every user save will fail.
+- [x] ~~**Send item-mapping row ids once BACKEND_TODO §10 point 1 is fixed.**~~
+      **Not needed (2026-12-10).** The console's sync matches rows by item and
+      updates them in place, so no ids are sent.
 
-- [ ] **Decide whether grams/purity totals should be read-only on the edit
-      form.** They're live running balances, and since PR #53 saving writes
-      them back. Making them read-only on edit would stop accidental edits,
-      but not the stale-value problem, which needs the backend change
-      suggested in §10 point 3. For now the banner warns operators.
+- [x] ~~**Decide whether grams/purity totals should be read-only on the edit
+      form.**~~ **Done.** They're read-only in the console form, and the
+      backend never takes them from a save (2026-12-10).
 
 #### New work from the PR #52 pass (2026-11-04)
 
