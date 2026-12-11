@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   ChevronLeft,
@@ -277,6 +278,9 @@ onMounted(() => {
   loadFilterOptions()
   load(1)
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -294,7 +298,7 @@ onMounted(() => {
 
     <div
       v-if="isForbidden"
-      class="flex flex-col items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-10 text-center"
+      class="flex flex-col items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-6 text-center"
     >
       <ShieldAlert class="h-6 w-6 text-slate-400" aria-hidden="true" />
       <p class="text-sm font-medium text-slate-900">Only heads can view system logs</p>
@@ -306,7 +310,7 @@ onMounted(() => {
 
     <template v-else>
       <div
-        class="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+        class="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
       >
         <TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" />
         <p>
@@ -317,7 +321,7 @@ onMounted(() => {
         </p>
       </div>
 
-      <BaseCard class="mb-4">
+      <BaseCard class="mb-3">
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <BaseInput
             v-model="filters.search"
@@ -371,7 +375,7 @@ onMounted(() => {
           transaction was for.
         </p>
 
-        <div class="mt-4 flex justify-end">
+        <div class="mt-2 flex justify-end">
           <BaseButton
             variant="secondary"
             type="button"
@@ -385,7 +389,7 @@ onMounted(() => {
 
       <p
         v-if="loadError"
-        class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
       >
         {{ loadError }}
       </p>

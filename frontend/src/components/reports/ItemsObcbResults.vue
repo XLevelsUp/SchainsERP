@@ -145,7 +145,7 @@ defineExpose({ exportCsv, isExporting })
       </BaseButton>
     </header>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p v-if="loadError" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ loadError }}
     </p>
 
@@ -207,11 +207,11 @@ defineExpose({ exportCsv, isExporting })
         <span class="block text-right font-medium tabular-nums">{{ formatNumber(row.cb_purity) }}</span>
       </template>
       <template #remarks="{ row }">
-        <span class="text-slate-500">{{ row.remarks || '—' }}</span>
+        <span class="block max-w-[18rem] truncate text-slate-500" :title="row.remarks || undefined">{{ row.remarks || '—' }}</span>
       </template>
     </DataTable>
 
-    <div v-if="hasMore" class="mt-4 flex justify-center">
+    <div v-if="hasMore" class="mt-2 flex justify-center">
       <BaseButton variant="secondary" type="button" :disabled="isLoadingMore" @click="loadMore">
         {{ isLoadingMore ? 'Loading…' : 'Load more' }}
       </BaseButton>

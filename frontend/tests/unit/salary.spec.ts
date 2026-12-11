@@ -166,6 +166,6 @@ describe('CSV', () => {
     const lines = (csv: string) => csv.replace(/^﻿/, '').split('\r\n')
     expect(lines(componentsCsv([component({})]))).toEqual(['Component Name,Percentage,Is Active', 'BONUS,10,Active'])
     expect(lines(detailsCsv([detail({})], ['total_salary', 'employee_name']))).toEqual(['Total Salary,Employee Name', '28050,SUDHA'])
-    expect(lines(givenCsv([given({ remarks: 'SAL, NOV' })]))[1]).toBe('SUDHA,09/12/26,27500,"SAL, NOV",Entered here')
+    expect(lines(givenCsv([given({ remarks: 'SAL, NOV' })]))[1]).toBe('SUDHA,09-Dec-2026,27500,"SAL, NOV",Entered here')
   })
 })

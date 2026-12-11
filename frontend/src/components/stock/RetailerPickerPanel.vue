@@ -77,24 +77,32 @@ function handleRetailerSaved(userId: number) {
 
 <template>
   <BaseCard :padded="false">
-    <div class="space-y-3 p-4">
-      <BaseButton variant="secondary" :icon="Plus" @click="showAddModal = true">
-        Add Retailer
-      </BaseButton>
-      <BaseSelect
-        v-model="selectedRetailerId"
-        label="Retailer"
-        placeholder="Select Retailer…"
-        :options="retailerOptions"
-        :reload="reloadUsers"
-      />
-      <BaseInput
-        v-model="phoneSearch"
-        label="Phone No"
-        placeholder="Search by phone…"
-        @keydown.enter="searchByPhone"
-        @blur="searchByPhone"
-      />
+    <!-- Compact (2026-12-11 Stocks trial): Add Retailer sits on the label row. -->
+    <div class="space-y-1.5 p-2.5">
+      <div class="flex items-center justify-between">
+        <label for="stock-retailer-picker" class="text-sm font-medium text-slate-700">Retailer</label>
+        <BaseButton variant="secondary" size="sm" :icon="Plus" @click="showAddModal = true">
+          Add Retailer
+        </BaseButton>
+      </div>
+      <div class="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2">
+        <BaseSelect
+          v-model="selectedRetailerId"
+          size="sm"
+          id="stock-retailer-picker"
+          placeholder="Select Retailer…"
+          :options="retailerOptions"
+          :reload="reloadUsers"
+        />
+        <BaseInput
+          v-model="phoneSearch"
+          size="sm"
+          aria-label="Phone No"
+          placeholder="Phone no…"
+          @keydown.enter="searchByPhone"
+          @blur="searchByPhone"
+        />
+      </div>
     </div>
 
     <AddRetailerModal

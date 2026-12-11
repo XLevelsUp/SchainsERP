@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { useCompactPage } from '@/lib/density'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -10,6 +11,8 @@ import { stockReportsApi } from '@/lib/stockReportsApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
 import { itemsApi } from '@/lib/itemsApi'
 import { userOptionLabel } from '@/lib/userLabel'
+import { keepIfOffered } from '@/lib/headUsers'
+import { useHeadAssignedUsers } from '@/lib/useHeadAssignedUsers'
 import type { ConsolidatedSource, ReportHead } from '@/lib/reportSources'
 import type { ConsolidatedQuery, Item, UserDetailListItem } from '@/types'
 
@@ -69,7 +72,19 @@ const filters = reactive({
 const users = ref<UserDetailListItem[]>([])
 const items = ref<Item[]>([])
 
-const userOptions = computed(() => users.value.map((u) => ({ value: u.id, label: userOptionLabel(u) })))
+// The console's Head filter (2026-12-11): once a head is picked, the user
+// filters offer only that head and its assigned users (Head lists); a pick
+// no longer offered is cleared.
+const { choices: userChoices, refresh: refreshUserChoices } = useHeadAssignedUsers({
+  allUsers: users,
+  headId: () => (source.value.loadUsersOfHead ? filters.head_id : null),
+  loadAssigned: (headId) => source.value.loadUsersOfHead?.(headId) ?? Promise.resolve(users.value),
+  includeHead: true,
+})
+const userOptions = computed(() => userChoices.value.map((u) => ({ value: u.id, label: userOptionLabel(u) })))
+watch(userChoices, (list) => {
+  filters.party_id = keepIfOffered(filters.party_id, list)
+})
 const itemOptions = computed(() => items.value.map((i) => ({ value: i.item_id, label: i.item_name })))
 const headOptions = computed(() => (props.heads ?? []).map((h) => ({ value: h.id, label: h.name })))
 
@@ -133,6 +148,7 @@ async function loadLookups() {
 
 async function reloadUsers() {
   users.value = await source.value.loadUsers()
+  await refreshUserChoices()
 }
 async function reloadItems() {
   items.value = await source.value.loadItems()
@@ -151,6 +167,9 @@ function clearFilters() {
 }
 
 onMounted(loadLookups)
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -165,7 +184,7 @@ onMounted(loadLookups)
     />
 
     <BaseCard :padded="false" class="mb-3 p-3">
-      <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="grid gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <BaseSelect
           v-if="grouped"
           id="report_head"
@@ -241,7 +260,7 @@ onMounted(loadLookups)
       No heads to report on.
     </p>
 
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-3">
       <ConsolidatedResults
         v-for="section in sections"
         :key="section.key"

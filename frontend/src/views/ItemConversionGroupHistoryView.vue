@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ChevronDown, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -174,6 +175,9 @@ onMounted(() => {
   loadItems()
   runSearch()
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -191,8 +195,8 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <BaseCard class="mb-3">
+      <div class="grid gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <BaseSelect
           v-if="heads"
           id="report_head"
@@ -213,19 +217,20 @@ onMounted(() => {
         />
         <BaseInput id="icg_from_date" v-model="filters.from_date" label="From Date" type="date" size="sm" clearable />
         <BaseInput id="icg_to_date" v-model="filters.to_date" label="To Date" type="date" size="sm" clearable />
+        <!-- Compact: the buttons take the last free cells of the filter grid. -->
+        <div class="flex flex-wrap items-end justify-end gap-2 sm:col-span-full xl:col-[span_2/-1] xl:self-end">
+          <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
+          <BaseButton type="button" :disabled="isLoading" @click="runSearch">
+            {{ isLoading ? 'Loading…' : 'Search' }}
+          </BaseButton>
+        </div>
       </div>
       <p class="mt-2 text-xs text-slate-500">
         Leave To Date empty for a single day. Item matches the source or the target item.
       </p>
-      <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
-        <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
-        <BaseButton type="button" :disabled="isLoading" @click="runSearch">
-          {{ isLoading ? 'Loading…' : 'Search' }}
-        </BaseButton>
-      </div>
     </BaseCard>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p v-if="loadError" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ loadError }}
     </p>
 
@@ -240,13 +245,13 @@ onMounted(() => {
 
     <div
       v-if="!isLoading && result && groups.length === 0"
-      class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
+      class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
     >
       No item conversions for these filters.
     </div>
     <div
       v-else-if="isLoading && groups.length === 0"
-      class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
+      class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
     >
       Loading…
     </div>
@@ -265,7 +270,7 @@ onMounted(() => {
     >
       <button
         type="button"
-        class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-slate-50"
+        class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left hover:bg-slate-50"
         :aria-expanded="!folded.has(group.key)"
         @click="toggle(group.key)"
       >

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { Download, Eye, Plus, Printer, RefreshCw, Trash2 } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -232,6 +233,9 @@ const deletion = useConfirmedDelete<SalaryDetail>({
 })
 
 onMounted(() => requestLoad())
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -250,7 +254,7 @@ onMounted(() => requestLoad())
       </template>
     </PageHeader>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ loadError }}</p>
+    <p v-if="loadError" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ loadError }}</p>
 
     <CompanyLocked v-if="!result" :page-title="PAGE_TITLE" :loading="isLoading" :prompting="!!prompt" @ask="requestLoad()" />
 
@@ -337,7 +341,7 @@ onMounted(() => requestLoad())
 
     <!-- New salary period -->
     <BaseModal v-if="isFormOpen" title="New salary" max-width="max-w-2xl" @close="isFormOpen = false">
-      <form class="grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="handleSave">
+      <form class="grid gap-3 sm:grid-cols-2" novalidate @submit.prevent="handleSave">
         <BaseSelect
           id="sd_employee"
           v-model="form.employee_id"
@@ -378,7 +382,7 @@ onMounted(() => requestLoad())
           </p>
         </div>
 
-        <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm sm:col-span-2" data-testid="sd-preview">
+        <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm sm:col-span-2" data-testid="sd-preview">
           <template v-if="preview">
             <div class="flex flex-wrap gap-x-6 gap-y-1 text-slate-600">
               <span>Days in period <span class="font-figure font-semibold text-slate-900 tabular-nums">{{ preview.calendarDays }}</span></span>

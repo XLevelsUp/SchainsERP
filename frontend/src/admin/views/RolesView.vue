@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Check, Eye, Plus, RefreshCw, Search, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -205,6 +206,9 @@ async function handleStatusChange(specialPassword: string) {
 
 // ---- view -----------------------------------------------------------------
 const viewing = ref<Role | null>(null)
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -221,8 +225,8 @@ const viewing = ref<Role | null>(null)
       </template>
     </PageHeader>
 
-    <BaseCard v-if="isFormOpen" class="mb-6">
-      <div class="mb-4 flex items-center justify-between">
+    <BaseCard v-if="isFormOpen" class="mb-3">
+      <div class="mb-3 flex items-center justify-between">
         <h2 class="text-sm font-semibold text-slate-900">New role</h2>
         <button
           type="button"
@@ -234,7 +238,7 @@ const viewing = ref<Role | null>(null)
         </button>
       </div>
 
-      <form class="flex flex-col gap-4" @submit.prevent="handleCreate">
+      <form class="flex flex-col gap-3" @submit.prevent="handleCreate">
         <div class="max-w-sm">
           <BaseInput
             id="role_name"
@@ -259,7 +263,7 @@ const viewing = ref<Role | null>(null)
       </form>
     </BaseCard>
 
-    <div class="mb-4 flex flex-wrap items-end gap-3">
+    <div class="mb-3 flex flex-wrap items-end gap-3">
       <BaseInput
         v-model="search"
         type="search"
@@ -280,7 +284,7 @@ const viewing = ref<Role | null>(null)
 
     <div
       v-if="loadError"
-      class="mb-4 flex items-center justify-between gap-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       <span>{{ loadError }}</span>
       <button type="button" class="font-medium underline" @click="loadRoles">Try again</button>
@@ -288,7 +292,7 @@ const viewing = ref<Role | null>(null)
 
     <div
       v-if="isLoading && !roles.length"
-      class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
+      class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
     >
       Loading roles…
     </div>

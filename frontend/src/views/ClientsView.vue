@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Search, Plus, Pencil, Trash2, X, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -172,6 +173,9 @@ async function handleDelete(client: Client) {
     deletingId.value = null
   }
 }
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -183,8 +187,8 @@ async function handleDelete(client: Client) {
       </template>
     </PageHeader>
 
-    <BaseCard v-if="isFormOpen" class="mb-6">
-      <div class="mb-4 flex items-center justify-between">
+    <BaseCard v-if="isFormOpen" class="mb-3">
+      <div class="mb-3 flex items-center justify-between">
         <h2 class="text-sm font-semibold text-slate-900">
           {{ editingId !== null ? 'Edit client' : 'New client' }}
         </h2>
@@ -200,7 +204,7 @@ async function handleDelete(client: Client) {
 
       <div
         v-if="formError"
-        class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
       >
         {{ formError }}
       </div>
@@ -274,7 +278,7 @@ async function handleDelete(client: Client) {
       </form>
     </BaseCard>
 
-    <div class="mb-4 flex items-center gap-2">
+    <div class="mb-3 flex items-center gap-2">
       <BaseInput
         v-model="searchQuery"
         type="search"
@@ -287,14 +291,14 @@ async function handleDelete(client: Client) {
 
     <div
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </div>
 
     <div
       v-if="isLoading && !clients.length"
-      class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
+      class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
     >
       Loading clients…
     </div>

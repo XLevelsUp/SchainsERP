@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -231,6 +232,9 @@ const tableColumns = useTableColumns('head-employee-mappings', [
   { key: 'heads', label: 'Heads' },
   { key: 'actions', label: 'Actions', pinned: 'end' as const },
 ])
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -247,7 +251,7 @@ const tableColumns = useTableColumns('head-employee-mappings', [
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
+    <BaseCard class="mb-3">
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <BaseInput
           v-model="filters.employee_name"
@@ -282,13 +286,13 @@ const tableColumns = useTableColumns('head-employee-mappings', [
 
     <p
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </p>
 
-    <BaseCard v-if="isFormOpen" class="mb-4">
-      <div class="mb-4 flex items-center justify-between">
+    <BaseCard v-if="isFormOpen" class="mb-3">
+      <div class="mb-3 flex items-center justify-between">
         <h2 class="text-sm font-semibold text-slate-900">
           {{ editingEmployeeId !== null ? 'Edit mapping' : 'New mapping' }}
         </h2>
@@ -302,7 +306,7 @@ const tableColumns = useTableColumns('head-employee-mappings', [
         </button>
       </div>
 
-      <form class="flex flex-col gap-4" @submit.prevent="saveForm">
+      <form class="flex flex-col gap-3" @submit.prevent="saveForm">
         <BaseSelect
           v-model="form.employee_id"
           label="Employee"
@@ -411,7 +415,7 @@ const tableColumns = useTableColumns('head-employee-mappings', [
           </tr>
           <tr v-for="(group, index) in visibleGroups" :key="group.employee_id" class="hover:bg-slate-50">
             <template v-for="column in tableColumns.columns" :key="column.key">
-              <td v-if="column.key === 'position'" class="px-4 py-3 text-slate-500">{{ index + 1 }}</td>
+              <td v-if="column.key === 'position'" class="px-3 py-2 text-slate-500">{{ index + 1 }}</td>
               <td v-else-if="column.key === 'employee'" class="px-3 py-3 font-medium text-slate-900">
                 {{ group.employee_name ?? `#${group.employee_id}` }}
               </td>
@@ -427,7 +431,7 @@ const tableColumns = useTableColumns('head-employee-mappings', [
                   <span v-if="group.heads.length === 0" class="text-xs text-slate-400">No heads assigned</span>
                 </div>
               </td>
-              <td v-else-if="column.key === 'actions'" class="px-4 py-3 text-center">
+              <td v-else-if="column.key === 'actions'" class="px-3 py-2 text-center">
                 <button
                   type="button"
                   class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"

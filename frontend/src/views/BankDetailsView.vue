@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
 import { LOGIN_PASSWORD_PROMPT, useConfirmedDelete } from '@/lib/confirmDelete'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -117,6 +118,9 @@ const deletion = useConfirmedDelete<BankDetail>({
     loadError.value = err instanceof ApiError ? err.message : 'Failed to delete bank.'
   },
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -128,8 +132,8 @@ const deletion = useConfirmedDelete<BankDetail>({
       </template>
     </PageHeader>
 
-    <BaseCard v-if="isFormOpen" class="mb-6">
-      <div class="mb-4 flex items-center justify-between">
+    <BaseCard v-if="isFormOpen" class="mb-3">
+      <div class="mb-3 flex items-center justify-between">
         <h2 class="text-sm font-semibold text-slate-900">
           {{ editingId !== null ? 'Edit bank' : 'New bank' }}
         </h2>
@@ -143,7 +147,7 @@ const deletion = useConfirmedDelete<BankDetail>({
         </button>
       </div>
 
-      <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="handleSubmit">
+      <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="handleSubmit">
         <BaseInput
           id="account_name"
           v-model="form.account_name"
@@ -173,7 +177,7 @@ const deletion = useConfirmedDelete<BankDetail>({
       </form>
     </BaseCard>
 
-    <div class="mb-4 flex items-center gap-2">
+    <div class="mb-3 flex items-center gap-2">
       <BaseInput
         v-model="searchQuery"
         type="search"
@@ -186,14 +190,14 @@ const deletion = useConfirmedDelete<BankDetail>({
 
     <div
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </div>
 
     <div
       v-if="isLoading && !banks.length"
-      class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
+      class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
     >
       Loading banks…
     </div>

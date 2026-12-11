@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
 import { totalRow } from '@/lib/columnPrefs'
@@ -183,6 +184,9 @@ onMounted(async () => {
   if (filters.item_id === null && !route.query.item_id) filters.item_id = defaultWastageItemId(props.kind, items.value)
   runSearch()
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -201,7 +205,7 @@ onMounted(async () => {
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
+    <BaseCard class="mb-3">
       <div class="grid gap-3 sm:grid-cols-3">
         <BaseSelect
           :id="`${prefix}_item`"
@@ -215,18 +219,18 @@ onMounted(async () => {
         <BaseInput :id="`${prefix}_to_date`" v-model="filters.to_date" label="To Date" type="date" size="sm" clearable />
       </div>
       <p class="mt-2 text-xs text-slate-500">Empty From Date = today; leave To Date empty for a single day.</p>
-      <div class="mt-4 flex justify-end">
+      <div class="mt-2 flex justify-end">
         <BaseButton type="button" :disabled="isLoading" :data-testid="`${prefix}-search`" @click="runSearch">
           {{ isLoading ? 'Loading…' : 'Search' }}
         </BaseButton>
       </div>
     </BaseCard>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p v-if="loadError" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ loadError }}
     </p>
 
-    <p v-if="!result && isLoading" class="py-10 text-center text-sm text-slate-500">Loading…</p>
+    <p v-if="!result && isLoading" class="py-6 text-center text-sm text-slate-500">Loading…</p>
 
     <LoadingOverlay v-if="result" :loading="isLoading">
       <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -237,11 +241,11 @@ onMounted(async () => {
         </span>
       </div>
 
-      <div class="mb-4 grid gap-3 sm:grid-cols-3" :data-testid="`${prefix}-summary-top`">
+      <div class="mb-3 grid gap-3 sm:grid-cols-3" :data-testid="`${prefix}-summary-top`">
         <div
           v-for="tile in summary"
           :key="tile.key"
-          class="rounded-lg border bg-white px-4 py-3 text-center"
+          class="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 rounded-lg border bg-white px-3 py-1.5 text-center"
           :class="
             tile.key === 'out' ? 'border-outflow-200' : tile.key === 'in' ? 'border-inflow-200' : 'border-slate-300 shadow-sm'
           "
@@ -265,7 +269,7 @@ onMounted(async () => {
         <ColumnPicker :table="tableColumns" />
       </div>
 
-      <div class="grid items-start gap-4 2xl:grid-cols-2">
+      <div class="grid items-start gap-3 2xl:grid-cols-2">
         <section
           v-for="section in sections"
           :key="section.key"
@@ -273,7 +277,7 @@ onMounted(async () => {
           :aria-labelledby="`${prefix}_${section.key}_title`"
           :data-testid="`${prefix}-${section.key}`"
         >
-          <div class="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+          <div class="flex items-center gap-3 border-b border-slate-200 px-3 py-2">
             <h3
               :id="`${prefix}_${section.key}_title`"
               class="text-sm font-semibold"
@@ -344,7 +348,7 @@ onMounted(async () => {
         </section>
       </div>
 
-      <div class="mt-4 grid gap-3 sm:grid-cols-3" :data-testid="`${prefix}-summary-bottom`">
+      <div class="mt-2 grid gap-3 sm:grid-cols-3" :data-testid="`${prefix}-summary-bottom`">
         <div v-for="tile in summary" :key="tile.key" class="rounded-lg bg-white px-4 py-2 text-center text-sm tabular-nums">
           <span class="font-semibold text-slate-700">{{ tile.label }}</span>
           <template v-for="line in figureLines" :key="line.key">

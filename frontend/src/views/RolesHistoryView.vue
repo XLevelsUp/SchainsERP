@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { queryId } from '@/lib/routeQuery'
@@ -113,6 +114,9 @@ onMounted(() => {
   loadRoles()
   requestLoad()
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -131,8 +135,8 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <BaseCard class="mb-3">
+      <div class="grid gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <BaseSelect
           id="rh_role"
           v-model="roleId"
@@ -145,7 +149,7 @@ onMounted(() => {
       </div>
     </BaseCard>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p v-if="loadError" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
       {{ loadError }}
     </p>
 

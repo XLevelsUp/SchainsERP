@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { useCompactPage } from '@/lib/density'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ChevronDown, Download, RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
@@ -17,6 +18,8 @@ import { userDetailsApi } from '@/lib/userDetailsApi'
 import { itemsApi } from '@/lib/itemsApi'
 import { rolesApi } from '@/lib/rolesApi'
 import { userOptionLabel } from '@/lib/userLabel'
+import { keepIfOffered } from '@/lib/headUsers'
+import { useHeadAssignedUsers } from '@/lib/useHeadAssignedUsers'
 import { todayDateInputValue, formatDateTime } from '@/lib/date'
 import { cashMethodLabel, cashTypeBadge } from '@/lib/cashTxnTypes'
 import {
@@ -102,7 +105,21 @@ const users = ref<UserDetailListItem[]>([])
 const items = ref<Item[]>([])
 const roles = ref<Role[]>([])
 
-const userOptions = computed(() => users.value.map((u) => ({ value: u.id, label: userOptionLabel(u) })))
+// The console's Head filter (2026-12-11): once a head is picked, the user
+// filters offer only that head and its assigned users (Head lists); a pick
+// no longer offered is cleared.
+const { choices: userChoices, refresh: refreshUserChoices } = useHeadAssignedUsers({
+  allUsers: users,
+  headId: () => (source.value.loadUsersOfHead ? filters.head_id : null),
+  loadAssigned: (headId) => source.value.loadUsersOfHead?.(headId) ?? Promise.resolve(users.value),
+  includeHead: true,
+})
+const userOptions = computed(() => userChoices.value.map((u) => ({ value: u.id, label: userOptionLabel(u) })))
+watch(userChoices, (list) => {
+  filters.employee_id = keepIfOffered(filters.employee_id, list)
+  filters.given_by = keepIfOffered(filters.given_by, list)
+  filters.given_to = keepIfOffered(filters.given_to, list)
+})
 // GET /items is already in Orders No order; don't re-sort.
 const itemOptions = computed(() => items.value.map((i) => ({ value: i.item_id, label: i.item_name })))
 const roleOptions = computed(() => roles.value.map((r) => ({ value: r.id, label: r.role })))
@@ -121,6 +138,7 @@ async function loadLookups() {
 
 async function reloadUsers() {
   users.value = await source.value.loadUsers()
+  await refreshUserChoices()
 }
 async function reloadItems() {
   items.value = await source.value.loadItems()
@@ -320,6 +338,9 @@ onMounted(() => {
   loadLookups()
   runSearch()
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -332,8 +353,8 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <BaseCard class="mb-3">
+      <div class="grid gap-x-3 gap-y-2 sm:grid-cols-3 xl:grid-cols-6">
         <BaseSelect
           v-if="heads"
           id="report_head"
@@ -399,43 +420,44 @@ onMounted(() => {
         />
         <BaseInput id="oda_from_date" v-model="filters.from_date" label="From Date" type="date" size="sm" clearable />
         <BaseInput id="oda_to_date" v-model="filters.to_date" label="To Date" type="date" size="sm" clearable />
+
+        <!-- Compact: the buttons take the last free cells of the filter grid. -->
+        <div class="flex flex-wrap items-end justify-end gap-2 sm:col-span-full xl:col-[span_2/-1] xl:self-end">
+          <BaseButton variant="ghost" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
+          <BaseButton
+            variant="secondary"
+            type="button"
+            :icon="Download"
+            :disabled="isExporting || isLoading || (stock.total === 0 && cash.total === 0)"
+            @click="exportCsv"
+          >
+            {{ isExporting ? 'Exporting…' : 'Export' }}
+          </BaseButton>
+          <BaseButton type="button" :disabled="isLoading" @click="runSearch">
+            {{ isLoading ? 'Loading…' : 'Search' }}
+          </BaseButton>
+        </div>
       </div>
       <p class="mt-2 text-xs text-slate-500">
         Leave To Date empty for a single day. Items narrows the stock section only. Stock Type on cash: IN is
         Receive, Sale Gold and the other incoming types; OUT is Pay, Purchase Gold and the other outgoing ones.
       </p>
-
-      <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
-        <BaseButton variant="ghost" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
-        <BaseButton
-          variant="secondary"
-          type="button"
-          :icon="Download"
-          :disabled="isExporting || isLoading || (stock.total === 0 && cash.total === 0)"
-          @click="exportCsv"
-        >
-          {{ isExporting ? 'Exporting…' : 'Export' }}
-        </BaseButton>
-        <BaseButton type="button" :disabled="isLoading" @click="runSearch">
-          {{ isLoading ? 'Loading…' : 'Search' }}
-        </BaseButton>
-      </div>
     </BaseCard>
 
     <p
       v-if="loadError"
       role="alert"
-      class="mb-4 rounded-lg border border-outflow-200 bg-outflow-50 px-4 py-3 text-sm text-outflow-700"
+      class="mb-3 rounded-lg border border-outflow-200 bg-outflow-50 px-3 py-2 text-sm text-outflow-700"
     >
       {{ loadError }}
     </p>
 
     <LoadingOverlay :loading="isLoading && (stock.rows.length > 0 || cash.rows.length > 0)">
     <!-- Stock Report -->
-    <section class="mb-4 overflow-hidden rounded-lg border border-slate-200 bg-white" aria-labelledby="oda_stock_title">
+    <section class="mb-3 overflow-hidden rounded-lg border border-slate-200 bg-white" aria-labelledby="oda_stock_title">
       <button
         type="button"
-        class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-slate-50"
+        class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left hover:bg-slate-50"
         :class="stock.open ? 'shadow-[inset_3px_0_0_var(--color-gold-500)]' : ''"
         :aria-expanded="stock.open"
         aria-controls="oda_stock_body"
@@ -448,7 +470,7 @@ onMounted(() => {
         </span>
         <span
           v-if="hasSearched && stock.total > 0 && stockFullyLoaded"
-          class="ml-auto flex items-baseline gap-4 text-xs text-slate-500"
+          class="ml-auto flex items-baseline gap-3 text-xs text-slate-500"
         >
           <span>Grams <span class="font-figure text-sm font-semibold tabular-nums text-slate-900">{{ formatGrams(stockGrams) }}</span></span>
           <span>Purity <span class="font-figure text-sm font-semibold tabular-nums text-gold-700">{{ formatGrams(stockPurity) }}</span></span>
@@ -513,7 +535,7 @@ onMounted(() => {
     <section class="overflow-hidden rounded-lg border border-slate-200 bg-white" aria-labelledby="oda_cash_title">
       <button
         type="button"
-        class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-slate-50"
+        class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left hover:bg-slate-50"
         :class="cash.open ? 'shadow-[inset_3px_0_0_var(--color-gold-500)]' : ''"
         :aria-expanded="cash.open"
         aria-controls="oda_cash_body"
@@ -524,7 +546,7 @@ onMounted(() => {
         <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
           Total: <span class="font-figure font-semibold tabular-nums">{{ hasSearched ? cash.total : '…' }}</span>
         </span>
-        <span v-if="hasSearched && cash.total > 0 && cashFullyLoaded" class="ml-auto flex items-center gap-4">
+        <span v-if="hasSearched && cash.total > 0 && cashFullyLoaded" class="ml-auto flex items-center gap-3">
           <span class="inline-flex items-center gap-1.5">
             <DirectionTag direction="in">IN</DirectionTag>
             <span class="font-figure text-sm font-semibold tabular-nums text-slate-900">{{ formatAmount(cashIn) }}</span>

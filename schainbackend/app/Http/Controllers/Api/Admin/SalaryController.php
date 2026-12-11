@@ -194,8 +194,8 @@ class SalaryController extends Controller
                     'from_date' => [sprintf(
                         '%s already has this salary type from %s to %s, which overlaps this period.',
                         $employee->name ?: $employee->user_name,
-                        $overlap->from_date->format('d/m/Y'),
-                        $overlap->to_date->format('d/m/Y'),
+                        $overlap->from_date->format('d-M-Y'),
+                        $overlap->to_date->format('d-M-Y'),
                     )],
                 ]);
             }

@@ -78,8 +78,10 @@ const props = withDefaults(
     employeeId?: number | null
     users?: UserDetailListItem[]
     reloadItems?: () => unknown
+    /** Fill the parent's height and scroll the rows inside (Stocks page, 2026-12-11). */
+    fill?: boolean
   }>(),
-  { employeeId: null, users: () => [] },
+  { employeeId: null, users: () => [], fill: false },
 )
 
 const auth = useAuthStore()
@@ -329,7 +331,7 @@ const totalOf = (key: string) => (key === 'grams' || key === 'pcs' || key === 'p
 
 function headerClass(key: string): string {
   const side = NUMERIC.includes(key) ? 'text-right' : key === 'print' ? 'text-center' : 'text-left'
-  const pad = ['sno', 'purity', 'remarks', 'print'].includes(key) ? 'px-4' : 'px-3'
+  const pad = ['sno', 'purity', 'remarks', 'print'].includes(key) ? 'px-3' : 'px-2'
   return `${side} ${pad}${key === 'select' ? ' w-8' : ''}`
 }
 
@@ -360,8 +362,8 @@ defineExpose({ refresh: load })
 </script>
 
 <template>
-  <BaseCard :padded="false">
-    <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5">
+  <BaseCard :padded="false" :class="fill ? 'flex h-full min-h-0 flex-col' : ''">
+    <div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-3 py-1.5">
       <h2 class="flex min-w-0 items-baseline gap-2 text-sm font-semibold text-slate-900">
         Transaction History
         <!-- Whose ledger this is — the picked user, or the signed-in head. -->
@@ -411,7 +413,7 @@ defineExpose({ refresh: load })
 
     <div
       v-if="confirmingHide"
-      class="border-b border-outflow-100 bg-outflow-50 px-4 py-3 text-xs text-outflow-700"
+      class="shrink-0 border-b border-outflow-100 bg-outflow-50 px-4 py-3 text-xs text-outflow-700"
       role="alertdialog"
       aria-labelledby="hide-confirm-title"
     >
@@ -431,7 +433,7 @@ defineExpose({ refresh: load })
       </div>
     </div>
 
-    <div class="grid gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-2 sm:grid-cols-4">
+    <div class="grid shrink-0 gap-2 border-b border-slate-200 bg-slate-50/60 px-3 py-1.5 sm:grid-cols-4">
       <BaseSelect
         v-model="typeFilter"
         :options="typeOptions"
@@ -457,14 +459,15 @@ defineExpose({ refresh: load })
 
     <template v-else>
       <!--
-        Vertical scroll after roughly four rows, so this panel stays close to
-        Head Stocks' height in the column beside it rather than running on and
-        pushing the two columns out of alignment.
+        With `fill` (the Stocks page, 2026-12-11) the panel is exactly as tall
+        as the column beside it (Users, Retailer / customer, Head Stocks) and
+        the rows scroll in here. Without it, max-height lets a full page (10
+        compact rows) show before scrolling.
 
-        max-height, not a fixed height: a page with one or two rows stays
+        Without fill, max-height rather than a fixed height: a page with one or two rows stays
         short instead of leaving dead space. The value is in rem rather than a
         row count because rows wrap to different heights (a "Gold Chain =>
-        Gold Ring" item cell is two lines, a plain "Metal" is one), so "four
+        Gold Ring" item cell is two lines, a plain "Metal" is one), so "ten
         rows" is approximate by nature.
 
         The header is sticky so Total and the column labels stay put while the
@@ -475,7 +478,7 @@ defineExpose({ refresh: load })
         Printing is unaffected: it renders .txn-print-root, a separate subtree,
         never this table.
       -->
-      <div class="max-h-60 overflow-y-auto overflow-x-auto">
+      <div class="overflow-y-auto overflow-x-auto" :class="fill ? 'min-h-0 flex-1' : 'max-h-[27rem]'">
         <table class="min-w-full text-sm">
           <thead class="sticky top-0 z-10 bg-white">
             <tr class="border-b border-slate-200 bg-gold-50/60 font-semibold text-ink-900">
@@ -483,7 +486,7 @@ defineExpose({ refresh: load })
                 v-for="cell in totalCells"
                 :key="cell.key"
                 :colspan="cell.span"
-                class="px-3 py-2"
+                class="px-2 py-1.5"
                 :class="[totalOf(cell.key) ? 'text-right font-figure tabular-nums' : '', cell.key === 'purity' ? 'text-gold-700' : '']"
               >
                 <span v-if="cell.label" class="mr-1 text-xs">Total <span class="font-normal text-slate-500">· all pages</span></span>
@@ -502,7 +505,7 @@ defineExpose({ refresh: load })
                 v-for="column in tableColumns.columns"
                 :key="column.key"
                 scope="col"
-                class="py-2"
+                class="py-1.5"
                 :class="headerClass(column.key)"
               >
                 <input
@@ -536,7 +539,7 @@ defineExpose({ refresh: load })
               :class="selectedIds.has(rowKey(row)) ? 'bg-gold-50' : 'hover:bg-slate-50'"
             >
               <template v-for="column in tableColumns.columns" :key="column.key">
-                <td v-if="column.key === 'select'" class="px-3 py-1.5">
+                <td v-if="column.key === 'select'" class="px-2 py-1">
                   <input
                     type="checkbox"
                     class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
@@ -545,43 +548,43 @@ defineExpose({ refresh: load })
                     @change="toggleRow(rowKey(row))"
                   />
                 </td>
-                <td v-else-if="column.key === 'sno'" class="px-4 py-1.5 font-figure tabular-nums text-slate-400">
+                <td v-else-if="column.key === 'sno'" class="px-3 py-1 font-figure tabular-nums text-slate-400">
                   {{ (page - 1) * PER_PAGE + index + 1 }}
                 </td>
-                <td v-else-if="column.key === 'id'" class="px-3 py-1.5 whitespace-nowrap font-figure tabular-nums text-slate-500">
+                <td v-else-if="column.key === 'id'" class="px-2 py-1 whitespace-nowrap font-figure tabular-nums text-slate-500">
                   {{ row.id }}
                   <span v-if="row.source === 'stock_in'" class="font-sans text-[11px] text-slate-400" title="A Stock In / GMS In / Numeric Wastage In entry (its own numbering)">{{ STOCK_IN_TAG }}</span>
                 </td>
-                <td v-else-if="column.key === 'item_name'" class="px-3 py-1.5 whitespace-nowrap text-slate-800">
+                <td v-else-if="column.key === 'item_name'" class="px-2 py-1 whitespace-nowrap text-slate-800">
                   {{ row.item_name || '—' }}
                 </td>
-                <td v-else-if="column.key === 'stock_type'" class="px-3 py-1.5">
+                <td v-else-if="column.key === 'stock_type'" class="px-2 py-1">
                   <DirectionTag :direction="row.stock_type === 'IN' ? 'in' : 'out'" variant="pill" />
                 </td>
-                <td v-else-if="column.key === 'grams'" class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-900">
+                <td v-else-if="column.key === 'grams'" class="px-2 py-1 text-right font-figure tabular-nums text-slate-900">
                   {{ formatNumber(row.grams) }}
                 </td>
-                <td v-else-if="column.key === 'pcs'" class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-600">
+                <td v-else-if="column.key === 'pcs'" class="px-2 py-1 text-right font-figure tabular-nums text-slate-600">
                   {{ formatNumber(row.pcs) }}
                 </td>
-                <td v-else-if="column.key === 'touch'" class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-600">
+                <td v-else-if="column.key === 'touch'" class="px-2 py-1 text-right font-figure tabular-nums text-slate-600">
                   {{ formatNumber(row.touch) }}
                 </td>
-                <td v-else-if="column.key === 'wastage'" class="px-3 py-1.5 text-right font-figure tabular-nums text-slate-600">
+                <td v-else-if="column.key === 'wastage'" class="px-2 py-1 text-right font-figure tabular-nums text-slate-600">
                   {{ formatNumber(row.wastage) }}
                 </td>
-                <td v-else-if="column.key === 'purity'" class="px-4 py-1.5 text-right font-figure font-semibold tabular-nums text-gold-700">
+                <td v-else-if="column.key === 'purity'" class="px-3 py-1 text-right font-figure font-semibold tabular-nums text-gold-700">
                   {{ formatNumber(row.purity) }}
                 </td>
-                <td v-else-if="column.key === 'user'" class="px-3 py-1.5 whitespace-nowrap text-slate-700">{{ row.user || '—' }}</td>
+                <td v-else-if="column.key === 'user'" class="px-2 py-1 whitespace-nowrap text-slate-700">{{ row.user || '—' }}</td>
                 <td
                   v-else-if="column.key === 'remarks'"
-                  class="max-w-[12rem] truncate px-4 py-1.5 text-slate-500"
+                  class="max-w-[12rem] truncate px-3 py-1 text-slate-500"
                   :title="row.remarks || undefined"
                 >
                   {{ row.remarks || '—' }}
                 </td>
-                <td v-else-if="column.key === 'print'" class="px-4 py-1.5 text-center">
+                <td v-else-if="column.key === 'print'" class="px-3 py-1 text-center">
                   <button
                     type="button"
                     class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-40"
@@ -598,7 +601,7 @@ defineExpose({ refresh: load })
         </table>
       </div>
 
-      <div v-if="total > 0" class="flex items-center justify-between border-t border-slate-200 px-4 py-2 text-xs text-slate-500">
+      <div v-if="total > 0" class="flex shrink-0 items-center justify-between border-t border-slate-200 px-3 py-1 text-xs text-slate-500">
         <span class="font-figure tabular-nums">{{ rangeLabel }}</span>
         <div class="flex items-center gap-1">
           <button

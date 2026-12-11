@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
 import { LOGIN_PASSWORD_PROMPT, useConfirmedDelete } from '@/lib/confirmDelete'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -341,6 +342,9 @@ onMounted(async () => {
   await loadLookups()
   await loadMappings()
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -357,7 +361,7 @@ onMounted(async () => {
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
+    <BaseCard class="mb-3">
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <BaseSelect
           v-model="filters.user_id"
@@ -390,13 +394,13 @@ onMounted(async () => {
 
     <p
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </p>
 
-    <BaseCard v-if="formMode" class="mb-4">
-      <div class="mb-4 flex items-center justify-between">
+    <BaseCard v-if="formMode" class="mb-3">
+      <div class="mb-3 flex items-center justify-between">
         <h2 class="text-sm font-semibold text-slate-900">
           {{ formMode === 'create' ? 'New mapping' : `Edit mapping #${editingRow?.id}` }}
         </h2>
@@ -410,7 +414,7 @@ onMounted(async () => {
         </button>
       </div>
 
-      <form class="flex flex-col gap-4" @submit.prevent="saveEdit">
+      <form class="flex flex-col gap-3" @submit.prevent="saveEdit">
         <div class="grid gap-3 sm:grid-cols-2">
           <BaseSelect
             v-model="editForm.user_id"

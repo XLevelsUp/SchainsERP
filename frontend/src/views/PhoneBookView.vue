@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, Phone, RefreshCw, Search } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -149,6 +150,9 @@ onMounted(() => {
   loadRoles()
   load(1)
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -161,7 +165,7 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
+    <BaseCard class="mb-3">
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <BaseInput
           v-model="filters.search"
@@ -188,7 +192,7 @@ onMounted(() => {
         <BaseSelect v-model="filters.sort" clear-to="name" label="Sort by" size="sm" :options="sortOptions" />
       </div>
 
-      <div class="mt-4 flex justify-end">
+      <div class="mt-2 flex justify-end">
         <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">
           Clear
         </BaseButton>
@@ -197,7 +201,7 @@ onMounted(() => {
 
     <p
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </p>

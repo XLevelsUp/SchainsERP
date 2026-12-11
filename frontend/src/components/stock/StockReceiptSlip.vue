@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { StockReceipt } from '@/lib/stockReceiptPrint'
+import { formatDateOnly, formatTimeOfDay } from '@/lib/date'
 
 /*
 | Print-only legacy stock receipt — see lib/stockReceiptPrint.ts for where
@@ -14,16 +15,11 @@ import type { StockReceipt } from '@/lib/stockReceiptPrint'
 
 const props = defineProps<{ receipt: StockReceipt }>()
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-// "2026-10-28 18:40:05" → "28-Oct-2026" and "18:40:05", read straight off
-// the string so no timezone conversion can move the day.
-const date = computed(() => {
-  const [y, m, d] = props.receipt.addedAt.slice(0, 10).split('-')
-  const month = MONTHS[Number(m) - 1]
-  return y && month && d ? `${d}-${month}-${y}` : props.receipt.addedAt
-})
-const time = computed(() => props.receipt.addedAt.slice(11, 19))
+// "2026-10-28 18:40:05" → "28-Oct-2026" and "06:40 PM" (the app's one
+// format, 2026-12-11), read straight off the string so no timezone
+// conversion can move the day.
+const date = computed(() => formatDateOnly(props.receipt.addedAt.slice(0, 10)))
+const time = computed(() => formatTimeOfDay(props.receipt.addedAt.slice(11, 16)))
 
 // Legacy style: up to 3 decimals, trailing zeros dropped, no grouping —
 // 1.350 prints as 1.35, 99.800 as 99.8.

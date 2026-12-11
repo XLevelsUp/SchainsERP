@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useId } from 'vue'
 import { X } from 'lucide-vue-next'
+import { provideDensity } from '@/lib/density'
 
 withDefaults(
   defineProps<{
@@ -17,6 +18,9 @@ withDefaults(
 )
 
 const emit = defineEmits<{ close: [] }>()
+
+// Dialogs keep their usual spacing even when opened from a compact page.
+provideDensity('comfortable')
 
 // Names the dialog by its title for screen readers (and tests).
 const titleId = useId()

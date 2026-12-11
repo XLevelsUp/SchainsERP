@@ -27,6 +27,39 @@ fixes below. Since 2026-11-06 we own the backend too.
 > Wastage reports, admin hierarchy) is recorded in
 > `.claude/rules/schainserp-product.md`, not here.
 
+### Compact density on Stocks and every report page (2026-12-11)
+
+Less whitespace, more rows on screen (legacy-style). `lib/density.ts`: a page
+calls `useCompactPage()` and the shared controls draw small; dialogs stay
+comfortable. Page heights at 1440×900 with the test head: Stocks with a user
+and two queued rows 1294 → 900px, Items OB CB 1772 → 900px. The Stocks
+balance bar is one line. Presentation only: no payload, field or calculation
+changed. Before / after screenshots: `frontend/compact-screens.local/`
+(git-ignored). The same day every other page followed (masters, transaction
+screens, console setup and Salary pages); only sign-in and placeholders aren't.
+
+### ~~A chosen head didn't narrow the user dropdowns~~ — fixed (2026-12-11)
+
+- **Ask:** wherever a head is chosen next to a user dropdown, offer only that
+  head's assigned users. The rules are in `.claude/rules/schainserp-product.md`
+  ("A chosen head narrows the user dropdowns").
+- **Before:**
+  - The five cash screens' Head and Customer/User dropdowns shared one list of
+    every user, so their Head list wasn't only heads either.
+  - The console's report filters listed every user, whatever head was picked.
+  - `GET /user-details?type=CUSTOMER` (Cash Management's Roles filter) dropped
+    the head restriction: on Aiven it listed all 4 customers to a head that has 1.
+- **Tests:**
+  - `HeadAssignedUsersTest` (3) and `headUsers.spec.ts` (4).
+  - Postgres, through the API as `zz_stock_head`: the role filter now returns
+    only the head's one customer.
+  - Browser, read only, on Cash to Gold, Gold to Cash, Purchase Gold, Sale Gold
+    and Cash Management: Head lists only the head; Customer / Users list its
+    two assigned users, without the head.
+- **Not checked in the browser:** the console reports, because there are no
+  admin e2e credentials on this laptop. The backend test covers
+  `/admin/user-details?head_id=`.
+
 ### ~~Stock In entries missing from the listings; Hide had no Unhide~~ — fixed (2026-12-10)
 
 - **Found** testing the Stocks page as a head (test data `zz_stock_*`, kept

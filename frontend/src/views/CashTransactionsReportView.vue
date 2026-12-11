@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { queryDate, queryOneOf } from '@/lib/routeQuery'
@@ -274,6 +275,9 @@ onMounted(async () => {
   await loadLookups()
   await runSearch()
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -283,8 +287,8 @@ onMounted(async () => {
       description="Opening/closing balance report across all cash, gold, and conversion transactions."
     />
 
-    <BaseCard class="mb-6">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <BaseCard class="mb-3">
+      <div class="grid gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <BaseSelect
           id="report-category"
           :model-value="filters.category_id"
@@ -355,7 +359,7 @@ onMounted(async () => {
         bank entry date show "-" in that column.
       </p>
 
-      <div class="mt-4 flex flex-wrap items-center gap-3">
+      <div class="mt-2 flex flex-wrap items-center gap-3">
         <BaseButton type="button" :disabled="isLoading" @click="runSearch">
           {{ isLoading ? 'Searching…' : 'Search' }}
         </BaseButton>
@@ -369,12 +373,12 @@ onMounted(async () => {
 
     <p
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </p>
 
-    <div v-if="isLoading" class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">
+    <div v-if="isLoading" class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">
       Loading…
     </div>
 
@@ -425,7 +429,7 @@ onMounted(async () => {
         </template>
       </DataTable>
 
-      <div v-if="hasMore" class="mt-4 flex justify-center">
+      <div v-if="hasMore" class="mt-2 flex justify-center">
         <BaseButton variant="secondary" type="button" :disabled="isLoadingMore" @click="loadMore">
           {{ isLoadingMore ? 'Loading…' : 'Load more' }}
         </BaseButton>

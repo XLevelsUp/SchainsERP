@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends object">
 import type { DataTableColumn } from '@/types/table'
+import { useIsCompact } from '@/lib/density'
 
 /*
 | `flush` and `maxHeight` are opt-in: omitting them renders
@@ -12,8 +13,11 @@ import type { DataTableColumn } from '@/types/table'
 | `size`: `compact` is the default since the brand rollout (2026-12-10):
 | about 36px rows, 13px text. `md` (~44px) is the old roomy size; `sm` is
 | for dense entry grids.
+|
+| On a compact page (lib/density.ts, 2026-12-11) the default `compact` size
+| tightens further, to about 28px rows, like the legacy screens.
 */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     columns: DataTableColumn<T>[]
     rows: T[]
@@ -29,6 +33,9 @@ withDefaults(
     maxHeight: undefined,
   },
 )
+
+const pageCompact = useIsCompact()
+const dense = (): boolean => pageCompact && props.size === 'compact'
 </script>
 
 <template>
@@ -50,7 +57,7 @@ withDefaults(
             class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase"
             :class="[
               column.align === 'right' ? 'text-right' : 'text-left',
-              size === 'sm' ? 'px-2.5 py-2' : size === 'compact' ? 'px-3 py-2.5 whitespace-nowrap' : 'px-4 py-3',
+              size === 'sm' ? 'px-2.5 py-2' : dense() ? 'px-2 py-1.5 whitespace-nowrap' : size === 'compact' ? 'px-3 py-2.5 whitespace-nowrap' : 'px-4 py-3',
               maxHeight ? 'sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--color-slate-200)]' : '',
             ]"
           >
@@ -64,7 +71,7 @@ withDefaults(
           <td
             :colspan="columns.length"
             class="text-center text-sm text-slate-500"
-            :class="size === 'md' ? 'px-4 py-10' : 'px-2.5 py-8'"
+            :class="size === 'md' ? 'px-4 py-10' : dense() ? 'px-2.5 py-4' : 'px-2.5 py-8'"
           >
             {{ emptyMessage ?? 'No data yet.' }}
           </td>
@@ -76,7 +83,7 @@ withDefaults(
             class="text-slate-700"
             :class="[
               column.align === 'right' ? 'text-right' : '',
-              size === 'sm' ? 'px-2.5 py-1.5 text-[13px]' : size === 'compact' ? 'px-3 py-2 text-[13px]' : 'px-4 py-3 text-sm',
+              size === 'sm' ? 'px-2.5 py-1.5 text-[13px]' : dense() ? 'px-2 py-1 text-[13px]' : size === 'compact' ? 'px-3 py-2 text-[13px]' : 'px-4 py-3 text-sm',
             ]"
           >
             <slot :name="String(column.key)" :row="row" :value="row[column.key]">

@@ -104,11 +104,11 @@ function shown(value: string | null | undefined, places = 3): string {
       </div>
     </div>
 
-    <div class="mb-4 grid gap-3 sm:grid-cols-3" :data-testid="`${testPrefix}-summary-top`">
+    <div class="mb-3 grid gap-3 sm:grid-cols-3" :data-testid="`${testPrefix}-summary-top`">
       <div
         v-for="tile in summary"
         :key="tile.key"
-        class="rounded-lg border bg-white px-4 py-3 text-center"
+        class="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 rounded-lg border bg-white px-3 py-1.5 text-center"
         :class="
           tile.key === 'out' ? 'border-outflow-200' : tile.key === 'in' ? 'border-inflow-200' : 'border-slate-300 shadow-sm'
         "
@@ -119,10 +119,10 @@ function shown(value: string | null | undefined, places = 3): string {
         >
           {{ tile.label }}
         </div>
-        <div v-if="!columns.withoutGrams" class="mt-1 text-sm tabular-nums text-slate-700">
+        <div v-if="!columns.withoutGrams" class="text-sm tabular-nums text-slate-700">
           Grams <span class="font-semibold text-slate-900">{{ shown(tile.grams, places ?? 3) }}</span>
         </div>
-        <div class="text-sm tabular-nums text-slate-700" :class="{ 'mt-1': columns.withoutGrams }">
+        <div class="text-sm tabular-nums text-slate-700">
           Purity <span class="font-semibold text-gold-700">{{ shown(tile.purity, places ?? 3) }}</span>
         </div>
         <div v-if="columns.withCash" class="text-sm tabular-nums text-slate-700">
@@ -131,7 +131,7 @@ function shown(value: string | null | undefined, places = 3): string {
       </div>
     </div>
 
-    <div class="grid items-start gap-4 xl:grid-cols-2">
+    <div class="grid items-start gap-3 xl:grid-cols-2">
       <section
         v-for="section in sections"
         :key="section.key"
@@ -139,7 +139,7 @@ function shown(value: string | null | undefined, places = 3): string {
         :aria-labelledby="`${testPrefix}_${section.key}_title`"
         :data-testid="`${testPrefix}-${section.key}`"
       >
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-4 py-3">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-3 py-2">
           <h3
             :id="`${testPrefix}_${section.key}_title`"
             class="text-sm font-semibold"
@@ -222,7 +222,7 @@ function shown(value: string | null | undefined, places = 3): string {
       </section>
     </div>
 
-    <div class="mt-4 grid gap-3 sm:grid-cols-3" :data-testid="`${testPrefix}-summary-bottom`">
+    <div class="mt-2 grid gap-3 sm:grid-cols-3" :data-testid="`${testPrefix}-summary-bottom`">
       <div v-for="tile in summary" :key="tile.key" class="rounded-lg bg-white px-4 py-2 text-center text-sm tabular-nums">
         <span class="font-semibold text-slate-700">{{ tile.label }}</span>
         <template v-if="!columns.withoutGrams">

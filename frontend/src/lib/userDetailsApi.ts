@@ -197,11 +197,19 @@ export function createUserDetailsApi(api: ApiClient) {
     // mappedOnly: only the signed-in user and the users mapped to them
     // (head_employee_mappings, or the cash ones for module=cash), whatever
     // their role — the Stock screen's user pickers.
-    list: (type?: string, module?: 'stock' | 'cash', options: { mappedOnly?: boolean } = {}) => {
+    // headId (2026-12-11): that head and its assigned users (Cash heads for
+    // module=cash, else Head lists), also with a type — what a user dropdown
+    // offers once a head is chosen.
+    list: (
+      type?: string,
+      module?: 'stock' | 'cash',
+      options: { mappedOnly?: boolean; headId?: number | null } = {},
+    ) => {
       const params = new URLSearchParams()
       if (type) params.set('type', type)
       if (module) params.set('module', module)
       if (options.mappedOnly) params.set('mapped_only', '1')
+      if (options.headId) params.set('head_id', String(options.headId))
       const qs = params.toString()
       return api
         .get<ApiResponse<UserDetailListItem[]>>(qs ? `${RESOURCE}?${qs}` : RESOURCE)

@@ -202,12 +202,28 @@ onMounted(loadTouchOptions)
   <BaseCard :padded="false">
     <div v-if="loadError" class="p-4 text-sm text-red-700">{{ loadError }}</div>
 
-    <div v-else class="space-y-6 p-4">
-      <div class="grid gap-6 sm:grid-cols-[1fr_auto_1fr]">
-        <div class="space-y-3">
+    <!--
+      Compact (2026-12-11 Stocks trial): photo thumbnail | touch + deliver
+      actions side by side, comments full width underneath.
+    -->
+    <div v-else class="space-y-2 p-2.5">
+      <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5">
+        <div
+          class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50"
+        >
+          <img
+            v-if="profileImageUrl"
+            :src="profileImageUrl"
+            alt="Customer photo"
+            class="h-full w-full object-cover"
+          />
+          <span v-else class="text-[11px] text-slate-400">No photo</span>
+        </div>
+        <div class="space-y-1.5">
           <BaseSelect
             v-if="showTouch"
             v-model="selectedTouchId"
+            size="sm"
             label="Customer Touch"
             placeholder="Select Customer Touch…"
             :options="touchOptions.map((t) => ({ value: t.item_id, label: t.item_name }))"
@@ -228,6 +244,7 @@ onMounted(loadTouchOptions)
           <BaseButton
             v-if="isCustomer"
             variant="inflow-soft"
+            size="sm"
             :disabled="isLoading"
             @click="showDeliveryModal = true"
           >
@@ -237,6 +254,7 @@ onMounted(loadTouchOptions)
           <template v-if="isEmployee">
             <BaseButton
               variant="inflow-soft"
+              size="sm"
               class="w-full"
               disabled
               title="Assign to Employee has no backend endpoint yet — flagged to the backend team."
@@ -245,6 +263,7 @@ onMounted(loadTouchOptions)
             </BaseButton>
             <BaseButton
               variant="inflow-soft"
+              size="sm"
               class="w-full"
               disabled
               title="Employee Deliver has no backend endpoint yet — flagged to the backend team."
@@ -253,42 +272,31 @@ onMounted(loadTouchOptions)
             </BaseButton>
           </template>
         </div>
+      </div>
 
-        <div
-          class="flex h-32 w-32 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
-        >
-          <img
-            v-if="profileImageUrl"
-            :src="profileImageUrl"
-            alt="Customer photo"
-            class="h-full w-full object-cover"
-          />
-          <span v-else class="text-xs text-slate-400">No photo</span>
-        </div>
-
-        <div v-if="showComments" class="space-y-2">
-          <BaseTextarea
-            v-model="comments"
-            label="Customer Comments"
-            :rows="4"
-            :error="commentsError"
-          />
-          <div class="flex items-center justify-between gap-3">
-            <span
-              class="font-figure text-xs tabular-nums"
-              :class="comments.length > COMMENTS_MAX ? 'text-red-600' : 'text-slate-400'"
-            >
-              {{ comments.length }} / {{ COMMENTS_MAX }}
-            </span>
-            <BaseButton
-              variant="secondary"
-              type="button"
-              :disabled="!commentsDirty || isSavingComments || isLoading"
-              @click="saveComments"
-            >
-              {{ isSavingComments ? 'Saving…' : 'Save comments' }}
-            </BaseButton>
-          </div>
+      <div v-if="showComments" class="space-y-1">
+        <BaseTextarea
+          v-model="comments"
+          label="Customer Comments"
+          :rows="2"
+          :error="commentsError"
+        />
+        <div class="flex items-center justify-between gap-3">
+          <span
+            class="font-figure text-xs tabular-nums"
+            :class="comments.length > COMMENTS_MAX ? 'text-red-600' : 'text-slate-400'"
+          >
+            {{ comments.length }} / {{ COMMENTS_MAX }}
+          </span>
+          <BaseButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            :disabled="!commentsDirty || isSavingComments || isLoading"
+            @click="saveComments"
+          >
+            {{ isSavingComments ? 'Saving…' : 'Save comments' }}
+          </BaseButton>
         </div>
       </div>
     </div>

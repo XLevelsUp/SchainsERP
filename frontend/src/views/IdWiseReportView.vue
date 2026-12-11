@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
 import { totalRow } from '@/lib/columnPrefs'
@@ -186,6 +187,9 @@ const { receipt, printingId, printReceipt } = useStockReceiptPrint()
 function printRow(row: IdWiseTransaction) {
   if (auth.user) printReceipt(row.id, { userId: auth.user.user_id, name: auth.user.name }, null, row.source)
 }
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -195,7 +199,7 @@ function printRow(row: IdWiseTransaction) {
       description="Trace any stock ID back to its parent lot and every transaction drawn from it."
     />
 
-    <BaseCard class="mb-4">
+    <BaseCard class="mb-3">
       <form class="flex flex-wrap items-end gap-3" @submit.prevent="submitSearch">
         <BaseInput
           v-model="stockIdInput"
@@ -218,13 +222,13 @@ function printRow(row: IdWiseTransaction) {
 
     <p
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </p>
 
     <template v-if="report">
-      <div class="mb-6 grid gap-4 lg:grid-cols-2">
+      <div class="mb-3 grid gap-3 lg:grid-cols-2">
         <div class="rounded-lg border border-slate-200 bg-white p-4">
           <div class="mb-3 text-sm font-semibold text-slate-900">
             {{ report.stock_summary.source === 'stock_in' ? 'Stock In' : 'Lot' }} #{{ report.lot_details.lot_id }} — {{ report.lot_details.item_name }}

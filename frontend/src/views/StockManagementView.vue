@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, ref, watch } from 'vue'
 import { Plus, RefreshCw, RotateCcw } from 'lucide-vue-next'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import DirectionTag from '@/components/ui/DirectionTag.vue'
 import { itemsApi } from '@/lib/itemsApi'
@@ -435,96 +435,75 @@ async function handleSubmitAll() {
   const anySucceeded = results.some((r) => r.status === 'fulfilled' && r.value === true)
   if (anySucceeded) handleStockChanged()
 }
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
   <div>
-    <PageHeader
-      title="Stock"
-      description="Record stock, GMS, item change/conversion, and numeric wastage movements."
-    >
-      <template #actions>
-        <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="loadData">Refresh</BaseButton>
-      </template>
-    </PageHeader>
+    <!--
+      Compact layout (2026-12-11 trial, Stocks only): legacy-style density, so
+      more of the ledger fits on screen with less scrolling. One slim header
+      row carries Clear page and Refresh; panels sit gap-3 apart.
+    -->
+    <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <h1 class="text-lg font-semibold text-slate-900">Stock</h1>
+      <p class="hidden text-xs text-slate-500 xl:block">
+        Record stock, GMS, item change/conversion, and numeric wastage movements.
+      </p>
+      <div class="ml-auto flex items-center gap-2">
+        <!--
+          Named "Clear page", not "Clear": the balance bar below has its own
+          Clear that only empties queued rows, and the two used to share a label.
+        -->
+        <BaseButton
+          variant="secondary"
+          size="sm"
+          :icon="RotateCcw"
+          title="Reload the page and reset every picker and panel"
+          @click="handleClearPage"
+        >
+          Clear page
+        </BaseButton>
+        <BaseButton variant="secondary" size="sm" :icon="RefreshCw" :loading="isLoading" @click="loadData">
+          Refresh
+        </BaseButton>
+      </div>
+    </div>
 
     <div
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </div>
 
     <div
       v-if="missingMappings.length"
-      class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+      class="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
     >
       No {{ missingMappings.join(' or ') }} are mapped to you yet, so those dropdowns are empty. A
       head can map them to you on the Users screen.
     </div>
 
     <!--
-      Rows 1–2 (Clear/ViewNotesPanel, HeadStockSummaryPanel/TransactionHistory
-      Panel) are direct children of this grid, not nested in per-column divs —
-      that's the actual alignment mechanism. Two independent `space-y-6`
-      columns only guarantee the COLUMNS start at the same height; nothing
-      then keeps a later row aligned if the elements ahead of it in each
-      column happen to differ in height, which is exactly what matching
-      Tailwind padding by eye was trying (and failing) to paper over. Grid
-      row tracks don't have that problem: a row's height is the max of
-      whatever sits in it, and every column's NEXT row starts after that
-      same shared boundary — Clear and ViewNotesPanel can be any height at
-      all and HeadStockSummaryPanel/TransactionHistoryPanel still start
-      level, by construction rather than coincidence.
+      Two independent columns. Left: who the entry is for (Users, then
+      Retailer or the picked customer's panel) and Head Stocks. Right: View
+      Notes and Transaction History, which gets the width for its columns.
+      The old row-aligned grid paired each left panel with a right one, so a
+      short panel left a gap under it; stacked columns don't.
 
-      `items-start` so Clear and ViewNotesPanel keep their own natural
-      height (top-aligned in the row) instead of stretching to match each
-      other — stretching isn't needed for the guarantee above and would
-      make Clear's box oddly tall for no visual reason.
-
-      Below row 2, UserPickerPanel vs. RetailerPickerPanel/CustomerContext
-      Panel go back to ordinary per-column `space-y-6` wrappers on purpose:
-      the right side can render one or two panels there depending on
-      whether a retailer is picked, the left always renders exactly one —
-      row-for-row grid alignment does not apply once the two columns can
-      hold different numbers of items.
-    -->
-    <!--
       grid-cols-[minmax(0,1fr)] below lg: without an explicit track the
       single implicit column grew to the history table's full width, and
       every panel ran off the right edge of a phone screen.
     -->
     <div
-      class="mb-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]"
+      class="mb-3 grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]"
     >
-      <!--
-        Named "Clear page", not "Clear": the balance bar below has its own
-        Clear that only empties queued rows, and the two used to share a label.
-      -->
-      <BaseButton
-        variant="secondary"
-        :icon="RotateCcw"
-        class="justify-self-start"
-        title="Reload the page and reset every picker and panel"
-        @click="handleClearPage"
-      >
-        Clear page
-      </BaseButton>
-      <ViewNotesPanel :users="users" :reload-users="reloadUsers" />
-
-      <HeadStockSummaryPanel ref="headStockPanelRef" />
-      <TransactionHistoryPanel
-        ref="txnHistoryPanelRef"
-        :items="items"
-        :reload-items="reloadItems"
-        :employee-id="selectedUserId"
-        :users="users"
-      />
-
-      <div class="space-y-6">
+      <!-- flex gap, not space-y: Head Stocks ends in a hidden print slip, and space-y would leave a 12px margin under the card. -->
+      <div class="flex flex-col gap-3">
         <UserPickerPanel v-model="selectedUserId" :error="userSelectionError" />
-      </div>
-      <div class="space-y-6">
         <RetailerPickerPanel
           v-if="!selectedUserId"
           v-model="selectedRetailerId"
@@ -537,12 +516,38 @@ async function handleSubmitAll() {
           :active-id="activeCustomerId"
           :role="selectedUserRole"
         />
+        <HeadStockSummaryPanel ref="headStockPanelRef" />
+      </div>
+      <!--
+        From lg the right column takes its height from the left one (2026-12-11,
+        asked for): the inner box is absolutely positioned, so it adds no height
+        to the grid row, and Transaction History fills what View Notes leaves,
+        scrolling its rows inside. min-h keeps it usable while the left column
+        is still loading. Below lg it stacks normally.
+      -->
+      <div class="lg:relative lg:min-h-[20rem] lg:self-stretch">
+        <div class="flex flex-col gap-3 lg:absolute lg:inset-0">
+          <!-- Expanded notes scroll in their own box, so History keeps at least half. -->
+          <div class="shrink-0 lg:max-h-[45%] lg:overflow-y-auto">
+            <ViewNotesPanel :users="users" :reload-users="reloadUsers" />
+          </div>
+          <div class="min-h-0 flex-1">
+            <TransactionHistoryPanel
+              ref="txnHistoryPanelRef"
+              :items="items"
+              :reload-items="reloadItems"
+              :employee-id="selectedUserId"
+              :users="users"
+              fill
+            />
+          </div>
+        </div>
       </div>
     </div>
 
     <div
       v-if="isLoading"
-      class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
+      class="rounded-md border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
     >
       Loading items and users…
     </div>
@@ -553,14 +558,16 @@ async function handleSubmitAll() {
       side's main action; a "+" marks the actions that queue a row on this
       page, as opposed to the ones that open their own dialog.
     -->
-    <div v-else class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
-      <section class="space-y-3" aria-labelledby="stock-out-heading">
-        <h2 id="stock-out-heading"><DirectionTag direction="out" /></h2>
-        <div class="flex flex-wrap gap-2">
-          <BaseButton variant="outflow" :icon="Plus" @click="handleAddStockOutRow">Stock Out</BaseButton>
+    <!-- Compact trial: the direction tag leads its own small-button toolbar. -->
+    <div v-else class="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
+      <section class="space-y-2" aria-labelledby="stock-out-heading">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <h2 id="stock-out-heading" class="mr-1"><DirectionTag direction="out" /></h2>
+          <BaseButton size="sm" variant="outflow" :icon="Plus" @click="handleAddStockOutRow">Stock Out</BaseButton>
           <!-- Each shown only with its permission (lib/appPermissions.ts). -->
           <BaseButton
             v-if="auth.can('is_item_change_need_shown')"
+            size="sm"
             variant="outflow-soft"
             @click="openModal('item-change')"
           >
@@ -568,13 +575,14 @@ async function handleSubmitAll() {
           </BaseButton>
           <BaseButton
             v-if="auth.can('is_item_conversion_need_shown')"
+            size="sm"
             variant="outflow-soft"
             @click="openModal('item-conversion')"
           >
             Item Conversion
           </BaseButton>
-          <BaseButton variant="outflow-soft" @click="openModal('gms-out')">GMS Out</BaseButton>
-          <BaseButton variant="outflow-soft" :icon="Plus" @click="handleAddNumericWastageOutRow">
+          <BaseButton size="sm" variant="outflow-soft" @click="openModal('gms-out')">GMS Out</BaseButton>
+          <BaseButton size="sm" variant="outflow-soft" :icon="Plus" @click="handleAddNumericWastageOutRow">
             Numeric Wastage Out
           </BaseButton>
           <!--
@@ -586,6 +594,7 @@ async function handleSubmitAll() {
           -->
           <template v-if="hasUserSelected">
             <BaseButton
+              size="sm"
               variant="outflow-soft"
               disabled
               title="Reply Out has no backend endpoint yet — flagged to the backend team."
@@ -594,6 +603,7 @@ async function handleSubmitAll() {
             </BaseButton>
             <BaseButton
               v-if="auth.can('is_cash_mngmt_need_to_shown')"
+              size="sm"
               variant="outflow-soft"
               @click="openModal('cash-out')"
             >
@@ -603,7 +613,7 @@ async function handleSubmitAll() {
         </div>
         <p
           v-if="!stockOutPanelRef?.hasRows() && !numericWastageOutPanelRef?.hasRows()"
-          class="rounded-lg border border-dashed border-slate-300 px-4 py-3 text-xs text-slate-500"
+          class="rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-xs text-slate-500"
         >
           Rows from Stock Out and Numeric Wastage Out queue here until you submit.
         </p>
@@ -628,15 +638,16 @@ async function handleSubmitAll() {
         />
       </section>
 
-      <section class="space-y-3" aria-labelledby="stock-in-heading">
-        <h2 id="stock-in-heading"><DirectionTag direction="in" /></h2>
-        <div class="flex flex-wrap gap-2">
-          <BaseButton variant="inflow" :icon="Plus" @click="handleAddStockInRow">Stock In</BaseButton>
-          <BaseButton variant="inflow-soft" @click="openModal('gms-in')">GMS In</BaseButton>
-          <BaseButton variant="inflow-soft" @click="openModal('numeric-wastage-in')">Numeric Wastage In</BaseButton>
+      <section class="space-y-2" aria-labelledby="stock-in-heading">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <h2 id="stock-in-heading" class="mr-1"><DirectionTag direction="in" /></h2>
+          <BaseButton size="sm" variant="inflow" :icon="Plus" @click="handleAddStockInRow">Stock In</BaseButton>
+          <BaseButton size="sm" variant="inflow-soft" @click="openModal('gms-in')">GMS In</BaseButton>
+          <BaseButton size="sm" variant="inflow-soft" @click="openModal('numeric-wastage-in')">Numeric Wastage In</BaseButton>
           <!-- Mirrors the Out row: revealed by a user selection. -->
           <template v-if="hasUserSelected">
             <BaseButton
+              size="sm"
               variant="inflow-soft"
               disabled
               title="Reply In has no backend endpoint yet — flagged to the backend team."
@@ -645,6 +656,7 @@ async function handleSubmitAll() {
             </BaseButton>
             <BaseButton
               v-if="auth.can('is_cash_mngmt_need_to_shown')"
+              size="sm"
               variant="inflow-soft"
               @click="openModal('cash-in')"
             >
@@ -654,7 +666,7 @@ async function handleSubmitAll() {
         </div>
         <p
           v-if="!stockInPanelRef?.hasRows()"
-          class="rounded-lg border border-dashed border-slate-300 px-4 py-3 text-xs text-slate-500"
+          class="rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-xs text-slate-500"
         >
           Rows from Stock In queue here until you submit.
         </p>
@@ -674,13 +686,13 @@ async function handleSubmitAll() {
       Balance bar. Same figures, same Clear/Submit handlers as before — what
       changed is placement: from md up it pins to the bottom of the scroll
       area while rows are queued, so the totals stay readable and Submit
-      stays reachable however long the grids get. Out | Total | In keeps the
-      page's left-out/right-in order; the beam on top compares pending
-      purity either side of the centre (see `beam`).
+      stays reachable however long the grids get.
 
-      From md up the row is a 1fr | figures | 1fr grid so the figures sit
-      centred in the bar with the buttons in the right column; below md it
-      wraps and centres instead.
+      One line since the compact trial (2026-12-11; it was three rows):
+      Out | Total | In keep the page's left-out/right-in order, each with
+      Grams · Purity · Wastage, then Clear rows / Submit. The beam along the
+      top edge compares pending purity either side of the centre (see `beam`).
+      Below md it wraps.
 
       -mx-6/-mb-6 cancel AppShell's <main> p-6 so the bar runs edge to edge
       and sits flush on the bottom. -bottom-6 likewise: sticky offsets are
@@ -689,60 +701,49 @@ async function handleSubmitAll() {
     -->
     <div
       v-if="entryPanels.some((p) => p.hasRows())"
-      class="z-20 -mx-6 mt-6 -mb-6 border-t border-slate-200 bg-white px-6 py-3 shadow-[0_-2px_6px_-2px_rgb(15_23_42/0.08)] md:sticky md:-bottom-6"
+      class="relative z-20 -mx-6 mt-3 -mb-6 border-t border-slate-200 bg-white px-6 pt-2 pb-1.5 shadow-[0_-2px_6px_-2px_rgb(15_23_42/0.08)] md:sticky md:-bottom-6"
     >
       <div
-        class="flex flex-wrap items-center justify-center gap-x-10 gap-y-3 md:grid md:grid-cols-[1fr_minmax(0,36rem)_1fr] md:gap-x-6"
+        class="absolute inset-x-0 top-0 h-[3px] bg-slate-100"
+        role="img"
+        :aria-label="`Pending purity — out ${formatTotal(outTotals.purity)}, in ${formatTotal(inTotals.purity)}`"
       >
-        <div
-          class="grid min-w-0 flex-1 grid-cols-[auto_repeat(3,minmax(4.5rem,1fr))] items-baseline gap-x-6 gap-y-0.5 sm:max-w-xl md:col-start-2"
-        >
-          <div
-            class="relative col-span-3 col-start-2 mb-2 h-[3px] rounded-full bg-slate-100"
-            role="img"
-            :aria-label="`Pending purity — out ${formatTotal(outTotals.purity)}, in ${formatTotal(inTotals.purity)}`"
-          >
-            <span
-              class="absolute inset-y-0 right-1/2 rounded-l-full bg-outflow-600 motion-safe:transition-[width] motion-safe:duration-300"
-              :style="{ width: `${beam.out}%` }"
-            />
-            <span
-              class="absolute inset-y-0 left-1/2 rounded-r-full bg-inflow-600 motion-safe:transition-[width] motion-safe:duration-300"
-              :style="{ width: `${beam.in}%` }"
-            />
-            <span class="absolute -top-1 -bottom-1 left-1/2 w-px -translate-x-1/2 bg-ink-900" />
-          </div>
+        <span
+          class="absolute inset-y-0 right-1/2 bg-outflow-600 motion-safe:transition-[width] motion-safe:duration-300"
+          :style="{ width: `${beam.out}%` }"
+        />
+        <span
+          class="absolute inset-y-0 left-1/2 bg-inflow-600 motion-safe:transition-[width] motion-safe:duration-300"
+          :style="{ width: `${beam.in}%` }"
+        />
+        <span class="absolute -top-0.5 -bottom-0.5 left-1/2 w-px -translate-x-1/2 bg-ink-900" />
+      </div>
 
-          <span></span>
-          <DirectionTag direction="out" class="justify-end" />
-          <span
-            class="text-right font-figure text-xs font-semibold tracking-[0.08em] text-slate-500 uppercase"
-          >
-            Total
-          </span>
-          <DirectionTag direction="in" class="justify-end" />
-
-          <span class="text-xs text-slate-500">Grams</span>
-          <span class="text-right font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(outTotals.grams) }}</span>
-          <span class="text-right font-figure text-sm font-semibold tabular-nums text-ink-900">{{ formatTotal(grandTotals.grams) }}</span>
-          <span class="text-right font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(inTotals.grams) }}</span>
-
-          <span class="text-xs text-slate-500">Purity</span>
-          <span class="text-right font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(outTotals.purity) }}</span>
-          <span class="text-right font-figure text-sm font-semibold tabular-nums text-gold-700">{{ formatTotal(grandTotals.purity) }}</span>
-          <span class="text-right font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(inTotals.purity) }}</span>
-
-          <span class="text-xs text-slate-500">Wastage</span>
-          <span class="text-right font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(outTotals.wastage) }}</span>
-          <span class="text-right font-figure text-sm font-semibold tabular-nums text-slate-700">{{ formatTotal(grandTotals.wastage) }}</span>
-          <span class="text-right font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(inTotals.wastage) }}</span>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs text-slate-500">
+        <div class="flex items-baseline gap-x-3">
+          <DirectionTag direction="out" />
+          <span>Grams <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(outTotals.grams) }}</span></span>
+          <span>Purity <span class="ml-0.5 font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(outTotals.purity) }}</span></span>
+          <span>Wastage <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(outTotals.wastage) }}</span></span>
+        </div>
+        <div class="flex items-baseline gap-x-3 border-slate-200 md:border-x md:px-6">
+          <span class="font-figure font-semibold tracking-[0.08em] uppercase">Total</span>
+          <span>Grams <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-ink-900">{{ formatTotal(grandTotals.grams) }}</span></span>
+          <span>Purity <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-gold-700">{{ formatTotal(grandTotals.purity) }}</span></span>
+          <span>Wastage <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-slate-700">{{ formatTotal(grandTotals.wastage) }}</span></span>
+        </div>
+        <div class="flex items-baseline gap-x-3">
+          <DirectionTag direction="in" />
+          <span>Grams <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(inTotals.grams) }}</span></span>
+          <span>Purity <span class="ml-0.5 font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(inTotals.purity) }}</span></span>
+          <span>Wastage <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(inTotals.wastage) }}</span></span>
         </div>
 
-        <div class="flex gap-2 md:col-start-3 md:justify-self-end">
-          <BaseButton variant="secondary" :disabled="isSubmittingAll" @click="handleClearAll">
+        <div class="ml-auto flex gap-2">
+          <BaseButton variant="secondary" size="sm" :disabled="isSubmittingAll" @click="handleClearAll">
             Clear rows
           </BaseButton>
-          <BaseButton variant="ink" :disabled="isSubmittingAll" @click="handleSubmitAll">
+          <BaseButton variant="ink" size="sm" :disabled="isSubmittingAll" @click="handleSubmitAll">
             {{ isSubmittingAll ? 'Submitting…' : 'Submit' }}
           </BaseButton>
         </div>

@@ -5,6 +5,7 @@ import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import { userDetailsApi } from '@/lib/userDetailsApi'
 import { categoryShowsPurity } from '@/lib/userCategory'
+import { formatDateOnly } from '@/lib/date'
 import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/lib/api'
 import type { UserDetailListItem } from '@/types'
@@ -58,14 +59,9 @@ const isLoading = ref(false)
 const loadError = ref('')
 const phoneSearch = ref('')
 
+// The last transaction's day, in the app's one format (2026-12-11).
 function formatShortDate(value?: string | null) {
-  if (!value) return '—'
-  const date = new Date(value.replace(' ', 'T'))
-  if (Number.isNaN(date.getTime())) return '—'
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ]
-  return `${String(date.getDate()).padStart(2, '0')}-${months[date.getMonth()]}`
+  return formatDateOnly(value)
 }
 
 // P follows the user's category: a GRAMS-only user reads 0 here.
@@ -124,9 +120,11 @@ defineExpose({ refresh: load })
 
 <template>
   <BaseCard :padded="false">
-    <div class="space-y-3 p-4">
+    <!-- Side by side and small (2026-12-11, compact Stocks trial). -->
+    <div class="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-2 p-2.5">
       <BaseSelect
         v-model="selectedUserId"
+        size="sm"
         label="Users"
         placeholder="Choose User"
         :options="userOptions"
@@ -134,15 +132,15 @@ defineExpose({ refresh: load })
         :disabled="isLoading"
         :error="props.error"
       />
-      <p v-if="loadError" class="text-sm text-red-700">{{ loadError }}</p>
-
       <BaseInput
         v-model="phoneSearch"
-        label="Phone Number Search"
+        size="sm"
+        label="Phone search"
         placeholder="Search by phone…"
         @keydown.enter="searchByPhone"
         @blur="searchByPhone"
       />
+      <p v-if="loadError" class="col-span-2 text-sm text-red-700">{{ loadError }}</p>
     </div>
   </BaseCard>
 </template>

@@ -310,6 +310,12 @@ class UserDetailController extends Controller
                             $query->whereIn('user_id', $mappedIds);
                         } elseif ($requestedType === 'HEAD') {
                             $query->where('user_id', $headId);
+                        } else {
+                            // Any other role (CUSTOMER, PURCHASE, …) stays within
+                            // the head and its assigned users too (2026-12-11:
+                            // only assigned users are offered once a head is
+                            // chosen). It used to list every user of the role.
+                            $query->whereIn('user_id', array_unique(array_merge([$headId], $mappedIds)));
                         }
                     } else {
                         $query->whereIn('user_id', array_unique(array_merge([$headId], $mappedIds)));

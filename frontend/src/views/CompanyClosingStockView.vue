@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Download, Info, RefreshCw, Settings } from 'lucide-vue-next'
 import type { RouteLocationRaw } from 'vue-router'
@@ -185,6 +186,9 @@ function pendingText(line: ClosingStockPendingLine): string {
 const r = computed(() => result.value)
 
 onMounted(() => run({ kind: 'load' }))
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -195,7 +199,7 @@ onMounted(() => run({ kind: 'load' }))
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
+    <BaseCard class="mb-3">
       <div class="grid items-end gap-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">
         <BaseInput id="cs_date" v-model="date" label="Date" type="date" size="sm" :disabled="isLoading" />
         <BaseInput
@@ -231,7 +235,7 @@ onMounted(() => run({ kind: 'load' }))
       </div>
     </BaseCard>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p v-if="loadError" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ loadError }}
     </p>
 
@@ -239,7 +243,7 @@ onMounted(() => run({ kind: 'load' }))
 
     <LoadingOverlay v-else :loading="isLoading">
       <div
-        class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
         data-testid="cs-pending-note"
       >
         Still to come: Stone Stock, Gms Stone Out, the fifth Answer term, and Save Page / Add Initial Stock. Until
@@ -247,14 +251,14 @@ onMounted(() => run({ kind: 'load' }))
       </div>
       <p
         v-if="!r.per_gram_price"
-        class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
         data-testid="cs-no-rate"
       >
         Set the Per Gram Price to work out the figures that convert cash to gold.
       </p>
 
       <!-- Closing Stock -->
-      <section class="mb-6" aria-labelledby="cs_closing_title">
+      <section class="mb-3" aria-labelledby="cs_closing_title">
         <h2 id="cs_closing_title" class="mb-2 text-sm font-semibold text-slate-900">
           Closing Stock <span v-if="isLoading" class="ml-2 text-xs font-normal text-slate-500">refreshing…</span>
         </h2>
@@ -368,7 +372,7 @@ onMounted(() => run({ kind: 'load' }))
       </section>
 
       <!-- Comparison -->
-      <section class="mb-6" aria-labelledby="cs_comparison_title">
+      <section class="mb-3" aria-labelledby="cs_comparison_title">
         <h2 id="cs_comparison_title" class="mb-2 text-sm font-semibold text-slate-900">Comparison</h2>
         <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
           <table class="min-w-full divide-y divide-slate-100 text-[13px]" data-testid="cs-comparison-table">
@@ -404,7 +408,7 @@ onMounted(() => run({ kind: 'load' }))
       </section>
 
       <!-- Head Wise Report -->
-      <section class="mb-6" aria-labelledby="cs_head_title">
+      <section class="mb-3" aria-labelledby="cs_head_title">
         <div class="mb-2 flex flex-wrap items-center gap-2">
           <h2 id="cs_head_title" class="text-sm font-semibold text-slate-900">Head Wise Report</h2>
           <button
@@ -480,7 +484,7 @@ onMounted(() => run({ kind: 'load' }))
       </section>
 
       <!-- Role Wise Cash Report -->
-      <section class="mb-6" aria-labelledby="cs_cash_title">
+      <section class="mb-3" aria-labelledby="cs_cash_title">
         <div class="mb-2 flex flex-wrap items-center gap-2">
           <h2 id="cs_cash_title" class="text-sm font-semibold text-slate-900">Role Wise Cash Report</h2>
           <BaseButton variant="secondary" :icon="Download" :disabled="isLoading" @click="run({ kind: 'export', what: 'role-cash' })">
@@ -522,7 +526,7 @@ onMounted(() => run({ kind: 'load' }))
       </section>
 
       <!-- Role Wise Gold Report -->
-      <section class="mb-6" aria-labelledby="cs_gold_title">
+      <section class="mb-3" aria-labelledby="cs_gold_title">
         <div class="mb-2 flex flex-wrap items-center gap-2">
           <h2 id="cs_gold_title" class="text-sm font-semibold text-slate-900">Role Wise Gold Report</h2>
           <BaseButton variant="secondary" :icon="Download" :disabled="isLoading" @click="run({ kind: 'export', what: 'role-gold' })">
@@ -567,7 +571,7 @@ onMounted(() => run({ kind: 'load' }))
     </LoadingOverlay>
 
     <BaseModal v-if="rateOpen && !prompt" title="Per Gram Price" max-width="max-w-sm" @close="rateOpen = false">
-      <form class="flex flex-col gap-4" @submit.prevent="saveRate">
+      <form class="flex flex-col gap-3" @submit.prevent="saveRate">
         <BaseInput
           id="cs_rate"
           v-model="rateInput"
@@ -585,7 +589,7 @@ onMounted(() => run({ kind: 'load' }))
     </BaseModal>
 
     <BaseModal v-if="itemsOpen && !prompt" title="Item Settings" max-width="max-w-lg" @close="itemsOpen = false">
-      <form class="flex flex-col gap-4" data-testid="cs-item-settings-form" @submit.prevent="saveItems">
+      <form class="flex flex-col gap-3" data-testid="cs-item-settings-form" @submit.prevent="saveItems">
         <p class="text-xs text-slate-500">
           The % each item counts at in the Head Wise Report (0 to 100). Leave one empty to unset it: it then counts as 0.
         </p>

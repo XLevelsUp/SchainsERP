@@ -4,7 +4,7 @@ import { Check, X } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { ApiError } from '@/lib/api'
-import { formatDateTime } from '@/lib/date'
+import { formatDateOnly, formatDateTime } from '@/lib/date'
 import type {
   CustomerTouch,
   Item,
@@ -126,7 +126,7 @@ const money = (value: number | string | null | undefined) =>
         </div>
         <div v-if="has('joining_date')">
           <dt class="text-xs text-slate-500">Joining date</dt>
-          <dd class="text-slate-900">{{ user.joining_date ?? '—' }}</dd>
+          <dd class="text-slate-900">{{ formatDateOnly(user.joining_date) }}</dd>
         </div>
         <template v-if="has('employee')">
           <div>

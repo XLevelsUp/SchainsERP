@@ -73,7 +73,7 @@ class CashTransactionReportResource extends JsonResource
 
         return [
             'id'              => $this->txn_id,
-            'date'            => $this->created_at ? $this->created_at->format('d-M-Y H:i A') : '-',
+            'date'            => $this->created_at ? $this->created_at->format('d-M-Y h:i A') : '-',
             'bank_entry_date' => $this->bank_entry_date ? date('d-M-Y', strtotime($this->bank_entry_date)) : '-',
             'name'            => $name,
             'category_name'   => $this->category->category_name ?? '-',

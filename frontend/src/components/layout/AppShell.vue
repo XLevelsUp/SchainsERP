@@ -34,7 +34,7 @@ async function handleSignOut() {
       :is-signing-out="auth.isLoggingOut"
       @sign-out="handleSignOut"
     />
-    <main class="flex-1 overflow-y-auto p-6">
+    <main class="min-w-0 flex-1 overflow-y-auto p-6">
       <RouterView />
     </main>
   </div>

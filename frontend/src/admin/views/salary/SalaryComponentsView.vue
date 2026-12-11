@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Check, Download, Eye, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -182,6 +183,9 @@ const deletion = useConfirmedDelete<SalaryComponent>({
 })
 
 onMounted(() => requestLoad())
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -200,7 +204,7 @@ onMounted(() => requestLoad())
       </template>
     </PageHeader>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ loadError }}</p>
+    <p v-if="loadError" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ loadError }}</p>
 
     <CompanyLocked v-if="!result" :page-title="PAGE_TITLE" :loading="isLoading" :prompting="!!prompt" @ask="requestLoad()" />
 
@@ -282,7 +286,7 @@ onMounted(() => requestLoad())
 
     <!-- Create / edit -->
     <BaseModal v-if="formTarget" :title="formTarget.id === null ? 'New salary component' : 'Edit salary component'" max-width="max-w-md" @close="formTarget = null">
-      <form class="grid gap-4" novalidate @submit.prevent="handleSave">
+      <form class="grid gap-3" novalidate @submit.prevent="handleSave">
         <BaseInput id="sc_name" v-model="form.component_name" label="Component name" required :error="fieldErrors.component_name" />
         <BaseInput id="sc_percentage" v-model="form.percentage" label="Percentage (%)" inputmode="decimal" required placeholder="0–100" :error="fieldErrors.percentage" />
         <BaseCheckbox id="sc_active" v-model="form.is_active" label="Is active" />

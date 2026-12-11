@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Download, Info, List, RefreshCw, Table2 } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -170,6 +171,9 @@ function clearFilters() {
 }
 
 onMounted(() => requestLoad())
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -184,8 +188,8 @@ onMounted(() => requestLoad())
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <BaseCard class="mb-3">
+      <div class="grid gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <BaseSelect
           id="cf_item"
           v-model="filters.item_id"
@@ -204,29 +208,30 @@ onMounted(() => requestLoad())
         />
         <BaseInput id="cf_from_date" v-model="filters.from_date" label="From Date" type="date" size="sm" clearable />
         <BaseInput id="cf_to_date" v-model="filters.to_date" label="Date" type="date" size="sm" clearable />
+        <!-- Compact: the buttons take the last free cells of the filter grid. -->
+        <div class="flex flex-wrap items-end justify-end gap-2 sm:col-span-full xl:col-[span_2/-1] xl:self-end">
+          <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
+          <BaseButton type="button" :disabled="isLoading" @click="requestLoad()">{{ isLoading ? 'Loading…' : 'Search' }}</BaseButton>
+        </div>
       </div>
       <p class="mt-2 text-xs text-slate-500">
         Leave From Date empty to start from the first entry, and Date empty for today. Out lists users with
         “Customer f-item calculation (out)” on; In, those with “(in)” on.
       </p>
-      <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
-        <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
-        <BaseButton type="button" :disabled="isLoading" @click="requestLoad()">{{ isLoading ? 'Loading…' : 'Search' }}</BaseButton>
-      </div>
     </BaseCard>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p v-if="loadError" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ loadError }}
     </p>
 
     <CompanyLocked v-if="!result" :page-title="PAGE_TITLE" :loading="isLoading" :prompting="!!prompt" @ask="requestLoad()" />
 
     <LoadingOverlay v-else :loading="isLoading">
-      <div class="mb-4 grid gap-3 sm:grid-cols-3" data-testid="cf-summary-top">
+      <div class="mb-3 grid gap-3 sm:grid-cols-3" data-testid="cf-summary-top">
         <div
           v-for="tile in summary"
           :key="tile.key"
-          class="rounded-lg border bg-white px-4 py-3 text-center"
+          class="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 rounded-lg border bg-white px-3 py-1.5 text-center"
           :class="tile.key === 'out' ? 'border-outflow-200' : tile.key === 'in' ? 'border-inflow-200' : 'border-slate-300 shadow-sm'"
         >
           <div
@@ -262,7 +267,7 @@ onMounted(() => requestLoad())
       </div>
 
       <!-- Summary: the Out and In tables, a row per person. -->
-      <div v-if="view === 'summary'" class="grid items-start gap-4 xl:grid-cols-2">
+      <div v-if="view === 'summary'" class="grid items-start gap-3 xl:grid-cols-2">
         <section
           v-for="section in sections"
           :key="section.key"
@@ -270,7 +275,7 @@ onMounted(() => requestLoad())
           :aria-labelledby="`cf_${section.key}_title`"
           :data-testid="`cf-${section.key}`"
         >
-          <div class="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+          <div class="flex items-center gap-3 border-b border-slate-200 px-3 py-2">
             <h3 :id="`cf_${section.key}_title`" class="text-sm font-semibold">
               <DirectionTag :direction="section.key" />
             </h3>
@@ -399,7 +404,7 @@ onMounted(() => requestLoad())
         </div>
       </section>
 
-      <div class="mt-4 grid gap-3 sm:grid-cols-3" data-testid="cf-summary-bottom">
+      <div class="mt-2 grid gap-3 sm:grid-cols-3" data-testid="cf-summary-bottom">
         <div v-for="tile in summary" :key="tile.key" class="rounded-lg bg-white px-4 py-2 text-center text-sm text-slate-700">
           <div class="text-xs font-semibold tracking-wide uppercase">{{ tile.label }}</div>
           <div v-for="line in FIGURE_LINES" :key="line.key">

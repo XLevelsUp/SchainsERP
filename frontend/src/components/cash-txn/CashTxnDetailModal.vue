@@ -10,7 +10,7 @@ import { cashTxnDetailsApi } from '@/lib/cashTxnDetailsApi'
 import { cashCategoriesApi } from '@/lib/cashCategoriesApi'
 import { bankDetailsApi } from '@/lib/bankDetailsApi'
 import { ApiError } from '@/lib/api'
-import { formatDateTime } from '@/lib/date'
+import { formatDateOnly, formatDateTime } from '@/lib/date'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { goldEntriesApi } from '@/lib/goldEntriesApi'
@@ -99,7 +99,7 @@ function userLabel(ref_: CashTxnDetailRow['givenByUser']): string {
 
 // bank_entry_date is a plain date column, not a timestamp — formatDateTime
 // would imply a precision it doesn't have.
-const bankEntryDate = computed(() => detail.value?.bank_entry_date || '—')
+const bankEntryDate = computed(() => formatDateOnly(detail.value?.bank_entry_date))
 
 const methodLabel = computed(() => {
   const d = detail.value

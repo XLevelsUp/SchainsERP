@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -153,6 +154,9 @@ onMounted(() => {
   loadItems()
   runSearch()
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -170,8 +174,8 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <BaseCard class="mb-3">
+      <div class="grid gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <BaseSelect
           v-if="heads"
           id="report_head"
@@ -192,25 +196,26 @@ onMounted(() => {
         />
         <BaseInput id="ich_from_date" v-model="filters.from_date" label="From Date" type="date" size="sm" clearable />
         <BaseInput id="ich_to_date" v-model="filters.to_date" label="To Date" type="date" size="sm" clearable />
+        <!-- Compact: the buttons take the last free cells of the filter grid. -->
+        <div class="flex flex-wrap items-end justify-end gap-2 sm:col-span-full xl:col-[span_2/-1] xl:self-end">
+          <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
+          <BaseButton type="button" :disabled="isLoading" @click="runSearch">
+            {{ isLoading ? 'Loading…' : 'Search' }}
+          </BaseButton>
+        </div>
       </div>
       <p class="mt-2 text-xs text-slate-500">
         Leave To Date empty for a single day. Item matches the From or the To item.
       </p>
-      <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
-        <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
-        <BaseButton type="button" :disabled="isLoading" @click="runSearch">
-          {{ isLoading ? 'Loading…' : 'Search' }}
-        </BaseButton>
-      </div>
     </BaseCard>
 
-    <p v-if="loadError" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p v-if="loadError" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {{ loadError }}
     </p>
 
     <LoadingOverlay :loading="isLoading && rows.length > 0">
     <section class="overflow-hidden rounded-lg border border-slate-200 bg-white" aria-labelledby="ich_title">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-4 py-3">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 px-3 py-2">
         <h2 id="ich_title" class="text-sm font-semibold text-slate-900">Item Changes</h2>
         <span class="rounded bg-inflow-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-inflow-700">
           Total: {{ result ? result.total_count : '…' }}

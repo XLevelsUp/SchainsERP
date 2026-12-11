@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ArrowLeftRight } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -20,6 +21,7 @@ import { rolesApi } from '@/lib/rolesApi'
 import { bankDetailsApi } from '@/lib/bankDetailsApi'
 import { itemsApi } from '@/lib/itemsApi'
 import { userOptionLabel } from '@/lib/userLabel'
+import { keepIfOffered, onlyHeads, withoutUser } from '@/lib/headUsers'
 import { ApiError } from '@/lib/api'
 import type { BankDetail, Item, Role, UserDetailListItem } from '@/types'
 
@@ -53,13 +55,11 @@ import type { BankDetail, Item, Role, UserDetailListItem } from '@/types'
 | CashAutoEntryModal.vue for the balance-direction caveat (only the head's
 | side moves).
 |
-| Head picker: NOT filtered by ?type=HEAD. Role numbering has proven
-| unreliable across seeders — StockTestDataSeeder assigns "Head Admin"
-| role_id=1, which RoleSeeder defines as CUSTOMER, not HEAD, so a
-| role-filtered picker would hide the very user meant to be the head.
-| Showing every user for both Head and User avoids depending on role_id
-| being right; the "Roles" dropdown still exists purely as an optional
-| narrower for the User picker, since that's the legacy UI shape.
+| Head picker (2026-12-11): HEAD users only, by role NAME (onlyHeads), so
+| role_id numbering doesn't matter. Once a head is chosen the User picker
+| offers only its assigned users: the users whose Cash heads include it
+| (?head_id=, module=cash), without the head itself; a picked user who isn't
+| one of them is cleared. The "Roles" dropdown still narrows that list.
 |--------------------------------------------------------------------------
 */
 
@@ -117,8 +117,15 @@ async function reloadHeads() {
 async function reloadRoles() {
   roles.value = await rolesApi.list()
 }
+// The User picker's list: the chosen head's assigned users (Cash heads),
+// narrowed by the Roles dropdown; before a head is chosen, the usual list.
+async function fetchUserChoices(role: string): Promise<UserDetailListItem[]> {
+  const rows = await userDetailsApi.list(role || undefined, 'cash', { headId: headId.value })
+  return withoutUser(rows, headId.value)
+}
 async function reloadFilteredUsers() {
-  filteredUsers.value = await userDetailsApi.list(roleFilter.value || undefined, 'cash')
+  filteredUsers.value = await fetchUserChoices(roleFilter.value)
+  userId.value = keepIfOffered(userId.value, filteredUsers.value)
 }
 async function reloadBanks() {
   banks.value = await bankDetailsApi.list()
@@ -131,14 +138,14 @@ async function onRoleFilterChange(role: string) {
   roleFilter.value = role
   userId.value = null
   try {
-    filteredUsers.value = await userDetailsApi.list(role || undefined, 'cash')
+    filteredUsers.value = await fetchUserChoices(role)
   } catch {
     // Keep the previous list rather than blanking the picker on a transient failure.
   }
 }
 
 const headOptions = computed(() =>
-  allUsers.value.map((h) => ({ value: h.id, label: userOptionLabel(h) })),
+  onlyHeads(allUsers.value).map((h) => ({ value: h.id, label: userOptionLabel(h) })),
 )
 const roleOptions = computed(() => [
   { value: '', label: 'All roles' },
@@ -199,8 +206,13 @@ async function refreshUserBalance() {
 watch(headId, refreshHeadBalance)
 watch(userId, refreshUserBalance)
 
-function onHeadChange(id: number | null) {
+async function onHeadChange(id: number | null) {
   headId.value = id
+  try {
+    await reloadFilteredUsers()
+  } catch {
+    // Keep the previous list rather than blanking the picker on a transient failure.
+  }
 }
 
 /*
@@ -246,6 +258,9 @@ async function handleSaved() {
   historyRefreshKey.value += 1
   await Promise.all([refreshHeadBalance(), refreshUserBalance()])
 }
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -260,9 +275,9 @@ async function handleSaved() {
       left and the User right, with Roles grouped beside Users because it
       only narrows that picker. Tab order is unchanged: Head, Roles, Users.
     -->
-    <BaseCard :padded="false" class="mb-6">
+    <BaseCard :padded="false" class="mb-3">
       <div
-        class="grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.6fr)] sm:items-start"
+        class="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.6fr)] sm:items-start"
       >
         <div class="space-y-2">
           <BaseSelect
@@ -339,14 +354,14 @@ async function handleSaved() {
 
     <div
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </div>
 
     <div
       v-if="isLoading"
-      class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
+      class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
     >
       Loading…
     </div>
@@ -400,17 +415,17 @@ async function handleSaved() {
 
       <p
         v-else-if="headId !== null && userId !== null"
-        class="rounded-lg border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-600"
+        class="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600"
       >
         Pick a different User than the Head to record a transaction between them.
       </p>
       <p
         v-else-if="headId !== null"
-        class="rounded-lg border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-600"
+        class="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600"
       >
         Select a User above to record a new transaction with this head.
       </p>
-      <p v-else class="rounded-lg border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-600">
+      <p v-else class="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600">
         Select a Head above to get started.
       </p>
 
@@ -443,7 +458,7 @@ async function handleSaved() {
           </div>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div class="grid gap-3 lg:grid-cols-2">
           <div>
             <h3 class="mb-2"><DirectionTag direction="out">Out history</DirectionTag></h3>
             <CashTxnHistoryTable

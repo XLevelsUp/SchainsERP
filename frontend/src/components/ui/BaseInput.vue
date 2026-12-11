@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useControlSize, useIsCompact } from '@/lib/density'
 import type { Component } from 'vue'
 import { computed, onBeforeUnmount, ref, useAttrs } from 'vue'
 import { Check, Copy, Eye, EyeOff, X } from 'lucide-vue-next'
@@ -52,13 +53,17 @@ const props = withDefaults(
     required: false,
     autocomplete: undefined,
     icon: undefined,
-    size: 'md',
+    size: undefined,
     step: undefined,
     clearable: false,
     sanitize: undefined,
     secret: false,
   },
 )
+
+// Own size, else the page's density (lib/density.ts).
+const sz = useControlSize(() => props.size)
+const compact = useIsCompact()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
@@ -137,8 +142,8 @@ const showClear = computed(
 </script>
 
 <template>
-  <div class="flex flex-col" :class="size === 'sm' ? 'gap-1' : 'gap-1.5'">
-    <label v-if="label" :for="id" class="text-sm font-medium text-slate-700">
+  <div class="flex flex-col" :class="sz === 'sm' ? 'gap-1' : 'gap-1.5'">
+    <label v-if="label" :for="id" class="font-medium text-slate-700" :class="compact ? 'text-xs' : 'text-sm'">
       {{ label }}
       <span v-if="required" class="text-brand-600">*</span>
     </label>
@@ -161,10 +166,10 @@ const showClear = computed(
         class="w-full rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
         :class="[
           error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20' : '',
-          size === 'sm' ? 'px-2.5 py-1.5' : 'px-3 py-2',
-          icon ? (size === 'sm' ? 'pl-8' : 'pl-9') : '',
-          showClear ? (size === 'sm' ? 'pr-7' : 'pr-9') : '',
-          secret ? (size === 'sm' ? 'pr-14' : 'pr-16') : '',
+          sz === 'sm' ? 'px-2.5 py-1.5' : 'px-3 py-2',
+          icon ? (sz === 'sm' ? 'pl-8' : 'pl-9') : '',
+          showClear ? (sz === 'sm' ? 'pr-7' : 'pr-9') : '',
+          secret ? (sz === 'sm' ? 'pr-14' : 'pr-16') : '',
           masked ? 'secret-input' : '',
         ]"
         :aria-invalid="Boolean(error)"
@@ -178,7 +183,7 @@ const showClear = computed(
         type="button"
         :aria-label="label ? `Clear ${label}` : 'Clear'"
         class="absolute top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-        :class="size === 'sm' ? 'right-1.5' : 'right-2'"
+        :class="sz === 'sm' ? 'right-1.5' : 'right-2'"
         @click="emit('update:modelValue', '')"
       >
         <X class="h-3.5 w-3.5" />
@@ -186,7 +191,7 @@ const showClear = computed(
       <div
         v-if="secret"
         class="absolute top-1/2 flex -translate-y-1/2 items-center gap-0.5"
-        :class="size === 'sm' ? 'right-1' : 'right-1.5'"
+        :class="sz === 'sm' ? 'right-1' : 'right-1.5'"
       >
         <button
           type="button"

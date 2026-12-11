@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Plus, Trash } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -388,6 +389,9 @@ async function reloadItems() {
 async function reloadBoxes() {
   boxes.value = await fitemBoxesApi.list()
 }
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -397,7 +401,7 @@ async function reloadBoxes() {
       description="Record a direct stock transfer between two users."
     />
 
-    <form class="flex flex-col gap-4" @submit.prevent="handleSubmit">
+    <form class="flex flex-col gap-3" @submit.prevent="handleSubmit">
       <BaseCard>
         <h2 class="mb-3 text-sm font-semibold text-slate-900">Transfer</h2>
 

@@ -30,6 +30,7 @@ import { adminItemHistoryApi, adminOneDayActionApi, adminStockReportsApi } from 
 
 const lookups = {
   loadUsers: () => userDetailsApi.list(),
+  loadUsersOfHead: (headId: number) => userDetailsApi.list(undefined, undefined, { headId }),
   loadItems: () => itemsApi.list(),
 }
 

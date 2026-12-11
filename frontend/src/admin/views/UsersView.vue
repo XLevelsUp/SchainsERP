@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // Trash2: Delete is commented out (2026-12-08), see below.
 import { Check, ChevronLeft, ChevronRight, Eye, Pencil, Plus, RefreshCw, X } from 'lucide-vue-next'
@@ -282,6 +283,9 @@ onBeforeUnmount(salaryReveal.forget)
 //     isDeleting.value = false
 //   }
 // }
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -319,7 +323,7 @@ onBeforeUnmount(salaryReveal.forget)
 
       <div
         v-if="profilesError"
-        class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
       >
         {{ profilesError }} The form will show every field; saving still follows each role's
         profile.
@@ -335,7 +339,7 @@ onBeforeUnmount(salaryReveal.forget)
 
       <div
         v-if="loadError"
-        class="mb-4 flex items-center justify-between gap-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        class="mb-3 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
       >
         <span>{{ loadError }}</span>
         <button type="button" class="font-medium underline" @click="loadUsers">Try again</button>
@@ -343,7 +347,7 @@ onBeforeUnmount(salaryReveal.forget)
 
       <div
         v-if="isLoading && !users.length"
-        class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
+        class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
       >
         Loading users…
       </div>

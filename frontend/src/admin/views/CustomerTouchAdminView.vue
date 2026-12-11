@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import CustomerTouchView from '@/views/CustomerTouchView.vue'
 import { createCustomerTouchApi } from '@/lib/customerTouchApi'
 import { adminApiWithSpecialPassword } from '../lib/adminApi'
@@ -9,6 +10,9 @@ import { customerTouchApi } from '../lib/resources'
 
 const removeWithSpecialPassword = (id: number, specialPassword: string) =>
   createCustomerTouchApi(adminApiWithSpecialPassword(specialPassword)).remove(id)
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>

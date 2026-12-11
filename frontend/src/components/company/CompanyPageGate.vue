@@ -56,12 +56,12 @@ onMounted(ask)
 
 <template>
   <slot v-if="unlocked" />
-  <div v-else class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center" data-testid="company-locked">
+  <div v-else class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center" data-testid="company-locked">
     <LockKeyhole class="mx-auto h-6 w-6 text-slate-400" aria-hidden="true" />
     <h1 class="mt-3 text-base font-semibold text-slate-900">{{ title }}</h1>
     <p class="mt-1 text-sm text-slate-500">This page needs the special password.</p>
     <p v-if="failure" class="mt-2 text-sm text-red-700">{{ failure }}</p>
-    <BaseButton class="mt-4" type="button" @click="ask">Enter special password</BaseButton>
+    <BaseButton class="mt-2" type="button" @click="ask">Enter special password</BaseButton>
   </div>
 
   <SpecialPasswordDialog

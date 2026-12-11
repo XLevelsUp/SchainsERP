@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useControlSize } from '@/lib/density'
 import type { Component } from 'vue'
 import { LoaderCircle } from 'lucide-vue-next'
 
@@ -13,7 +14,7 @@ import { LoaderCircle } from 'lucide-vue-next'
 | button and spins its icon, like BaseSelect's reload icon; a button
 | without an icon shows a spinner instead.
 */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     variant?:
       | 'primary'
@@ -28,6 +29,8 @@ withDefaults(
     icon?: Component
     disabled?: boolean
     loading?: boolean
+    /** `sm` (2026-12-11): tighter padding. Unset, it follows the page density (lib/density.ts). */
+    size?: 'md' | 'sm'
   }>(),
   {
     variant: 'primary',
@@ -35,8 +38,12 @@ withDefaults(
     icon: undefined,
     disabled: false,
     loading: false,
+    size: undefined,
   },
 )
+
+// Own size, else the page's density (lib/density.ts).
+const sz = useControlSize(() => props.size)
 
 const variantClasses: Record<string, string> = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline-brand-600',
@@ -58,11 +65,25 @@ const variantClasses: Record<string, string> = {
     :type="type"
     :disabled="disabled || loading"
     :aria-busy="loading || undefined"
-    class="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-    :class="[variantClasses[variant], loading ? 'disabled:cursor-wait' : '']"
+    class="inline-flex items-center justify-center font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    :class="[
+      variantClasses[variant],
+      sz === 'sm' ? 'gap-1.5 rounded-md px-2.5 py-1 text-[13px]' : 'gap-2 rounded-lg px-4 py-2 text-sm',
+      loading ? 'disabled:cursor-wait' : '',
+    ]"
   >
-    <component :is="icon" v-if="icon" class="h-4 w-4" :class="loading ? 'animate-spin' : ''" aria-hidden="true" />
-    <LoaderCircle v-else-if="loading" class="h-4 w-4 animate-spin" aria-hidden="true" />
+    <component
+      :is="icon"
+      v-if="icon"
+      :class="[sz === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4', loading ? 'animate-spin' : '']"
+      aria-hidden="true"
+    />
+    <LoaderCircle
+      v-else-if="loading"
+      class="animate-spin"
+      :class="sz === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'"
+      aria-hidden="true"
+    />
     <slot />
   </button>
 </template>

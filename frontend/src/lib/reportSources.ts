@@ -38,6 +38,10 @@ export interface ReportHead {
 
 interface Lookups {
   loadUsers: () => Promise<UserDetailListItem[]>
+  // The console (2026-12-11): a chosen head and its assigned users (Head
+  // lists), what the user filters offer once the Head filter is set. The app
+  // has no Head filter, so it leaves this out.
+  loadUsersOfHead?: (headId: number) => Promise<UserDetailListItem[]>
   loadItems: () => Promise<Item[]>
 }
 

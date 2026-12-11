@@ -108,6 +108,22 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
   * Hidden rows leave the history. **Show hidden** lists only them, with **Unhide**.
   * Both take `stock_ids` and `stock_in_ids`. Hiding a `stock_details` row also hides its parent lot.
 
+## A chosen head narrows the user dropdowns (agreed 2026-12-11)
+
+* Wherever a Head dropdown sits next to user dropdowns, choosing a head leaves the user dropdowns with **only that head's assigned users**. A pick no longer offered is cleared; with no head chosen they list as before.
+  * **App cash screens** (Cash Management, Cash to Gold, Gold to Cash, Purchase Gold, Sale Gold): assigned = the user's **Cash heads**; the head itself is **not** offered. Their **Head dropdown lists HEAD users only** (by role name).
+  * **Console report filters** (One Day Action's User / Given By / Given To; Consolidated and Items OB CB's Party): assigned = the user's **Head lists**; the head itself **is** offered.
+* `GET /user-details?head_id=` (and `/admin/…`) returns the head and its assigned users (`module=cash`: Cash heads, otherwise Head lists). A role filter (`type=`) stays within them too; before 2026-12-11 it listed every user of the role.
+* Frontend: `lib/headUsers.ts`, `lib/useHeadAssignedUsers.ts`, `userDetailsApi.list(…, { headId })`, a report source's `loadUsersOfHead`. A new screen with a head and a user dropdown does the same.
+* Not affected: the Stocks page (no head dropdown; its pickers are the signed-in user's mapped users), Item Change / Item Conversion History (no user dropdown), and the user form's Head lists and Head Employee Mappings (where users are assigned).
+
+## One date format (agreed 2026-12-11)
+
+* Everywhere a date shows, on screen and in prints: **10-Dec-2026** for a date, **10-Dec-2026 01:22 PM** for a date and time (12-hour, AM / PM).
+* Frontend: always `formatDateOnly` / `formatDateTime` from `lib/date.ts` (also `formatDateTimeOf`, `formatTimeOfDay`, and `nowTimestamp` for print stamps). Never format a date by hand. A plain `YYYY-MM-DD` is read off the string, so no timezone moves the day.
+* Backend strings shown as they come use the same format: `d-M-Y h:i A` (Cash Transactions Report, the thermal receipt) and `d-M-Y` (messages).
+* Not covered: native date pickers (their display follows the browser and computer settings), and CSV files that copy the API's raw values (ISO dates, which sort and import reliably).
+
 ## Inactive is a red badge (agreed 2026-12-08)
 
 * Everywhere a status shows (Users, Roles, Phone Book in both logins, Banks, Clients, Customer Touch, Customer Touch Mappings, Fitem Boxes, and the View dialogs): **Active** green (`bg-emerald-50 text-emerald-700`), **Inactive** red (`bg-red-50 text-red-600`, the Items page's "No"). New pages do the same.
@@ -151,6 +167,15 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 * Inter for text, IBM Plex Sans Condensed (`font-figure`) for figures. **Compact density**: `DataTable` defaults to `compact` (about 36px rows).
 * Not adopted from the guide: sentence-case renames of legacy labels, a Review step in transactions, its menu grouping, grey Inactive (stays red). Champagne `#C6A66B` is never used for text (2.3:1); gold text is `gold-700`.
 * Polishing each page like One Day Action (figure font on weights and amounts, `DirectionTag` for IN/OUT, neutral total badges) is done **page by page**, when a page is next worked on.
+
+## Compact density (2026-12-11)
+
+* Legacy-style density, so more data shows with less scrolling. In use on **Stocks** and **every report page** (both logins, which share the views): One Day Action, Consolidated, Items OB CB, ID Wise, Item Conversion Group / Item Change History, Wastage / Gold Wastage, Cash Transactions Report, Daywise Grand, Metal Live and the company pages.
+* A page switches it on with `useCompactPage()` (`lib/density.ts`). Shared controls then draw small: BaseInput / BaseSelect / BaseMultiSelect / BaseTextarea / BaseButton (`sm`, labels `text-xs`), BaseCard (`p-3`), PageHeader (one slim row, description beside the title from xl), DataTable (about 28px rows). A control's own `size` still wins; **BaseModal resets to comfortable**, so dialogs keep their spacing. Pages that don't call it are unchanged.
+* Report filter cards: up to 6 filters per row (xl), the buttons in the grid's last free cells, gaps of 2–3. Summary tiles (OUT / TOTAL / IN) are inline lines, not stacked.
+* Stocks: Users / Retailer / customer panel and Head Stocks on the left, View Notes and Transaction History on the right (2026-12-11: History ends level with Head Stocks and its rows scroll inside it; expanded notes take at most 45% of that height); entry rows on two lines (figures, then date-time and remarks); the sticky balance bar is **one line**.
+* `<main>` is `min-w-0` (both shells), so a wide table scrolls inside its card instead of the whole page scrolling sideways. Items OB CB remarks are truncated with the full text on hover.
+* **Every other page followed** (2026-12-11): app Dashboard, Fitem Boxes, Clients, Customer Touch, Customer Touch Mappings, Bank Details, Cash Management, Sale Gold, Purchase Gold, Cash to Gold, Gold to Cash, Stock Auto Entry, Phone Book, System Settings, Orders, System Logs; console Users, Roles, Phone Book, Head Employee Mappings, Items, Customer Touch, My account and the three Salary pages. Not compact: the sign-in pages and placeholders. **A new page calls `useCompactPage()`.**
 
 ## Side menus (agreed 2026-11-24)
 

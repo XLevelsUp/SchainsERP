@@ -5,7 +5,7 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import { headStocksApi } from '@/lib/headStocksApi'
 import { ApiError } from '@/lib/api'
-import { nowTimestamp } from '@/lib/date'
+import { formatDateTime, nowTimestamp } from '@/lib/date'
 import { useAuthStore } from '@/stores/auth'
 import type { HeadStockSummary } from '@/types'
 
@@ -98,7 +98,7 @@ const printedAt = ref('')
 const PRINT_BODY_CLASS = 'printing-head-stock'
 
 async function printPanel() {
-  printedAt.value = asOfDate.value ? `${asOfDate.value} ${asOfTime.value || '00:00'}:00` : nowTimestamp()
+  printedAt.value = asOfDate.value ? formatDateTime(`${asOfDate.value} ${asOfTime.value || '00:00'}:00`) : nowTimestamp()
   document.body.classList.add(PRINT_BODY_CLASS)
   // Let the stamp render before the browser snapshots the page.
   await nextTick()
@@ -116,7 +116,7 @@ defineExpose({ refresh: load })
 
 <template>
   <BaseCard :padded="false">
-    <div class="flex items-center justify-between border-b border-slate-200 py-2.5 pr-3 pl-3">
+    <div class="flex items-center justify-between border-b border-slate-200 py-1.5 pr-3 pl-3">
       <h2 class="text-sm font-semibold text-slate-900">Head Stocks</h2>
       <button
         type="button"
@@ -139,7 +139,7 @@ defineExpose({ refresh: load })
       the <input>, not its wrapper, so flex sizing has to live out here or
       the native time field pushes past the panel edge.
     -->
-    <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-50/60 px-3 py-2">
+    <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-50/60 px-3 py-1.5">
       <span class="shrink-0 text-xs font-medium text-slate-500">As of</span>
       <div class="min-w-0 flex-[3]">
         <BaseInput v-model="asOfDate" type="date" size="sm" aria-label="As of date" clearable />
@@ -166,10 +166,10 @@ defineExpose({ refresh: load })
           <tr
             class="border-b border-slate-100 font-figure text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-slate-500 uppercase"
           >
-            <th scope="col" class="py-2 pr-2 pl-3 text-left">Item</th>
-            <th scope="col" class="px-2 py-2 text-right">Grams</th>
-            <th scope="col" class="px-2 py-2 text-right">%</th>
-            <th scope="col" class="py-2 pr-3 pl-2 text-right">Purity g</th>
+            <th scope="col" class="py-1 pr-2 pl-3 text-left">Item</th>
+            <th scope="col" class="px-2 py-1 text-right">Grams</th>
+            <th scope="col" class="px-2 py-1 text-right">%</th>
+            <th scope="col" class="py-1 pr-3 pl-2 text-right">Purity g</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -177,38 +177,38 @@ defineExpose({ refresh: load })
             <td colspan="4" class="px-3 py-6 text-center text-slate-500">No items mapped yet.</td>
           </tr>
           <tr v-for="item in summary.items" :key="item.item_id" class="hover:bg-slate-50/70">
-            <td class="py-1.5 pr-2 pl-3 text-slate-700">{{ item.item_name }}</td>
-            <td class="px-2 py-1.5 text-right font-figure tabular-nums text-slate-900">
+            <td class="py-1 pr-2 pl-3 text-slate-700">{{ item.item_name }}</td>
+            <td class="px-2 py-1 text-right font-figure tabular-nums text-slate-900">
               {{ formatNumber(item.grams) }}
             </td>
-            <td class="px-2 py-1.5 text-right font-figure tabular-nums text-slate-500">
+            <td class="px-2 py-1 text-right font-figure tabular-nums text-slate-500">
               {{ formatNumber(item.percentage) }}
             </td>
-            <td class="py-1.5 pr-3 pl-2 text-right font-figure tabular-nums text-gold-700">
+            <td class="py-1 pr-3 pl-2 text-right font-figure tabular-nums text-gold-700">
               {{ formatNumber(item.purity) }}
             </td>
           </tr>
         </tbody>
         <tfoot class="border-t border-slate-300">
           <tr class="font-semibold text-ink-900">
-            <td class="py-2 pr-2 pl-3">Total</td>
-            <td class="px-2 py-2 text-right font-figure text-[15px] tabular-nums">
+            <td class="py-1 pr-2 pl-3">Total</td>
+            <td class="px-2 py-1 text-right font-figure text-sm tabular-nums">
               {{ formatNumber(summary.totals.grams) }}
             </td>
-            <td class="px-2 py-2"></td>
-            <td class="py-2 pr-3 pl-2 text-right font-figure text-[15px] tabular-nums text-gold-700">
+            <td class="px-2 py-1"></td>
+            <td class="py-1 pr-3 pl-2 text-right font-figure text-sm tabular-nums text-gold-700">
               {{ formatNumber(summary.totals.purity) }}
             </td>
           </tr>
           <tr class="border-t border-slate-100 text-slate-600">
-            <td class="py-1.5 pr-2 pl-3" colspan="3">Cash</td>
-            <td class="py-1.5 pr-3 pl-2 text-right font-figure tabular-nums text-slate-900">
+            <td class="py-1 pr-2 pl-3" colspan="3">Cash</td>
+            <td class="py-1 pr-3 pl-2 text-right font-figure tabular-nums text-slate-900">
               {{ formatNumber(summary.cash_balance) }}
             </td>
           </tr>
           <tr class="border-t border-slate-100 text-slate-600">
-            <td class="py-1.5 pr-2 pl-3" colspan="3">Active Orders</td>
-            <td class="py-1.5 pr-3 pl-2 text-right font-figure tabular-nums text-slate-900">
+            <td class="py-1 pr-2 pl-3" colspan="3">Active Orders</td>
+            <td class="py-1 pr-3 pl-2 text-right font-figure tabular-nums text-slate-900">
               {{ formatNumber(summary.active_orders) }}
             </td>
           </tr>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { reactive, ref } from 'vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
@@ -101,6 +102,9 @@ async function saveSpecialPassword() {
     isSavingSpecial.value = false
   }
 }
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -110,16 +114,16 @@ async function saveSpecialPassword() {
       :description="account ? `${account.name} · ${account.user_name}` : undefined"
     />
 
-    <div class="grid gap-6 lg:grid-cols-2">
+    <div class="grid gap-3 lg:grid-cols-2">
       <BaseCard>
         <h2 class="text-sm font-semibold text-slate-900">Login password</h2>
-        <p class="mt-1 mb-4 text-xs text-slate-500">
+        <p class="mt-1 mb-3 text-xs text-slate-500">
           Used to sign in to the admin console. At least 8 characters.
           <template v-if="account?.password_changed_at">
             Last changed {{ formatDateTime(account.password_changed_at) }}.
           </template>
         </p>
-        <form class="flex flex-col gap-4" @submit.prevent="savePassword">
+        <form class="flex flex-col gap-3" @submit.prevent="savePassword">
           <BaseInput
             id="current_password"
             v-model="passwordForm.current_password"
@@ -158,14 +162,14 @@ async function saveSpecialPassword() {
 
       <BaseCard>
         <h2 class="text-sm font-semibold text-slate-900">Special password</h2>
-        <p class="mt-1 mb-4 text-xs text-slate-500">
+        <p class="mt-1 mb-3 text-xs text-slate-500">
           Asked again for sensitive changes: assigning heads and deleting users. At least 6
           characters, and different from the login password.
           <template v-if="account?.special_password_changed_at">
             Last changed {{ formatDateTime(account.special_password_changed_at) }}.
           </template>
         </p>
-        <form class="flex flex-col gap-4" @submit.prevent="saveSpecialPassword">
+        <form class="flex flex-col gap-3" @submit.prevent="saveSpecialPassword">
           <BaseInput
             id="current_special_password"
             v-model="specialForm.current_special_password"

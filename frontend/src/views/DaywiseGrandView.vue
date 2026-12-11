@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RefreshCw } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -217,6 +218,9 @@ onMounted(() => {
   loadUsers()
   runSearch()
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -232,8 +236,8 @@ onMounted(() => {
       </template>
     </PageHeader>
 
-    <BaseCard class="mb-4">
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <BaseCard class="mb-3">
+      <div class="grid gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <BaseInput v-model="filters.from_date" label="From date" type="date" size="sm" clearable />
         <BaseInput v-model="filters.to_date" label="To date" type="date" size="sm" clearable />
         <BaseSelect
@@ -255,31 +259,32 @@ onMounted(() => {
           :reload="reloadUsers"
           :error="partyError"
         />
+
+        <!-- Compact: the buttons take the last free cells of the filter grid. -->
+        <div class="flex flex-wrap items-end justify-end gap-2 sm:col-span-full xl:col-[span_2/-1] xl:self-end">
+          <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">
+            Clear
+          </BaseButton>
+          <BaseButton type="button" :disabled="isLoading" @click="runSearch">
+            {{ isLoading ? 'Loading…' : 'Search' }}
+          </BaseButton>
+        </div>
       </div>
       <p class="mt-2 text-xs text-slate-500">
         All items are added together. Hidden and frozen entries are left out. "A retailer"
         matches stock entries tagged with that retailer; use "A user" for gold given to or
         received from someone.
       </p>
-
-      <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
-        <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">
-          Clear
-        </BaseButton>
-        <BaseButton type="button" :disabled="isLoading" @click="runSearch">
-          {{ isLoading ? 'Loading…' : 'Search' }}
-        </BaseButton>
-      </div>
     </BaseCard>
 
     <p
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </p>
 
-    <div class="mb-6 grid gap-4 sm:grid-cols-3">
+    <div class="mb-3 grid gap-3 sm:grid-cols-3">
       <div class="rounded-lg border border-slate-200 bg-white p-4">
         <dt class="text-xs text-slate-500">Days with movement</dt>
         <dd class="text-lg font-semibold tabular-nums text-slate-900">{{ totalDays }}</dd>
@@ -338,7 +343,7 @@ onMounted(() => {
     </DataTable>
     </LoadingOverlay>
 
-    <div v-if="hasMore" class="mt-4 flex justify-center">
+    <div v-if="hasMore" class="mt-2 flex justify-center">
       <BaseButton variant="secondary" type="button" :disabled="isLoadingMore" @click="loadMore">
         {{ isLoadingMore ? 'Loading…' : 'Load more' }}
       </BaseButton>

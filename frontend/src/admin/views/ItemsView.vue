@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import SpecialPasswordDialog from '../components/SpecialPasswordDialog.vue'
 import { useConfirmedDelete } from '@/lib/confirmDelete'
 import { createItemsApi } from '@/lib/itemsApi'
@@ -279,6 +280,9 @@ const deletion = useConfirmedDelete<Item>({
     toast.show(err instanceof ApiError ? err.message : 'Failed to delete the item.', 'error')
   },
 })
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -307,7 +311,7 @@ const deletion = useConfirmedDelete<Item>({
 
     <div
       v-if="loadError"
-      class="mb-4 flex items-center justify-between gap-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       <span>{{ loadError }}</span>
       <button type="button" class="font-medium underline" @click="loadItems">Try again</button>
@@ -315,7 +319,7 @@ const deletion = useConfirmedDelete<Item>({
 
     <div
       v-if="isLoading && !items.length"
-      class="rounded-lg border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500"
+      class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
     >
       Loading items…
     </div>
@@ -435,7 +439,7 @@ const deletion = useConfirmedDelete<Item>({
       max-width="max-w-lg"
       @close="formTarget = null"
     >
-      <form class="grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="handleSave">
+      <form class="grid gap-3 sm:grid-cols-2" novalidate @submit.prevent="handleSave">
         <div class="sm:col-span-2">
           <BaseInput id="item_name" v-model="form.item_name" label="Item name" required :error="fieldErrors.item_name" />
         </div>

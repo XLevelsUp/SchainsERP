@@ -2,17 +2,47 @@ function pad(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-/** Formats a date/time value as "dd/mm/yy hh:mm". */
+/*
+| The one date format on screen and in prints (agreed 2026-12-11):
+| "10-Dec-2026" for a date, "10-Dec-2026 01:22 PM" for a date and time.
+| Every page goes through formatDateOnly / formatDateTime; don't format a
+| date by hand.
+*/
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** "10-Dec-2026" from a Date, read in the viewer's (the server's) timezone. */
+function dayOf(date: Date): string {
+  return `${pad(date.getDate())}-${MONTHS[date.getMonth()]}-${date.getFullYear()}`
+}
+
+/** "01:22 PM" from a Date. */
+function timeOf(date: Date): string {
+  const hours = date.getHours()
+  return `${pad(hours % 12 || 12)}:${pad(date.getMinutes())} ${hours < 12 ? 'AM' : 'PM'}`
+}
+
+/**
+ * A backend date-time as a Date. "YYYY-MM-DD HH:MM:SS" (no zone) is the
+ * server's local time; ISO strings with a zone are instants.
+ */
+function parseDateTime(value: string): Date {
+  return new Date(/^\d{4}-\d{2}-\d{2} \d/.test(value) ? value.replace(' ', 'T') : value)
+}
+
+/** Formats a date/time value as "10-Dec-2026 01:22 PM" (a plain date as "10-Dec-2026"). */
 export function formatDateTime(value?: string | null): string {
   if (!value) return '—'
-  const date = new Date(value)
+  if (DATE_ONLY.test(value)) return formatDateOnly(value)
+  const date = parseDateTime(value)
   if (Number.isNaN(date.getTime())) return value
-  const dd = pad(date.getDate())
-  const mm = pad(date.getMonth() + 1)
-  const yy = pad(date.getFullYear() % 100)
-  const hh = pad(date.getHours())
-  const min = pad(date.getMinutes())
-  return `${dd}/${mm}/${yy} ${hh}:${min}`
+  return `${dayOf(date)} ${timeOf(date)}`
+}
+
+/** A Date as "10-Dec-2026 01:22 PM", e.g. the time a slip was printed. */
+export function formatDateTimeOf(date: Date): string {
+  return `${dayOf(date)} ${timeOf(date)}`
 }
 
 /** Today's date as "YYYY-MM-DD", for pre-filling `<input type="date">` values. */
@@ -27,13 +57,9 @@ export function nowDateTimeInputValue(): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-/** Now, as "YYYY-MM-DD HH:MM:SS" — the stamp printed on report slips. */
+/** Now, as "10-Dec-2026 01:22 PM" — the stamp printed on report slips. */
 export function nowTimestamp(): string {
-  const date = new Date()
-  return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    ` ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-  )
+  return formatDateTimeOf(new Date())
 }
 
 /** Converts a `datetime-local` input value ("YYYY-MM-DDTHH:MM") to the backend's "YYYY-MM-DD HH:MM:SS". */
@@ -67,13 +93,27 @@ export function toDateInputValue(value?: string | null): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-/** Formats a date-only value (e.g. "YYYY-MM-DD") as "dd/mm/yy". */
+/**
+ * Formats a date-only value as "10-Dec-2026". A plain "YYYY-MM-DD" is read
+ * straight off the string, so no timezone can move the day; a date-time
+ * keeps only its day.
+ */
 export function formatDateOnly(value?: string | null): string {
   if (!value) return '—'
-  const date = new Date(value.length <= 10 ? `${value}T00:00:00` : value)
+  const plain = DATE_ONLY.exec(value)
+  if (plain) {
+    const month = MONTHS[Number(plain[2]) - 1]
+    return month ? `${plain[3]}-${month}-${plain[1]}` : value
+  }
+  const date = parseDateTime(value)
   if (Number.isNaN(date.getTime())) return value
-  const dd = pad(date.getDate())
-  const mm = pad(date.getMonth() + 1)
-  const yy = pad(date.getFullYear() % 100)
-  return `${dd}/${mm}/${yy}`
+  return dayOf(date)
+}
+
+/** A time of day "HH:MM[:SS]" (24-hour) as "01:22 PM". */
+export function formatTimeOfDay(value?: string | null): string {
+  const match = value ? /^(\d{1,2}):(\d{2})/.exec(value) : null
+  if (!match) return value || '—'
+  const hours = Number(match[1])
+  return `${pad(hours % 12 || 12)}:${match[2]} ${hours < 12 ? 'AM' : 'PM'}`
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCompactPage } from '@/lib/density'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Plus, RefreshCw, Trash } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -14,6 +15,8 @@ import { userDetailsApi } from '@/lib/userDetailsApi'
 import { bankDetailsApi } from '@/lib/bankDetailsApi'
 import { sourceTypeOptions } from '@/lib/cashTxnOptions'
 import { userOptionLabel } from '@/lib/userLabel'
+import { keepIfOffered } from '@/lib/headUsers'
+import { useHeadAssignedUsers } from '@/lib/useHeadAssignedUsers'
 import { ApiError } from '@/lib/api'
 import { useToastStore } from '@/stores/toast'
 import type {
@@ -51,9 +54,6 @@ function bankLabel(bank: BankDetail) {
   return bank.account_name || `#${bank.bank_id}`
 }
 
-const userOptions = computed(() =>
-  users.value.map((u) => ({ value: u.id, label: userOptionLabel(u) })),
-)
 const bankOptions = computed(() => banks.value.map((b) => ({ value: b.bank_id, label: bankLabel(b) })))
 
 async function loadData() {
@@ -108,6 +108,27 @@ function makeEmptyForm(): Omit<GoldToCashFormValues, 'total_grams' | 'total_cash
 }
 
 const form = reactive(makeEmptyForm())
+
+// Head and Customer (2026-12-11): Head offers HEAD users only; once one is
+// chosen, Customer offers only its assigned users (their Cash heads include
+// it), never the head itself. A customer no longer offered is cleared.
+const { heads, choices: customerChoices, refresh: refreshCustomers } = useHeadAssignedUsers({
+  allUsers: users,
+  headId: () => form.head_id,
+  loadAssigned: (headId) => userDetailsApi.list(undefined, 'cash', { headId }),
+  includeHead: false,
+})
+const headOptions = computed(() => heads.value.map((u) => ({ value: u.id, label: userOptionLabel(u) })))
+const customerOptions = computed(() =>
+  customerChoices.value.map((u) => ({ value: u.id, label: userOptionLabel(u) })),
+)
+watch(customerChoices, (list) => {
+  form.customer_id = keepIfOffered(form.customer_id, list)
+})
+async function reloadCustomers() {
+  await reloadUsers()
+  await refreshCustomers()
+}
 const images = ref<File[]>([])
 const fieldErrors = reactive<Record<string, string>>({})
 const formError = ref('')
@@ -360,6 +381,9 @@ async function handleSubmit() {
     isSaving.value = false
   }
 }
+
+// Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
+useCompactPage()
 </script>
 
 <template>
@@ -375,7 +399,7 @@ async function handleSubmit() {
 
     <div
       v-if="loadError"
-      class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
     >
       {{ loadError }}
     </div>
@@ -383,13 +407,13 @@ async function handleSubmit() {
     <BaseCard>
       <p
         v-if="formError"
-        class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+        class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
       >
         {{ formError }}
       </p>
       <p
         v-if="lastResult"
-        class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+        class="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
       >
         Saved Gold To Cash #{{ lastResult.cash_to_gold_id }}.
         <template v-if="lastResult.head && lastResult.head.cash_balance !== undefined">
@@ -398,7 +422,7 @@ async function handleSubmit() {
         </template>
       </p>
 
-      <form class="flex flex-col gap-6" @submit.prevent="handleSubmit">
+      <form class="flex flex-col gap-3" @submit.prevent="handleSubmit">
         <section class="grid gap-3 sm:grid-cols-3">
           <BaseSelect
             id="head_id"
@@ -406,8 +430,8 @@ async function handleSubmit() {
             label="Head"
             required
             size="sm"
-            placeholder="Select a user…"
-            :options="userOptions"
+            placeholder="Select a head…"
+            :options="headOptions"
             :reload="reloadUsers"
             :error="fieldErrors.head_id"
             @update:model-value="(v) => (form.head_id = v as number | null)"
@@ -419,8 +443,8 @@ async function handleSubmit() {
             required
             size="sm"
             placeholder="Select a user…"
-            :options="userOptions"
-            :reload="reloadUsers"
+            :options="customerOptions"
+            :reload="reloadCustomers"
             :error="fieldErrors.customer_id"
             @update:model-value="(v) => (form.customer_id = v as number | null)"
           />

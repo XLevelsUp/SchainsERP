@@ -218,7 +218,7 @@ class CashTxnDetailController extends Controller
                         'heading' => $heading,
                         'given_by_name' => $givenByName,
                         'given_to_name' => $givenToName,
-                        'date' => $transaction->created_at ? $transaction->created_at->format('d-M-Y H:i:s') : '',
+                        'date' => $transaction->created_at ? $transaction->created_at->format('d-M-Y h:i A') : '',
                         'ob_label' => $givenByName . ' Bal OB',
                         'ob_amount' => $transaction->sender_ob,
                         'bill_no' => $transaction->txn_id,

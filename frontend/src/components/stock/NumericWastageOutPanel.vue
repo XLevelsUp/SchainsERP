@@ -178,34 +178,37 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
 
 <template>
   <BaseCard v-if="rows.length > 0" :padded="false">
-    <div class="flex items-center justify-between border-b border-slate-200 px-3 py-2">
+    <div class="flex items-center justify-between border-b border-slate-200 px-3 py-1">
       <h2 class="text-sm font-semibold text-slate-900">Numeric Wastage Out</h2>
       <DirectionTag direction="out" variant="pill" />
     </div>
 
     <div class="overflow-x-auto">
-      <table class="w-full min-w-[800px] border-collapse text-sm">
+      <table class="w-full min-w-[620px] border-collapse text-sm">
         <thead>
           <tr
-            class="border-b border-slate-100 font-figure text-[11px] font-semibold tracking-[0.06em] text-slate-500 uppercase"
+            class="border-b border-slate-100 font-figure text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-slate-500 uppercase"
           >
-            <th class="px-2 py-1.5 text-left">Date-time</th>
-            <th class="px-2 py-1.5 text-left">Item</th>
-            <th class="px-2 py-1.5 text-right">Grams</th>
-            <th class="px-2 py-1.5 text-right">Touch %</th>
-            <th class="px-2 py-1.5 text-right">Pcs · Amt/pc</th>
-            <th class="px-2 py-1.5 text-right">Waste/pc g</th>
-            <th class="px-2 py-1.5 text-right">Waste g</th>
-            <th class="px-2 py-1.5 text-right">Total g</th>
-            <th class="px-2 py-1.5"><span class="sr-only">Row actions</span></th>
+            <th class="px-1.5 py-1 text-left">Item</th>
+            <th class="px-1.5 py-1 text-right">Grams</th>
+            <th class="px-1.5 py-1 text-right">Touch %</th>
+            <th class="px-1.5 py-1 text-right">Pcs · Amt/pc</th>
+            <th class="px-1.5 py-1 text-right">Waste/pc g</th>
+            <th class="px-1.5 py-1 text-right">Waste g</th>
+            <th class="px-1.5 py-1 text-right">Total g</th>
+            <th class="px-1.5 py-1"><span class="sr-only">Row actions</span></th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-for="(row, index) in rows" :key="index" class="align-top">
-            <td class="p-1.5">
-              <BaseInput v-model="row.added_at" type="datetime-local" size="sm" />
-            </td>
-            <td class="min-w-[160px] p-1.5">
+        <!--
+          Two lines per entry (2026-12-11, compact Stocks trial): the figures on
+          the first, date-time and the two remarks on the second, so the grid
+          fits a half-width column without scrolling sideways. Same fields and
+          v-models as before; only their placement moved.
+        -->
+        <tbody>
+          <template v-for="(row, index) in rows" :key="index">
+          <tr class="align-top" :class="index > 0 ? 'border-t border-slate-200' : ''">
+            <td class="min-w-[140px] p-1">
               <BaseSelect
                 :model-value="row.item_id"
                 size="sm"
@@ -215,10 +218,8 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
                 :error="fieldErrors[`${index}.item_id`]"
                 @update:model-value="(v) => onItemSelect(row, v as number | null)"
               />
-              <BaseInput v-model="row.remarks" size="sm" placeholder="Remarks…" class="mt-1" />
-              <BaseInput v-model="row.item_remarks" size="sm" placeholder="Item remarks…" class="mt-1" />
             </td>
-            <td class="w-20 min-w-[5.5rem] p-1.5">
+            <td class="w-[4.75rem] min-w-[4.75rem] p-1">
               <BaseInput
                 :model-value="row.grams === null ? '' : String(row.grams)"
                 type="number"
@@ -230,7 +231,7 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
                 @update:model-value="(v) => (row.grams = v === '' ? null : Number(v))"
               />
             </td>
-            <td class="w-20 min-w-[5.5rem] p-1.5">
+            <td class="w-[4.75rem] min-w-[4.75rem] p-1">
               <BaseInput
                 :model-value="row.touch === null ? '' : String(row.touch)"
                 type="number"
@@ -241,7 +242,7 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
                 @update:model-value="(v) => (row.touch = v === '' ? null : Number(v))"
               />
             </td>
-            <td class="w-24 min-w-[6rem] p-1.5">
+            <td class="w-[5.5rem] min-w-[5.5rem] p-1">
               <BaseInput
                 :model-value="row.no_of_pcs === null ? '' : String(row.no_of_pcs)"
                 type="number"
@@ -264,7 +265,7 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
                 @update:model-value="(v) => (row.amount_pcs = v === '' ? null : Number(v))"
               />
             </td>
-            <td class="w-20 min-w-[5.5rem] p-1.5">
+            <td class="w-[4.75rem] min-w-[4.75rem] p-1">
               <BaseInput
                 :model-value="row.waste_total === null ? '' : String(row.waste_total)"
                 type="number"
@@ -276,13 +277,13 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
                 @update:model-value="(v) => (row.waste_total = v === '' ? null : Number(v))"
               />
             </td>
-            <td class="w-20 p-1.5 pt-3 text-right font-figure tabular-nums text-slate-600">
+            <td class="w-16 p-1 pt-2 text-right font-figure tabular-nums text-slate-600">
               {{ formatNumber(wastageTotalFor(row)) }}
             </td>
-            <td class="w-20 p-1.5 pt-3 text-right font-figure font-medium tabular-nums text-gold-700">
+            <td class="w-16 p-1 pt-2 text-right font-figure font-medium tabular-nums text-gold-700">
               {{ formatNumber(purityFor(row)) }}
             </td>
-            <td class="p-1.5 pt-2">
+            <td rowspan="2" class="p-1 pt-1.5">
               <div class="flex flex-col gap-0.5">
                 <button
                   type="button"
@@ -305,11 +306,21 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
               </div>
             </td>
           </tr>
+          <tr>
+            <td colspan="7" class="px-1 pb-1.5">
+              <div class="grid grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)] gap-1">
+                <BaseInput v-model="row.added_at" type="datetime-local" size="sm" aria-label="Date-time" title="Date-time" />
+                <BaseInput v-model="row.remarks" size="sm" placeholder="Remarks…" aria-label="Remarks" />
+                <BaseInput v-model="row.item_remarks" size="sm" placeholder="Item remarks…" aria-label="Item remarks" />
+              </div>
+            </td>
+          </tr>
+          </template>
         </tbody>
       </table>
     </div>
 
-    <div class="flex items-center gap-5 border-t border-slate-200 bg-slate-50/60 px-3 py-2 text-xs">
+    <div class="flex items-center gap-5 border-t border-slate-200 bg-slate-50/60 px-3 py-1 text-xs">
       <span class="text-slate-500">
         Grams <span class="ml-1 font-figure text-[13px] font-semibold text-slate-900 tabular-nums">{{ formatNumber(totals.grams) }}</span>
       </span>
