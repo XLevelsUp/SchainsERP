@@ -194,7 +194,7 @@ function nextPage() {
         <template #payment_method="{ row }">
           <span class="whitespace-nowrap">{{ methodLabel(row) }}</span>
         </template>
-        <template #remarks="{ value }">{{ value || '—' }}</template>
+        <template #remarks="{ value }"><span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal" :title="(value as string) || undefined">{{ value || '—' }}</span></template>
         <template #txn_id="{ value }">
           <div class="flex items-center gap-1">
             <span class="font-figure tabular-nums text-slate-500">{{ value }}</span>

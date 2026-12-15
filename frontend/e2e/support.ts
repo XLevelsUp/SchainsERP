@@ -19,13 +19,13 @@ export const appCredentials = {
 
 /**
  * Full-page screenshot under test-results/screens, for reviewing the page.
- * The shells are h-screen with a scrolling <main>, so a plain full-page
+ * The shells are h-dvh with a scrolling <main>, so a plain full-page
  * capture stops at the window; the layout is let out to its full height
  * first.
  */
 export async function shot(page: Page, testInfo: TestInfo, name: string) {
   await page.evaluate(() => {
-    document.querySelectorAll<HTMLElement>('.h-screen').forEach((el) => {
+    document.querySelectorAll<HTMLElement>('.h-dvh').forEach((el) => {
       el.style.height = 'auto'
       el.style.overflow = 'visible'
     })
@@ -198,8 +198,8 @@ export async function expectWastagePage(page: Page, kind: 'fitem' | 'gold') {
   const today = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   const iso = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`
-  await expect(page.locator(`#${prefix}_from_date`)).toHaveValue(iso)
-  await expect(page.locator(`#${prefix}_to_date`)).toHaveValue(iso)
+  await expect(page.locator(`#${prefix}_from_date`)).toHaveValue(asDateText(iso))
+  await expect(page.locator(`#${prefix}_to_date`)).toHaveValue(asDateText(iso))
   await expect(page.locator(`#${prefix}_item`)).toBeVisible()
   if (kind === 'gold') await expect(page.locator('#gw_item')).toContainText(/GOLD|Every item/)
 
@@ -216,10 +216,12 @@ export async function expectWastagePage(page: Page, kind: 'fitem' | 'gold') {
     }
   }
   // Search again over a wider range: still read-only.
-  await page.locator(`#${prefix}_from_date`).fill(`${today.getFullYear()}-01-01`)
+  await page.locator(`#${prefix}_from_date`).fill(`01-01-${today.getFullYear()}`)
   await page.getByTestId(`${prefix}-search`).click()
   await expect(page.getByTestId(`${prefix}-title`)).toContainText(title)
-  await expect(page.getByText(new RegExp(`${today.getFullYear()}-01-01 to ${iso}`))).toBeVisible()
+  // Shown as 01-Jan-2026 to 15-Dec-2026 (lib/date formatDateOnly).
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][today.getMonth()]
+  await expect(page.getByText(`01-Jan-${today.getFullYear()} to ${pad(today.getDate())}-${mon}-${today.getFullYear()}`)).toBeVisible()
 }
 
 /**
@@ -266,7 +268,7 @@ export async function expectCompletedHistoryPage(page: Page) {
   await expect(page.locator('#chr_from_date')).toHaveValue('')
   const today = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
-  await expect(page.locator('#chr_to_date')).toHaveValue(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`)
+  await expect(page.locator('#chr_to_date')).toHaveValue(asDateText(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`))
   await expect(page.getByTestId('chr-summary-top')).toHaveCount(0)
   if (!(await answerCompanyPrompt(page))) return
 
@@ -296,7 +298,7 @@ export async function expectClosingStockPage(page: Page) {
   await expect(page.getByRole('heading', { name: 'Closing Stock' }).first()).toBeVisible()
   const today = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
-  await expect(page.locator('#cs_date')).toHaveValue(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`)
+  await expect(page.locator('#cs_date')).toHaveValue(asDateText(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`))
   await expect(page.getByTestId('cs-save-page')).toBeDisabled()
   await expect(page.getByTestId('cs-add-initial-stock')).toBeDisabled()
   await expect(page.getByTestId('cs-closing-table')).toHaveCount(0)
@@ -362,7 +364,7 @@ export async function expectOneDayActionPage(page: Page) {
   }
   const now = new Date()
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-  await expect(page.locator('#oda_from_date')).toHaveValue(today)
+  await expect(page.locator('#oda_from_date')).toHaveValue(asDateText(today))
   await expect(page.locator('#oda_to_date')).toHaveValue('')
 
   // Both sections start closed, their Totals showing.
@@ -389,6 +391,12 @@ export async function expectOneDayActionPage(page: Page) {
 }
 
 /** Today as a date input holds it (local time). */
+/** A YYYY-MM-DD value as a date field shows it: dd-mm-yyyy (2026-12-15, DateTextInput). */
+export function asDateText(iso: string): string {
+  const [y, m, d] = iso.split('-')
+  return `${d}-${m}-${y}`
+}
+
 export function todayInput(): string {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -402,11 +410,11 @@ export function todayInput(): string {
  */
 export async function expectItemHistoryPage(page: Page, prefix: 'ich' | 'icg') {
   await expect(page.locator(`#${prefix}_item`)).toBeVisible()
-  await expect(page.locator(`#${prefix}_from_date`)).toHaveValue(`${todayInput().slice(0, 8)}01`)
-  await expect(page.locator(`#${prefix}_to_date`)).toHaveValue(todayInput())
+  await expect(page.locator(`#${prefix}_from_date`)).toHaveValue(asDateText(`${todayInput().slice(0, 8)}01`))
+  await expect(page.locator(`#${prefix}_to_date`)).toHaveValue(asDateText(todayInput()))
 
-  await page.locator(`#${prefix}_from_date`).fill('2026-01-01')
-  await page.locator(`#${prefix}_to_date`).fill(todayInput())
+  await page.locator(`#${prefix}_from_date`).fill('01-01-2026')
+  await page.locator(`#${prefix}_to_date`).fill(asDateText(todayInput()))
   const search = page.getByRole('button', { name: 'Search', exact: true })
   await search.click()
   await expect(search).toBeEnabled()
@@ -442,8 +450,8 @@ export async function expectCustomerFitemPage(page: Page) {
   const today = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   const month = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`
-  await expect(page.locator('#cf_from_date')).toHaveValue(`${month}-01`)
-  await expect(page.locator('#cf_to_date')).toHaveValue(`${month}-${pad(today.getDate())}`)
+  await expect(page.locator('#cf_from_date')).toHaveValue(asDateText(`${month}-01`))
+  await expect(page.locator('#cf_to_date')).toHaveValue(asDateText(`${month}-${pad(today.getDate())}`))
   await expect(page.locator('#cf_item')).toBeVisible()
   await expect(page.locator('#cf_users')).toBeVisible()
   await expect(page.getByTestId('cf-summary-top')).toHaveCount(0)

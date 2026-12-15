@@ -290,7 +290,7 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
           </tr>
           <tr>
             <td colspan="6" class="px-1 pb-1.5">
-              <div class="grid grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)] gap-1">
+              <div class="grid grid-cols-[12.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-1">
                 <BaseInput v-model="row.added_at" type="datetime-local" size="sm" aria-label="Date-time" title="Date-time" />
                 <BaseInput v-model="row.remarks" size="sm" placeholder="Remarks…" aria-label="Remarks" />
                 <BaseInput v-model="row.item_remarks" size="sm" placeholder="Item remarks…" aria-label="Item remarks" />

@@ -261,7 +261,7 @@ useCompactPage()
             <span class="font-medium tabular-nums">{{ formatWeight(row.purity) }}</span>
           </template>
           <template #remarks="{ row }">
-            <span class="text-slate-500">{{ [row.remarks, row.item_remarks].filter(Boolean).join(' · ') || '—' }}</span>
+            <span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal text-slate-500" :title="[row.remarks, row.item_remarks].filter(Boolean).join(' · ') || undefined">{{ [row.remarks, row.item_remarks].filter(Boolean).join(' · ') || '—' }}</span>
           </template>
           <template #out_stock_id="{ row }">
             <StockIdLinks :out-stock-id="row.out_stock_id" :in-stock-id="row.in_stock_id" :id-wise-path="idWisePath" />

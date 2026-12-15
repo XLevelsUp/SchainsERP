@@ -321,7 +321,7 @@ useCompactPage()
             <span class="text-xs text-slate-600">{{ alloySummary(row) }}</span>
           </template>
           <template #remarks="{ row }">
-            <span class="text-slate-500">{{ [row.remarks, row.item_remarks].filter(Boolean).join(' · ') || '—' }}</span>
+            <span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal text-slate-500" :title="[row.remarks, row.item_remarks].filter(Boolean).join(' · ') || undefined">{{ [row.remarks, row.item_remarks].filter(Boolean).join(' · ') || '—' }}</span>
           </template>
           <template #bill_id="{ row }">
             <span class="tabular-nums text-slate-600">{{ row.bill_id ?? '—' }}</span>

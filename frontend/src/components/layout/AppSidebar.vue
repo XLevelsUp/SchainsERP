@@ -84,7 +84,7 @@ const markClass = props.variant === 'admin' ? 'bg-white/10 text-gold-500' : 'bg-
   />
 
   <aside
-    class="fixed inset-y-0 left-0 z-40 flex h-screen w-64 shrink-0 -translate-x-full flex-col bg-slate-900 transition-transform duration-200 print:hidden lg:static lg:translate-x-0"
+    class="fixed inset-y-0 left-0 z-40 flex h-dvh w-64 shrink-0 -translate-x-full flex-col bg-slate-900 transition-transform duration-200 print:hidden lg:static lg:translate-x-0"
     :class="[isMobileOpen ? 'translate-x-0' : '', isCollapsed ? 'lg:w-[68px]' : 'lg:w-64']"
   >
     <div class="flex h-16 shrink-0 items-center gap-2 border-b border-white/10 px-4">

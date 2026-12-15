@@ -154,7 +154,7 @@ function nextPage() {
         <template #purity="{ value }">
           <span class="font-figure font-semibold tabular-nums text-gold-700">{{ formatNumber(value as number) }}</span>
         </template>
-        <template #remarks="{ value }">{{ value || '—' }}</template>
+        <template #remarks="{ value }"><span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal" :title="(value as string) || undefined">{{ value || '—' }}</span></template>
       </DataTable>
 
       <div v-if="total > 0" class="mt-2 flex items-center justify-between text-xs text-slate-500">

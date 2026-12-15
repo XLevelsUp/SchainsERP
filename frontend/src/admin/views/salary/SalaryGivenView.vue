@@ -203,7 +203,7 @@ useCompactPage()
             <span class="block text-right font-figure font-semibold text-slate-900 tabular-nums">{{ formatRupees(row.amount) }}</span>
           </template>
           <template #remarks="{ value }">
-            <span class="text-slate-700">{{ value || '—' }}</span>
+            <span class="block max-w-[18rem] truncate text-slate-700 print:max-w-none print:whitespace-normal" :title="(value as string) || undefined">{{ value || '—' }}</span>
           </template>
           <template #source="{ row }">
             <span

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCompactPage } from '@/lib/density'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Plus, RefreshCw, RotateCcw } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import DirectionTag from '@/components/ui/DirectionTag.vue'
@@ -244,8 +244,23 @@ const userSelectionError = ref('')
 watch([selectedUserId, selectedRetailerId], ([userId, retailerId]) => {
   if (userId !== null || retailerId !== null) userSelectionError.value = ''
 })
+// The Users dropdown sits at the top of the page while Submit is at the
+// bottom, so the message alone was off-screen and Submit looked dead
+// (2026-12-15, "could not submit stock in"). Bring the dropdown into view
+// and focus it. With a retailer picked, only the IN entries can land here
+// (Stock Out accepts a retailer), so say that rather than "select a user".
+const userPickerBox = ref<HTMLElement | null>(null)
 function flagMissingUserSelection() {
-  userSelectionError.value = 'Select a user before submitting.'
+  userSelectionError.value =
+    selectedRetailerId.value !== null
+      ? 'IN entries need a user from Users: a retailer is used for Stock Out only.'
+      : 'Select a user before submitting.'
+  void nextTick(() => {
+    const box = userPickerBox.value
+    if (!box) return
+    box.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    box.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true })
+  })
 }
 const isSubmittingAll = ref(false)
 
@@ -503,7 +518,9 @@ useCompactPage()
     >
       <!-- flex gap, not space-y: Head Stocks ends in a hidden print slip, and space-y would leave a 12px margin under the card. -->
       <div class="flex flex-col gap-3">
-        <UserPickerPanel v-model="selectedUserId" :error="userSelectionError" />
+        <div ref="userPickerBox">
+          <UserPickerPanel v-model="selectedUserId" :error="userSelectionError" />
+        </div>
         <RetailerPickerPanel
           v-if="!selectedUserId"
           v-model="selectedRetailerId"
@@ -558,8 +575,14 @@ useCompactPage()
       side's main action; a "+" marks the actions that queue a row on this
       page, as opposed to the ones that open their own dialog.
     -->
-    <!-- Compact trial: the direction tag leads its own small-button toolbar. -->
-    <div v-else class="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
+    <!--
+      Compact trial: the direction tag leads its own small-button toolbar.
+      OUT and IN sit side by side only when each gets 35rem, the width their
+      entry grids need (2026-12-15); narrower, IN goes under OUT instead of
+      both grids scrolling sideways. auto-fit follows the space left by the
+      sidebar (open or collapsed), not the window width.
+    -->
+    <div v-else class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,35rem),1fr))] gap-3">
       <section class="space-y-2" aria-labelledby="stock-out-heading">
         <div class="flex flex-wrap items-center gap-1.5">
           <h2 id="stock-out-heading" class="mr-1"><DirectionTag direction="out" /></h2>
@@ -694,14 +717,15 @@ useCompactPage()
       top edge compares pending purity either side of the centre (see `beam`).
       Below md it wraps.
 
-      -mx-6/-mb-6 cancel AppShell's <main> p-6 so the bar runs edge to edge
-      and sits flush on the bottom. -bottom-6 likewise: sticky offsets are
-      measured inside the scroller's padding, so bottom-0 would float the
-      bar 24px up with rows showing through underneath.
+      The negative margins cancel AppShell's <main> padding (p-3, p-6 from
+      sm) so the bar runs edge to edge and sits flush on the bottom.
+      -bottom-6 likewise: sticky offsets are measured inside the scroller's
+      padding, so bottom-0 would float the bar 24px up with rows showing
+      through underneath.
     -->
     <div
       v-if="entryPanels.some((p) => p.hasRows())"
-      class="relative z-20 -mx-6 mt-3 -mb-6 border-t border-slate-200 bg-white px-6 pt-2 pb-1.5 shadow-[0_-2px_6px_-2px_rgb(15_23_42/0.08)] md:sticky md:-bottom-6"
+      class="relative z-20 -mx-3 mt-3 -mb-3 border-t border-slate-200 bg-white px-3 pt-2 pb-1.5 shadow-[0_-2px_6px_-2px_rgb(15_23_42/0.08)] sm:-mx-6 sm:-mb-6 sm:px-6 md:sticky md:-bottom-6"
     >
       <div
         class="absolute inset-x-0 top-0 h-[3px] bg-slate-100"
@@ -719,27 +743,29 @@ useCompactPage()
         <span class="absolute -top-0.5 -bottom-0.5 left-1/2 w-px -translate-x-1/2 bg-ink-900" />
       </div>
 
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs text-slate-500">
-        <div class="flex items-baseline gap-x-3">
-          <DirectionTag direction="out" />
-          <span>Grams <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(outTotals.grams) }}</span></span>
-          <span>Purity <span class="ml-0.5 font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(outTotals.purity) }}</span></span>
-          <span>Wastage <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(outTotals.wastage) }}</span></span>
+      <!-- Figures wrap on the left; Clear rows / Submit stay on the right, so they never drop onto a line of their own. -->
+      <div class="flex items-center gap-3 text-xs text-slate-500">
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 2xl:gap-x-6">
+          <div class="flex items-baseline gap-x-3">
+            <DirectionTag direction="out" />
+            <span>Grams <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(outTotals.grams) }}</span></span>
+            <span>Purity <span class="ml-0.5 font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(outTotals.purity) }}</span></span>
+            <span>Wastage <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(outTotals.wastage) }}</span></span>
+          </div>
+          <div class="flex items-baseline gap-x-3 border-slate-200 md:border-x md:px-4 2xl:px-6">
+            <span class="font-figure font-semibold tracking-[0.08em] uppercase">Total</span>
+            <span>Grams <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-ink-900">{{ formatTotal(grandTotals.grams) }}</span></span>
+            <span>Purity <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-gold-700">{{ formatTotal(grandTotals.purity) }}</span></span>
+            <span>Wastage <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-slate-700">{{ formatTotal(grandTotals.wastage) }}</span></span>
+          </div>
+          <div class="flex items-baseline gap-x-3">
+            <DirectionTag direction="in" />
+            <span>Grams <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(inTotals.grams) }}</span></span>
+            <span>Purity <span class="ml-0.5 font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(inTotals.purity) }}</span></span>
+            <span>Wastage <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(inTotals.wastage) }}</span></span>
+          </div>
         </div>
-        <div class="flex items-baseline gap-x-3 border-slate-200 md:border-x md:px-6">
-          <span class="font-figure font-semibold tracking-[0.08em] uppercase">Total</span>
-          <span>Grams <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-ink-900">{{ formatTotal(grandTotals.grams) }}</span></span>
-          <span>Purity <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-gold-700">{{ formatTotal(grandTotals.purity) }}</span></span>
-          <span>Wastage <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-slate-700">{{ formatTotal(grandTotals.wastage) }}</span></span>
-        </div>
-        <div class="flex items-baseline gap-x-3">
-          <DirectionTag direction="in" />
-          <span>Grams <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(inTotals.grams) }}</span></span>
-          <span>Purity <span class="ml-0.5 font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(inTotals.purity) }}</span></span>
-          <span>Wastage <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(inTotals.wastage) }}</span></span>
-        </div>
-
-        <div class="ml-auto flex gap-2">
+        <div class="ml-auto flex shrink-0 gap-2">
           <BaseButton variant="secondary" size="sm" :disabled="isSubmittingAll" @click="handleClearAll">
             Clear rows
           </BaseButton>

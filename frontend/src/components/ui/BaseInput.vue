@@ -4,6 +4,7 @@ import type { Component } from 'vue'
 import { computed, onBeforeUnmount, ref, useAttrs } from 'vue'
 import { Check, Copy, Eye, EyeOff, X } from 'lucide-vue-next'
 import { copyText } from '@/lib/clipboard'
+import DateTextInput from '@/components/ui/DateTextInput.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -132,6 +133,12 @@ function isAttrSet(value: unknown) {
   return value !== undefined && value !== null && value !== false
 }
 
+// Dates are typed as dd-mm-yyyy, whatever the browser's language
+// (2026-12-15): DateTextInput.vue. The bound value is unchanged.
+const dateKind = computed(() =>
+  props.secret ? null : props.type === 'date' ? 'date' : props.type === 'datetime-local' ? 'datetime' : null,
+)
+
 const showClear = computed(
   () =>
     props.clearable &&
@@ -154,7 +161,25 @@ const showClear = computed(
         class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
         aria-hidden="true"
       />
+      <DateTextInput
+        v-if="dateKind"
+        :id="id"
+        :model-value="modelValue"
+        :kind="dateKind"
+        :required="required"
+        v-bind="$attrs"
+        :input-class="[
+          'w-full rounded-lg border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500',
+          error ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20' : '',
+          sz === 'sm' ? 'px-2.5 py-1.5' : 'px-3 py-2',
+          showClear ? 'pr-12' : 'pr-7',
+        ]"
+        :aria-invalid="Boolean(error)"
+        :aria-describedby="error && id ? `${id}-error` : undefined"
+        @update:model-value="(v: string) => emit('update:modelValue', v)"
+      />
       <input
+        v-else
         :id="id"
         :type="effectiveType"
         :value="modelValue"
@@ -183,7 +208,7 @@ const showClear = computed(
         type="button"
         :aria-label="label ? `Clear ${label}` : 'Clear'"
         class="absolute top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-        :class="sz === 'sm' ? 'right-1.5' : 'right-2'"
+        :class="dateKind ? 'right-6.5' : sz === 'sm' ? 'right-1.5' : 'right-2'"
         @click="emit('update:modelValue', '')"
       >
         <X class="h-3.5 w-3.5" />

@@ -13,6 +13,7 @@ import {
   expectCompletedHistoryPage,
   expectClosingStockPage,
   expectRolesHistoryPage,
+  asDateText,
   pick,
   shot,
   signInToAdminConsole,
@@ -187,7 +188,7 @@ test.describe('signed in', () => {
     await expect(itemsSection.getByRole('checkbox', { name: 'Primary' })).toBeChecked()
     const now = new Date()
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    await expect(page.locator('#user_joining_date')).toHaveValue(today)
+    await expect(page.locator('#user_joining_date')).toHaveValue(asDateText(today))
     await expect(page.locator('#user_alloy_value')).toHaveValue('0')
     await expect(page.locator('#user_outside_vendor')).toContainText('No')
 
@@ -248,7 +249,7 @@ test.describe('signed in', () => {
     await expect(page.locator('#user_salary_person')).toContainText('Yes')
     const now = new Date()
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    await expect(page.locator('#user_joining_date')).toHaveValue(today)
+    await expect(page.locator('#user_joining_date')).toHaveValue(asDateText(today))
     for (const label of ['Additional phone no', 'Head lists', 'Aadhar number', 'Per day salary (₹)', 'Joining date']) {
       await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
     }

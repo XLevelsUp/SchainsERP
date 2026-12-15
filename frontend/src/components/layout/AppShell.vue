@@ -26,7 +26,14 @@ async function handleSignOut() {
 </script>
 
 <template>
-  <div class="flex h-screen flex-col overflow-hidden bg-slate-50 lg:flex-row">
+  <!--
+    relative on the frame and on <main> (2026-12-15): an absolutely placed
+    element with no positioned ancestor (a screen-reader label in a table
+    header, say) otherwise escaped the frame and made the whole window
+    scroll, sliding the app up over a white band. h-dvh (was h-screen): the visible height
+    on phones, whose browser bars change 100vh.
+  -->
+  <div class="relative flex h-dvh flex-col overflow-hidden bg-slate-50 lg:flex-row">
     <AppSidebar
       :items="visibleNav"
       :title="APP_NAME"
@@ -34,7 +41,7 @@ async function handleSignOut() {
       :is-signing-out="auth.isLoggingOut"
       @sign-out="handleSignOut"
     />
-    <main class="min-w-0 flex-1 overflow-y-auto p-6">
+    <main class="relative min-w-0 flex-1 overflow-y-auto p-3 sm:p-6">
       <RouterView />
     </main>
   </div>

@@ -457,7 +457,7 @@ useCompactPage()
               <td class="px-2.5 py-1.5 text-right font-figure tabular-nums">{{ entryCell(entry, 'mtouch') }}</td>
               <td class="px-2.5 py-1.5 text-right font-figure tabular-nums">{{ entryCell(entry, 'purity') }}</td>
               <td class="px-2.5 py-1.5 text-right font-figure tabular-nums">{{ entryCell(entry, 'wastage') }}</td>
-              <td class="px-2.5 py-1.5 text-slate-600">{{ entry.remarks ?? '—' }}</td>
+              <td class="px-2.5 py-1.5 text-slate-600"><span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal" :title="entry.remarks || undefined">{{ entry.remarks ?? '—' }}</span></td>
             </tr>
           </tbody>
           <tfoot class="bg-slate-50 font-semibold text-slate-900">

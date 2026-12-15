@@ -15,7 +15,7 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import { ApiError } from '@/lib/api'
-import { formatDateTime, todayDateInputValue } from '@/lib/date'
+import { formatDateOnly, formatDateTime, todayDateInputValue } from '@/lib/date'
 import { downloadCsv } from '@/lib/rolesHistory'
 import { queryDate, queryId } from '@/lib/routeQuery'
 import {
@@ -171,7 +171,9 @@ const figureLines = [
 const shownRange = computed(() => {
   const r = result.value
   if (!r) return ''
-  return r.from_date === r.to_date ? r.from_date : `${r.from_date} to ${r.to_date}`
+  const from = formatDateOnly(r.from_date)
+  const to = formatDateOnly(r.to_date)
+  return from === to ? from : `${from} to ${to}`
 })
 
 onMounted(async () => {

@@ -207,7 +207,7 @@ defineExpose({ exportCsv, isExporting })
         <span class="block text-right font-medium tabular-nums">{{ formatNumber(row.cb_purity) }}</span>
       </template>
       <template #remarks="{ row }">
-        <span class="block max-w-[18rem] truncate text-slate-500" :title="row.remarks || undefined">{{ row.remarks || '—' }}</span>
+        <span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal text-slate-500" :title="row.remarks || undefined">{{ row.remarks || '—' }}</span>
       </template>
     </DataTable>
 

@@ -413,7 +413,7 @@ useCompactPage()
         <template #bank_entry_date="{ value }">
           <span class="whitespace-nowrap text-slate-500">{{ value || '—' }}</span>
         </template>
-        <template #remarks="{ value }">{{ value || '—' }}</template>
+        <template #remarks="{ value }"><span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal" :title="(value as string) || undefined">{{ value || '—' }}</span></template>
         <template #id="{ row }">
           <div class="flex items-center gap-2">
             <span class="tabular-nums text-slate-700">{{ row.id }}</span>

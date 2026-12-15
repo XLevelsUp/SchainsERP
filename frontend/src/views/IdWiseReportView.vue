@@ -352,7 +352,7 @@ useCompactPage()
                 </td>
                 <td v-else-if="column.key === 'given_by'" class="px-3 py-2 text-slate-700">{{ row.given_by || '—' }}</td>
                 <td v-else-if="column.key === 'given_to'" class="px-3 py-2 text-slate-700">{{ row.given_to || '—' }}</td>
-                <td v-else-if="column.key === 'remarks'" class="px-3 py-2 text-slate-500">{{ row.remarks || '—' }}</td>
+                <td v-else-if="column.key === 'remarks'" class="px-3 py-2 text-slate-500"><span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal" :title="row.remarks || undefined">{{ row.remarks || '—' }}</span></td>
                 <td v-else-if="column.key === 'added_at'" class="px-3 py-2 whitespace-nowrap text-slate-500">
                   {{ formatDateTime(row.added_at) }}
                 </td>

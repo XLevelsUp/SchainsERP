@@ -278,7 +278,7 @@ const panes = computed(() => [
             <span class="block text-right tabular-nums text-slate-500">{{ formatNumber(row.waste_value) }}</span>
           </template>
           <template #remarks="{ row }">
-            <span class="text-slate-500">{{ row.remarks || '—' }}</span>
+            <span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal text-slate-500" :title="row.remarks || undefined">{{ row.remarks || '—' }}</span>
           </template>
         </DataTable>
 
