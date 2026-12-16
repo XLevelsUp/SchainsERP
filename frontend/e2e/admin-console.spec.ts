@@ -301,13 +301,45 @@ test.describe('signed in', () => {
     await expect(viewDialog).toBeHidden()
   })
 
+  // The Dashboard (2026-12-16): the console's home and first menu item, behind
+  // the special password on every load. Read-only.
+  test('the Dashboard asks for the special password, then shows every head', async ({ page }, testInfo) => {
+    await signInToAdminConsole(page)
+    const sidebar = page.getByRole('navigation').first()
+    await sidebar.getByRole('link', { name: 'Dashboard', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin$/)
+    await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+    await expect(page.getByTestId('tile-gold')).toHaveCount(0)
+    if (!(await answerCompanyPrompt(page))) {
+      await shot(page, testInfo, 'admin-dashboard-locked')
+      return
+    }
+    for (const id of ['tile-gold', 'tile-cash', 'tile-today-stock', 'tile-today-cash']) {
+      await expect(page.getByTestId(id)).toBeVisible()
+    }
+    const heads = page.getByTestId('dashboard-heads')
+    for (const name of ['Head', 'Status', 'Grams', 'Purity', 'Cash', 'RTGS']) {
+      await expect(heads.getByRole('columnheader', { name, exact: true })).toBeVisible()
+    }
+    await expect(heads.getByRole('button', { name: /Columns/ })).toBeVisible()
+    await expect(page.getByTestId('dashboard-roles').getByText('ADMIN', { exact: true })).toHaveCount(0)
+    await expect(page.getByTestId('dashboard-activity')).toBeVisible()
+    await shot(page, testInfo, 'admin-dashboard')
+
+    // Refresh asks again.
+    await page.getByRole('button', { name: 'Refresh' }).click()
+    await expect(page.getByRole('dialog').getByLabel(/special password/i)).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByTestId('tile-gold')).toBeVisible()
+  })
+
   test('the console menu follows the agreed order, with the company group and Salary', async ({ page }, testInfo) => {
     await signInToAdminConsole(page)
     const sidebar = page.getByRole('navigation').first()
     await expect(sidebar.getByRole('button', { name: 'NIHAA JEWELS' })).toBeVisible()
     const top = (await sidebar.locator(':scope > a, :scope > div > button').allInnerTexts()).map((t) => t.trim())
     expect(top).toEqual([
-      'Roles', 'Phone Book', 'Users', 'ID Wise', 'One Day Action Report', 'Item Conversion Group History',
+      'Dashboard', 'Roles', 'Phone Book', 'Users', 'ID Wise', 'One Day Action Report', 'Item Conversion Group History',
       'Item Change History', 'Consolidated Report', 'Items OB CB', 'Wastage Report', 'Gold Wastage Report',
       'NIHAA JEWELS', 'Customer Touch', 'Items', 'Salary', 'Head Employee Mappings', 'My account',
     ])

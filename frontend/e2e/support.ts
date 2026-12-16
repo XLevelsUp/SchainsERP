@@ -57,6 +57,11 @@ export async function signInToAdminConsole(page: Page) {
   await page.locator('#admin_user_name').fill(adminCredentials.user)
   await page.locator('#admin_password').fill(adminCredentials.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
+  // The console's home is its Dashboard (2026-12-16), which asks for the
+  // special password on opening; the tests start from Users.
+  await expect(page).toHaveURL(/\/admin$/)
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await page.goto('/admin/users')
   await expect(page).toHaveURL(/\/admin\/users$/)
 
   const origin = new URL(page.url()).origin

@@ -45,6 +45,12 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
     Route::post('logout', [AdminAuthController::class, 'logout'])->name('logout');
     Route::get('me', [AdminAuthController::class, 'me'])->name('me');
 
+    // The Dashboard, the first menu item (2026-12-16): the special password
+    // on every load, like the company pages.
+    Route::get('dashboard', [\App\Http\Controllers\Api\Admin\AdminDashboardController::class, 'show'])
+        ->middleware('special.password')
+        ->name('dashboard');
+
     // The admin's own column setup for the listing tables (2026-12-08).
     Route::get('column-preferences', [\App\Http\Controllers\Api\ColumnPreferenceController::class, 'index'])
         ->name('column-preferences.index');

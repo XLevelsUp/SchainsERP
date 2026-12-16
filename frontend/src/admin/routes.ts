@@ -33,7 +33,8 @@ export const adminRoutes: RouteRecordRaw[] = [
     component: AdminShell,
     meta: { realm: 'admin', requiresAuth: true },
     children: [
-      { path: '', redirect: { name: 'admin-users' } },
+      // The Dashboard (2026-12-16), the console's first menu item and its home.
+      { path: '', name: 'admin-dashboard', component: () => import('./views/AdminDashboardView.vue') },
       { path: 'users', name: 'admin-users', component: () => import('./views/UsersView.vue') },
       {
         path: 'head-employee-mappings',

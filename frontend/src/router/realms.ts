@@ -21,7 +21,8 @@ export type AuthRealm = NonNullable<RouteMeta['realm']>
 
 export const REALMS = {
   app: { loginRoute: 'login', homeRoute: 'dashboard', homePath: '/' },
-  admin: { loginRoute: 'admin-login', homeRoute: 'admin-users', homePath: '/admin/users' },
+  // The console's home is its Dashboard (2026-12-16), as the app's.
+  admin: { loginRoute: 'admin-login', homeRoute: 'admin-dashboard', homePath: '/admin' },
 } as const satisfies Record<AuthRealm, { loginRoute: string; homeRoute: string; homePath: string }>
 
 export function realmOf(route: { meta: RouteMeta }): AuthRealm {

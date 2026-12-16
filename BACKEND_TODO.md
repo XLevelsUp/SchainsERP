@@ -126,48 +126,14 @@ returns a 500. The frontend does not expose those filters for this reason.
 
 ---
 
-## 8. Reminders: four follow-ups from PR #50
+## 8. Reminders: paginate the list
 
-Four smaller things came out of wiring up the Reminders screen. All verified
-against the running API on 2026-10-08, not read off the controller; all four
-still stand in `ReminderController` as of 2026-10-29.
-
-**a. It is the only endpoint with no response envelope.** Everything else in
-this API returns `{success, message, data}`. `ReminderController` returns the
-bare model or array. Not wrong, just inconsistent — every client needs a
-special case for this one resource. Worth aligning while only one screen uses
-it.
-
-**b. `added_by` / `assign_to` change type depending on the endpoint.** The
-relation methods `addedBy()` / `assignTo()` snake-case to `added_by` /
-`assign_to`, which are also the foreign-key column names. Eloquent merges
-relations *after* attributes, so the relation silently overwrites the scalar:
-
-```
-GET  /reminders       ->  "added_by": { user_id: 2, name: "...", ...60 fields }
-POST /reminders       ->  "added_by": 2
-```
-
-Same field, object or integer depending on how you fetched the row. **Fix:**
-rename the relations (`addedByUser` / `assignToUser`) or add an API Resource
-that returns `added_by` as the id plus a separate `added_by_name`. The
-frontend normalises both shapes today, so there is no rush, but this will
-confuse the next person.
-
-Related: the nested user is the **entire** `user_details` row, including
-`rak_cash_balance` and the running gram totals. `password_hash` is correctly
-in `$hidden`, so nothing secret leaks — but a reminders list should probably
-not carry everyone's cash balances.
-
-**c. `store()` and `update()` return no relations.** `index`/`show` eager-load
-them, the write methods do not, so a create or edit response has ids but no
-names to display. Same issue as the old mapping-controller ask (#12), which
-was fixed by calling `->load([...])` before returning. Same fix here.
-
-**d. `index()` is unscoped and unpaginated.** `Reminder::with([...])->get()`
-returns every reminder in the system to every user. Reminders are assigned to
-named people, so this one matters more than it does for orders. Scope it to
-`added_by` **or** `assign_to` = the signed-in user, and paginate.
+The other three follow-ups from PR #50 (no envelope, `added_by` / `assign_to`
+changing type, no relations on store / update) and the scoping were fixed on
+2026-12-16 with the Dashboard (history in `frontend/PENDING_WORK.md`).
+`GET /reminders` is now only the signed-in user's notes, but it is still one
+unpaginated list. Fine while each user has a handful of notes; paginate it
+when that stops being true.
 
 ---
 

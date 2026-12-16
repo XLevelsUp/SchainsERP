@@ -1107,6 +1107,79 @@ class ReportService
         return $result;
     }
 
+    /**
+     * One Day Action's totals for one day, without the rows (the Dashboard,
+     * 2026-12-16). Built on the same queries, so the figures match the
+     * report: Stock = every row's count, grams and purity, plus the IN and
+     * OUT rows (stored stock_type, as the report's Stock Type filter);
+     * Cash = IN and OUT by each row's flow, as the report's section header.
+     * $headId as in getOneDayActionReport (null = every head).
+     */
+    public function getOneDayTotals(?int $headId, string $date): array
+    {
+        $stockRows = $this->oneDayStockQuery([], $headId, $date, $date)->reorder()->toBase()
+            ->selectRaw('stock_type, COUNT(*) AS entries, COALESCE(SUM(grams), 0) AS grams, COALESCE(SUM(purity), 0) AS purity')
+            ->groupBy('stock_type')
+            ->get();
+
+        $zero = ['entries' => 0, 'grams' => '0', 'purity' => '0'];
+        $stock = $stockIn = $stockOut = $zero;
+        foreach ($stockRows as $row) {
+            $line = ['entries' => (int) $row->entries, 'grams' => $this->decimal($row->grams), 'purity' => $this->decimal($row->purity)];
+            $stock = $this->addTotals($stock, $line);
+            if ($row->stock_type === 'IN') {
+                $stockIn = $this->addTotals($stockIn, $line);
+            } elseif ($row->stock_type === 'OUT') {
+                $stockOut = $this->addTotals($stockOut, $line);
+            }
+        }
+
+        $cashRows = $this->oneDayCashQuery([], $headId, $date, $date)->reorder()->toBase()
+            ->selectRaw('type, COUNT(*) AS entries, COALESCE(SUM(amount), 0) AS amount')
+            ->groupBy('type')
+            ->get();
+
+        $cash = ['in' => ['entries' => 0, 'amount' => '0'], 'out' => ['entries' => 0, 'amount' => '0']];
+        foreach ($cashRows as $row) {
+            // The row's flow, as oneDayCashRow(): the Receive group is IN, the rest OUT.
+            $flow = in_array($row->type, self::CASH_IN_TYPES, true) ? 'in' : 'out';
+            $cash[$flow]['entries'] += (int) $row->entries;
+            $cash[$flow]['amount'] = bcadd($cash[$flow]['amount'], $this->decimal($row->amount), 4);
+        }
+
+        $round = fn (array $t) => [
+            'entries' => $t['entries'],
+            'grams' => round((float) $t['grams'], 3),
+            'purity' => round((float) $t['purity'], 3),
+        ];
+        $roundCash = fn (array $t) => ['entries' => $t['entries'], 'amount' => round((float) $t['amount'], 2)];
+
+        return [
+            'date' => $date,
+            'stock' => $round($stock) + ['in' => $round($stockIn), 'out' => $round($stockOut)],
+            'cash' => [
+                'entries' => $cash['in']['entries'] + $cash['out']['entries'],
+                'in' => $roundCash($cash['in']),
+                'out' => $roundCash($cash['out']),
+            ],
+        ];
+    }
+
+    private function addTotals(array $a, array $b): array
+    {
+        return [
+            'entries' => $a['entries'] + $b['entries'],
+            'grams' => bcadd($a['grams'], $b['grams'], 4),
+            'purity' => bcadd($a['purity'], $b['purity'], 4),
+        ];
+    }
+
+    /** A database sum as a bcmath-safe string (SQLite can hand back floats like 1.0E-5). */
+    private function decimal(mixed $value): string
+    {
+        return number_format((float) ($value ?? 0), 4, '.', '');
+    }
+
     /** Cash types that bring cash to the head (Receive group); the rest send it out. */
     private const CASH_IN_TYPES = ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'AUTO_ENTRY', 'IN_CASH_CONVERTER'];
     private const CASH_OUT_TYPES = ['EXPENSE', 'PURCHASE_GOLD', 'GOLD_TO_CASH', 'OUT_CASH_CONVERTER'];

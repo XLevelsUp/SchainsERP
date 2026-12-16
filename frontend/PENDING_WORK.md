@@ -19,13 +19,32 @@ fixed, struck through, with what changed — this file is the record.
 > When a backend item is fixed: strike it through here with the evidence, and
 > delete it from `BACKEND_TODO.md`.
 
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-16
 **Backend baseline:** `982afd78` (PR #53) plus our own uncommitted backend
 fixes below. Since 2026-11-06 we own the backend too.
 
 > The page-by-page work from 2026-11-25 to 2026-12-07 (company group pages,
 > Wastage reports, admin hierarchy) is recorded in
 > `.claude/rules/schainserp-product.md`, not here.
+
+### ~~Dashboard was a placeholder; reminders API quirks~~ — fixed (2026-12-16)
+
+- **Ticket:** the Dashboard's stat cards showed "—", Recent activity was
+  empty and Reminders was in-memory dummy data. Now a working Dashboard,
+  **first in both menus** (and the home page of both logins). Details in
+  `.claude/rules/schainserp-product.md` ("Dashboard").
+- **Reminders** (old `BACKEND_TODO.md` §8 a–d, except pagination):
+  `ReminderController` now answers in the `{ success, message, data }`
+  envelope with one flat row (`added_by` / `assign_to` ids plus
+  `*_name`, `remainder_at` "YYYY-MM-DD") from every endpoint, store and
+  update included, and lists only the signed-in user's notes (added by or
+  assigned to them; another user's note is a 404). `remindersApi` lost its
+  normalising adapter; View Notes uses the same rows. Pagination is still
+  open (§8).
+- **Tests:** backend `DashboardTest` (7) and `ReminderTest` (7), 273/273;
+  Vitest `dashboard.spec.ts` (12) and `nav.spec.ts`, 195/195; vue-tsc and
+  build clean. Playwright: a Dashboard test per login added; signed-in tests
+  skip on this laptop (no `frontend/.env.e2e`).
 
 ### Compact density on Stocks and every report page (2026-12-11)
 
@@ -276,7 +295,7 @@ Built from the legacy employee form.
 ### Side menus rearranged; reports, Customer Touch and placeholders in the console (2026-11-24)
 
 - **App menu:** Stocks, Cash Management, Consolidated Report, Items OB CB, One Day Action Report, NIHAA JEWELS (group), ID Wise, Phone Book (permission). Everything else is under **More** (user's decision), so nothing is unreachable.
-  - The landing page is still the Dashboard, so More opens itself after sign-in.
+  - The landing page is still the Dashboard, so More opens itself after sign-in. (Since 2026-12-16 the Dashboard is the first menu item instead.)
 - **Console menu:** Roles, Phone Book, Users, ID Wise, One Day Action Report, Consolidated Report, Items OB CB, NIHAA JEWELS, Customer Touch, Salary, Head Employee Mappings, My account.
 - **Company group** (both logins): Roles History, Customers, Employees, Retailers, Customer FITEM.
   - The name comes from a new system setting `company_name` (migration `2026_11_24_000200`, **applied on Aiven**, JSON string "NIHAA JEWELS"), read via `GET /settings/company_name` and `GET /admin/settings/company_name`.

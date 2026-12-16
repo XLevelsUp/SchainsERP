@@ -33,6 +33,7 @@ test.describe('signed in', () => {
     const isHead = await openCompanyGroup(sidebar)
     const top = (await sidebar.locator(':scope > a, :scope > div > button').allInnerTexts()).map((t) => t.trim())
     expect(top.filter((t) => t !== 'Phone Book')).toEqual([
+      'Dashboard',
       'Stocks',
       'Cash Management',
       'Consolidated Report',
@@ -54,11 +55,51 @@ test.describe('signed in', () => {
       await expect(page).not.toHaveURL(/\/company\/customer-fitem$/)
     }
 
-    // More opens itself while one of its pages (e.g. the Dashboard) is open.
+    // The Dashboard is first (2026-12-16), no longer under More.
     const more = sidebar.getByRole('button', { name: 'More', exact: true })
     if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
-    await expect(sidebar.getByRole('link', { name: 'Dashboard' })).toBeVisible()
+    await expect(sidebar.getByRole('link', { name: 'Clients', exact: true })).toBeVisible()
+    await expect(sidebar.getByRole('link', { name: 'Dashboard', exact: true })).toHaveCount(1)
     await shot(page, testInfo, 'app-signed-in')
+  })
+
+  // The Dashboard (2026-12-16): the home page and first menu item. Read-only:
+  // the figures and notes are looked at, nothing is added.
+  test('the Dashboard opens on sign-in with live figures, activity and reminders', async ({ page }, testInfo) => {
+    await page.goto('/login')
+    await page.locator('#app_user_name').fill(appCredentials.user)
+    await page.locator('#app_password').fill(appCredentials.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL(/\/$/)
+    await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+
+    const sidebar = page.getByRole('navigation').first()
+    await expect(sidebar.locator(':scope > a').first()).toHaveText(/Dashboard/)
+
+    for (const id of ['tile-gold', 'tile-cash', 'tile-today-stock', 'tile-today-cash']) {
+      await expect(page.getByTestId(id).getByTestId('tile-value')).not.toHaveText('')
+    }
+    await expect(page.getByTestId('tile-today-stock')).toContainText(/\d+ entr(y|ies)/)
+    await expect(page.getByTestId('tile-today-cash')).toContainText('Receive')
+    await expect(page.getByTestId('dashboard-items')).toBeVisible()
+
+    const activity = page.getByTestId('dashboard-activity')
+    await expect(activity.getByRole('heading', { name: 'Recent activity' })).toBeVisible()
+    await expect(activity.locator('li').first().or(activity.getByText('No activity yet.'))).toBeVisible()
+
+    const reminders = page.getByTestId('dashboard-reminders')
+    await expect(reminders.getByRole('heading', { name: 'Reminders' })).toBeVisible()
+    await expect(reminders.getByTestId('reminder-row').first().or(reminders.getByTestId('reminders-empty'))).toBeVisible()
+    // The add form opens with its three fields, and is cancelled.
+    await reminders.getByRole('button', { name: 'New' }).click()
+    await expect(page.locator('#reminder_description')).toBeVisible()
+    await expect(page.locator('#reminder_assign_to')).toBeVisible()
+    await shot(page, testInfo, 'app-dashboard')
+    await reminders.getByRole('button', { name: 'Cancel' }).click()
+
+    // Refresh reloads with its spinner and keeps the page.
+    await page.getByRole('button', { name: 'Refresh' }).click()
+    await expect(page.getByTestId('tile-gold')).toBeVisible()
   })
 
   // Read-only: the report is loaded and its sections folded, nothing saved.

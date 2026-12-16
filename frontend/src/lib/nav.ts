@@ -100,7 +100,8 @@ const BUILT_COMPANY_PAGES: readonly string[] = [
 export const COMING_SOON_PAGES = COMPANY_PAGES.filter((p) => !BUILT_COMPANY_PAGES.includes(p.slug))
 
 /**
- * The app's sidebar, in the order agreed on 2026-11-24: Stocks, Cash
+ * The app's sidebar, in the order agreed on 2026-11-24 (Dashboard first since
+ * 2026-12-16): Stocks, Cash
  * Management, Consolidated Report, Items OB CB, One Day Action Report,
  * (2026-11-25) Item Conversion Group History and Item Change History, the
  * company group, ID Wise, Phone Book. Every other screen sits in "More" at
@@ -108,6 +109,8 @@ export const COMING_SOON_PAGES = COMPANY_PAGES.filter((p) => !BUILT_COMPANY_PAGE
  */
 export function buildNavItems(companyName: string): NavItem[] {
   return [
+    // The Dashboard (2026-12-16): first in both logins.
+    { type: 'link', label: 'Dashboard', to: '/', icon: LayoutDashboard },
     { type: 'link', label: 'Stocks', to: '/stock', icon: Package },
     { type: 'link', label: 'Cash Management', to: '/cash-management', icon: ArrowLeftRight },
     { type: 'link', label: 'Consolidated Report', to: '/consolidated-report', icon: ChartBar },
@@ -145,7 +148,6 @@ export function buildNavItems(companyName: string): NavItem[] {
       // Users, Head Employee Mappings, Roles and Items are in the admin
       // console (admin/lib/nav.ts).
       children: [
-        { type: 'link', label: 'Dashboard', to: '/', icon: LayoutDashboard },
         { type: 'link', label: 'Clients', to: '/clients', icon: Users },
         { type: 'link', label: 'Fitem Boxes', to: '/fitem-boxes', icon: Package },
         { type: 'link', label: 'System Settings', to: '/system-settings', icon: SlidersHorizontal },

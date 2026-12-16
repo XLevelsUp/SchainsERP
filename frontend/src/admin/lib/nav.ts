@@ -8,6 +8,7 @@ import {
   Hand,
   HandCoins,
   KeyRound,
+  LayoutDashboard,
   ListChecks,
   ReceiptIndianRupee,
   WalletCards,
@@ -21,7 +22,8 @@ import { companyGroup } from '@/lib/nav'
 import type { NavItem } from '@/types/nav'
 
 /**
- * The admin console's sidebar, in the order agreed on 2026-11-24: Roles,
+ * The admin console's sidebar, in the order agreed on 2026-11-24 (Dashboard
+ * first since 2026-12-16): Roles,
  * Phone Book, Users, ID Wise, One Day Action Report, (2026-11-25) Item
  * Conversion Group History, Item Change History, Consolidated Report,
  * Items OB CB, (2026-12-03) Wastage Report, Gold Wastage Report, the company group, Customer Touch, Salary — then Head
@@ -30,6 +32,8 @@ import type { NavItem } from '@/types/nav'
  */
 export function buildAdminNavItems(companyName: string): NavItem[] {
   return [
+    // The Dashboard (2026-12-16): first in both logins.
+    { type: 'link', label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
     { type: 'link', label: 'Roles', to: '/admin/roles', icon: ShieldCheck },
     { type: 'link', label: 'Phone Book', to: '/admin/phone-book', icon: BookUser },
     { type: 'link', label: 'Users', to: '/admin/users', icon: UserCog },

@@ -37,6 +37,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:api', 'app.session'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
+        // The Dashboard, the first menu item (2026-12-16): own figures, every user.
+        Route::get('/dashboard', [\App\Http\Controllers\Api\DashboardController::class, 'show']);
         // The user's own column setup for the listing tables (2026-12-08).
         Route::get('/column-preferences', [\App\Http\Controllers\Api\ColumnPreferenceController::class, 'index']);
         Route::put('/column-preferences/{tableKey}', [\App\Http\Controllers\Api\ColumnPreferenceController::class, 'update']);

@@ -30,18 +30,11 @@ import type { Reminder, UserDetailListItem } from '@/types'
 | persists. The bet paid off: the backend schema matched the proposed shape
 | field for field, and only the API adapter needed changing.
 |
-| Three contract quirks are handled in lib/remindersApi.ts, not here —
-| this panel sees clean, normalised rows. Read that file before changing
-| anything about how data gets in or out:
-|   - the endpoint returns bare JSON, not the { success, data } envelope
-|   - added_by/assign_to come back as full user objects from index/show but
-|     as plain integers from store/update
-|   - remainder_at arrives as a UTC instant that reads a day early if sliced
-|
-| Known backend gaps, both flagged: index() is unscoped (every user sees
-| every note — filtered client-side below) and unpaginated, and store/update
-| return no relations, so a freshly created row has ids but no names. The
-| name lookup below covers that.
+| Since 2026-12-16 (Dashboard ticket) the reminders API answers in the usual
+| envelope with flat rows (ids and names, remainder_at "YYYY-MM-DD") from
+| every endpoint, and lists only the signed-in user's notes: added by them
+| or assigned to them, open ones first by due date. The same notes show on
+| the Dashboard's Reminders. Still unpaginated (BACKEND_TODO §8).
 |
 | Layout: sits in StockManagementView's right column, above
 | TransactionHistoryPanel, matching the legacy screen's placement opposite
@@ -104,9 +97,8 @@ const userNameById = computed(() => {
   return map
 })
 
-// Three sources, in order of trust: the name the API nested (index/show
-// only), this screen's own user list (covers store/update, which return no
-// relations), then the bare id so a row is never blank.
+// The name the API sends, then this screen's own user list, then the bare
+// id, so a row is never blank.
 function userLabel(id: number | null, nested: string | null): string {
   if (nested) return nested
   if (id === null) return '—'
@@ -205,8 +197,7 @@ function openEdit(row: Reminder) {
   formMode.value = 'edit'
   editingId.value = row.id
   form.description = row.description
-  // Already "YYYY-MM-DD" — remindersApi undoes the UTC shift on the way in,
-  // so this feeds <input type="date"> directly.
+  // Already "YYYY-MM-DD", so this feeds <input type="date"> directly.
   form.remainder_at = row.remainder_at ?? ''
   form.assign_to = row.assign_to
   formError.value = ''

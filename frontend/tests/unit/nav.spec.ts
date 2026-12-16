@@ -18,6 +18,7 @@ describe('the side menus (2026-11-24)', () => {
   it('orders the app menu as agreed, the company group named from the setting, the rest under More', () => {
     const items = buildNavItems('NIHAA JEWELS')
     expect(labels(items)).toEqual([
+      'Dashboard',
       'Stocks',
       'Cash Management',
       'Consolidated Report',
@@ -40,8 +41,17 @@ describe('the side menus (2026-11-24)', () => {
     ])
     // Nothing became unreachable; Items moved to the console (2026-11-24).
     expect(group(items, 'More').children.map((c) => c.to)).toEqual(
-      expect.arrayContaining(['/', '/system-settings', '/customer-touch', '/metal-live', '/orders']),
+      expect.arrayContaining(['/system-settings', '/customer-touch', '/metal-live', '/orders']),
     )
+  })
+
+  it('puts the Dashboard first in both logins, for everyone, and no longer under More (2026-12-16)', () => {
+    const app = buildNavItems('X')
+    expect(app[0]).toMatchObject({ type: 'link', label: 'Dashboard', to: '/' })
+    expect(group(app, 'More').children.map((c) => c.to)).not.toContain('/')
+    // No permission and not heads only: every signed-in user has it.
+    expect(visibleNavItems(app, () => false, false)[0]).toMatchObject({ label: 'Dashboard', to: '/' })
+    expect(buildAdminNavItems('X')[0]).toMatchObject({ type: 'link', label: 'Dashboard', to: '/admin' })
   })
 
   it('shows the Wastage Reports under More to heads only (2026-12-03)', () => {
@@ -86,6 +96,7 @@ describe('the side menus (2026-11-24)', () => {
   it('orders the admin menu as agreed, with Salary and the company group', () => {
     const items = buildAdminNavItems('NIHAA JEWELS')
     expect(labels(items)).toEqual([
+      'Dashboard',
       'Roles',
       'Phone Book',
       'Users',
