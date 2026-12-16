@@ -327,7 +327,14 @@ useCompactPage()
                       class="px-2.5 py-1.5"
                       :class="[column.align === 'right' ? 'text-right tabular-nums' : '', CELL_CLASSES[column.key]]"
                     >
-                      {{ cellText(row, column.key) }}
+                      <!-- Remarks stay one line, full text on hover and in print (2026-12-15 rule). -->
+                      <span
+                        v-if="column.key === 'remarks'"
+                        class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal"
+                        :title="row.remarks || undefined"
+                        >{{ cellText(row, column.key) }}</span
+                      >
+                      <template v-else>{{ cellText(row, column.key) }}</template>
                     </td>
                   </template>
                 </tr>

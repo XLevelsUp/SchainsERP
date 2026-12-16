@@ -193,12 +193,13 @@ const router = createRouter({
           component: () => import('@/views/CompanyEmployeesView.vue'),
         },
         // Retailers (2026-12-02): every retailer's balance, so heads only.
-        {
-          path: 'company/retailers',
-          name: 'company-retailers',
-          meta: { headOnly: true },
-          component: () => import('@/views/CompanyRetailersView.vue'),
-        },
+        // Hidden 2026-12-16 (lib/nav.ts COMPANY_PAGES): the URL goes home.
+        // {
+        //   path: 'company/retailers',
+        //   name: 'company-retailers',
+        //   meta: { headOnly: true },
+        //   component: () => import('@/views/CompanyRetailersView.vue'),
+        // },
         // The Completed History Report (2026-12-02): every user's, so heads only.
         {
           path: 'company/completed-history',

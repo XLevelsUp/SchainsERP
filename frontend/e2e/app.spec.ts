@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { appCredentials, expectCustomerFitemPage, openCompanyGroup, expectItemHistoryPage, expectOneDayActionPage, expectCompletedHistoryPage, expectClosingStockPage, expectCustomersPage, expectEmployeesPage, expectRetailersPage, expectWastagePage, expectRolesHistoryPage, shot } from './support'
+import { appCredentials, expectCustomerFitemPage, openCompanyGroup, expectItemHistoryPage, expectOneDayActionPage, expectCompletedHistoryPage, expectClosingStockPage, expectCustomersPage, expectEmployeesPage, expectWastagePage, expectRolesHistoryPage, shot } from './support'
 
 // The operational app: its sign-in, and that pages need a session and the
 // right permission. Read-only.
@@ -185,8 +185,10 @@ test.describe('signed in', () => {
     }
   })
 
-  // Retailers (2026-12-02) lists every retailer's balance: heads only.
-  test('Retailers opens for a head and stays closed to anyone else', async ({ page }, testInfo) => {
+  // Retailers (2026-12-02) is hidden in both logins since 2026-12-16: no link
+  // for anyone, and its old address goes back to the start. The page code is
+  // kept (expectRetailersPage in support.ts) for when it is switched back on.
+  test('Retailers is hidden: no menu link, and its address does not open', async ({ page }, testInfo) => {
     await page.goto('/login')
     await page.locator('#app_user_name').fill(appCredentials.user)
     await page.locator('#app_password').fill(appCredentials.password)
@@ -196,17 +198,10 @@ test.describe('signed in', () => {
     // Every company page is for heads (2026-12-10): others have no company group.
     await openCompanyGroup(sidebar)
 
-    const link = sidebar.getByRole('link', { name: 'Retailers', exact: true })
-    if (await link.count()) {
-      await link.click()
-      await expect(page).toHaveURL(/\/company\/retailers$/)
-      await expectRetailersPage(page)
-      await shot(page, testInfo, 'app-retailers')
-    } else {
-      await page.goto('/company/retailers')
-      await expect(page).not.toHaveURL(/\/company\/retailers$/)
-      await shot(page, testInfo, 'app-retailers-refused')
-    }
+    await expect(sidebar.getByRole('link', { name: 'Retailers', exact: true })).toHaveCount(0)
+    await page.goto('/company/retailers')
+    await expect(page).not.toHaveURL(/\/company\/retailers$/)
+    await shot(page, testInfo, 'app-retailers-hidden')
   })
 
   // The Completed History Report (2026-12-02): every user's records, heads only.

@@ -23,7 +23,7 @@ import {
   ClipboardList,
   Building2,
   History,
-  Store,
+  // Store, // the Retailers link's icon; put back with it (hidden 2026-12-16)
   UserRound,
   Shuffle,
   Repeat,
@@ -64,7 +64,9 @@ export const COMPANY_PAGES = [
   { slug: 'customers', label: 'Customers', icon: Users, headOnly: true },
   { slug: 'employees', label: 'Employees', icon: UserRound, headOnly: true },
   // 2026-12-02: every retailer's (PURCHASE role) balance, so heads only in the app.
-  { slug: 'retailers', label: 'Retailers', icon: Store, headOnly: true },
+  // Hidden in both logins (2026-12-16, "hide retailers page"): kept as a
+  // comment, with its routes, to switch back on. The backend endpoints stay.
+  // { slug: 'retailers', label: 'Retailers', icon: Store, headOnly: true },
   // 2026-12-10: every customer's FITEM Out and In (heads only in the app).
   { slug: 'customer-fitem', label: 'Customer FITEM', icon: Package, headOnly: true },
   // 2026-12-02: a new page in the group, every user's records (heads only in the app).

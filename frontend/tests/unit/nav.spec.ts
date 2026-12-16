@@ -11,7 +11,8 @@ const group = (items: NavItem[], label: string) => {
   return found
 }
 
-const COMPANY_CHILDREN = ['Roles History', 'Customers', 'Employees', 'Retailers', 'Customer FITEM', 'Completed History Report', 'Closing Stock']
+// Retailers is hidden in both logins (2026-12-16).
+const COMPANY_CHILDREN = ['Roles History', 'Customers', 'Employees', 'Customer FITEM', 'Completed History Report', 'Closing Stock']
 
 describe('the side menus (2026-11-24)', () => {
   it('orders the app menu as agreed, the company group named from the setting, the rest under More', () => {
@@ -33,7 +34,6 @@ describe('the side menus (2026-11-24)', () => {
       ['Roles History', '/company/roles-history'],
       ['Customers', '/company/customers'],
       ['Employees', '/company/employees'],
-      ['Retailers', '/company/retailers'],
       ['Customer FITEM', '/company/customer-fitem'],
       ['Completed History Report', '/company/completed-history'],
       ['Closing Stock', '/company/closing-stock'],
@@ -134,12 +134,11 @@ describe('Roles History (2026-12-01)', () => {
       'Roles History',
       'Customers',
       'Employees',
-      'Retailers',
       'Customer FITEM',
       'Completed History Report',
       'Closing Stock',
     ])
-    // Retailers too (2026-12-02): every retailer's balance.
+    // Retailers was heads only too (2026-12-02); hidden in both logins since 2026-12-16.
     // Customer FITEM too (2026-12-10): every customer's FITEM. Nothing is left for others.
     expect(companyLinks(visibleNavItems(buildNavItems('X'), () => true, false))).toEqual([])
     // Left out, isHead counts as false.

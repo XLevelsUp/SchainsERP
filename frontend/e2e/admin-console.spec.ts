@@ -8,7 +8,6 @@ import {
   expectCustomersPage,
   expectCustomerFitemPage,
   expectEmployeesPage,
-  expectRetailersPage,
   expectWastagePage,
   expectCompletedHistoryPage,
   expectClosingStockPage,
@@ -314,9 +313,11 @@ test.describe('signed in', () => {
     ])
 
     await sidebar.getByRole('button', { name: 'NIHAA JEWELS' }).click()
-    for (const name of ['Roles History', 'Customers', 'Employees', 'Retailers', 'Customer FITEM', 'Completed History Report', 'Closing Stock']) {
+    for (const name of ['Roles History', 'Customers', 'Employees', 'Customer FITEM', 'Completed History Report', 'Closing Stock']) {
       await expect(sidebar.getByRole('link', { name, exact: true })).toBeVisible()
     }
+    // Retailers is hidden in both logins (2026-12-16).
+    await expect(sidebar.getByRole('link', { name: 'Retailers', exact: true })).toHaveCount(0)
     // Every company page asks for the special password on opening (2026-12-02).
     // Customer FITEM is built (2026-12-10): every listed person's FITEM Out and In.
     await sidebar.getByRole('link', { name: 'Customer FITEM', exact: true }).click()
@@ -326,13 +327,9 @@ test.describe('signed in', () => {
     await expectCustomerFitemPage(page)
     await shot(page, testInfo, 'admin-customer-fitem')
     await shot(page, testInfo, 'admin-menu')
-    // Moving to another company page asks again: Retailers (built 2026-12-02).
-    await sidebar.getByRole('link', { name: 'Retailers', exact: true }).click()
-    await expect(page).toHaveURL(/\/admin\/company\/retailers$/)
-    await expectRetailersPage(page)
-    await shot(page, testInfo, 'admin-retailers')
-
-    // Roles History is built (2026-12-01): every user's balance.
+    // Moving to another company page asks again: Roles History (built
+    // 2026-12-01), every user's balance. (Retailers did this until it was
+    // hidden, 2026-12-16.)
     await sidebar.getByRole('link', { name: 'Roles History' }).click()
     await expect(page).toHaveURL(/\/admin\/company\/roles-history$/)
     await expectRolesHistoryPage(page)
@@ -385,6 +382,11 @@ test.describe('signed in', () => {
     await sidebar.getByRole('link', { name: 'Customer Touch' }).click()
     await expect(page).toHaveURL(/\/admin\/customer-touch$/)
     await expect(page.getByRole('button', { name: /New|Add/ }).first()).toBeVisible()
+
+    // Retailers is hidden (2026-12-16): its old address goes back to the console's start.
+    await page.goto('/admin/company/retailers')
+    await expect(page).not.toHaveURL(/\/admin\/company\/retailers$/)
+    await shot(page, testInfo, 'admin-retailers-hidden')
   })
 
   // Read-only: the reports are searched, nothing is saved.

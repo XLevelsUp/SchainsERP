@@ -86,11 +86,12 @@ export const adminRoutes: RouteRecordRaw[] = [
         component: () => import('./views/reports/AdminEmployeesPage.vue'),
       },
       // Retailers (2026-12-02): every retailer's balance.
-      {
-        path: 'company/retailers',
-        name: 'admin-company-retailers',
-        component: () => import('./views/reports/AdminRetailersPage.vue'),
-      },
+      // Hidden 2026-12-16 (lib/nav.ts COMPANY_PAGES): the URL goes to /admin.
+      // {
+      //   path: 'company/retailers',
+      //   name: 'admin-company-retailers',
+      //   component: () => import('./views/reports/AdminRetailersPage.vue'),
+      // },
       // The Completed History Report (2026-12-02): every user's records.
       {
         path: 'company/completed-history',
