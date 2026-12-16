@@ -188,12 +188,22 @@ screens, console setup and Salary pages); only sign-in and placeholders aren't.
   ("a head does not carry wastage on their own balance"). Purity was right.
 - **Fix:** `BaseStockService::carriesWastage()` checks the HEAD role by
   name, as `AutoEntryService` already did. The rule itself is unchanged.
-- **Not corrected:** entries saved before the fix keep their balances.
+- ~~**Not corrected:** entries saved before the fix keep their balances.
   Counting them on Aiven and deciding on a correction is
-  `BACKEND_TODO.md` §1.
+  `BACKEND_TODO.md` §1.~~ **Nothing to correct** (checked 2026-12-16, old
+  §1 removed): Aiven, which live also uses, holds 7 Stock In / Stock Out
+  entries with wastage, the first on 2026-12-08 22:13. Each party's saved
+  item snapshots (op → cb) moved exactly grams, plus the wastage for a
+  non-HEAD party. No entry was saved under the old rule: stock data starts
+  on 2026-12-07, after the 2026-12-05 clean-up, and none of it has wastage
+  before the fix. Stock In / Out entries can't be edited or deleted, so no
+  reversal can meet an old-rule entry.
 - **Tests:** new `StockWastageBalanceTest` (3 tests, roles in RoleSeeder's
   order). It fails on the old code (head 945 g instead of 950) and passes
-  now. Backend 210/210.
+  now. Backend 210/210. **2026-12-16:** 3 more: Stock In with no head,
+  head to head (balances checked after each leg), and HEAD as role id 2.
+  The last fails on a `role_id != 3` "fix" as well as on the old check.
+  6/6; backend 259/259.
 - **Not checked against PostgreSQL:** this laptop has no Aiven credentials
   yet. The change has no SQL in it.
 

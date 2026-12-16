@@ -157,11 +157,10 @@ class ReportController extends Controller
             $targetUserId = $actingUserId;
 
             // Admin Override Check
-            // In Laravel, checking if user is admin usually involves role_id == 1 or checking role->role
-            // Wait, we need to fetch the acting user to see if they are admin.
+            // A head may view another user's balance. Checked by the role's
+            // name: role ids differ between databases (role 1 is CUSTOMER here).
             $actingUser = \App\Models\UserDetail::find($actingUserId);
-            
-            // Assuming role->role == 'HEAD'
+
             if ($actingUser && in_array(strtoupper(optional($actingUser->role)->role), ['HEAD'])) {
                 if ($request->filled('view_as')) {
                     $targetUserId = (int) $request->query('view_as');

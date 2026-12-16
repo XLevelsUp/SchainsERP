@@ -136,4 +136,48 @@ class StockWastageBalanceTest extends TestCase
         $this->assertBalance($this->employee, '945.0000', '869.0000');
         $this->assertBalance($this->customer, '1055.0000', '971.0000');
     }
+
+    public function test_stock_in_between_non_heads_puts_wastage_on_both(): void
+    {
+        $this->postJson('/api/v1/stock/in', $this->payload($this->employee, $this->customer))->assertStatus(201);
+
+        $this->assertBalance($this->employee, '945.0000', '869.0000');
+        $this->assertBalance($this->customer, '1055.0000', '971.0000');
+    }
+
+    public function test_neither_head_carries_wastage_between_two_heads(): void
+    {
+        $otherHead = $this->makeUser('zz_head_two', 3);
+
+        // Checked after each leg: a round trip nets out whatever the rule.
+        $this->postJson('/api/v1/stock/out', $this->payload($this->head, $otherHead))->assertStatus(201);
+        $this->assertBalance($this->head, '950.0000', '869.0000');
+        $this->assertBalance($otherHead, '1050.0000', '971.0000');
+
+        $this->postJson('/api/v1/stock/in', $this->payload($otherHead, $this->head))->assertStatus(201);
+        $this->assertBalance($otherHead, '1000.0000', '920.0000');
+        $this->assertBalance($this->head, '1000.0000', '920.0000');
+    }
+
+    /**
+     * Role ids differ between databases, so the head is found by its role's
+     * name. Here HEAD is id 2: both `role_id != 1` (the old check) and a
+     * `role_id != 3` "fix" would put the wastage on this head.
+     */
+    public function test_the_head_is_found_by_role_name_whatever_its_id(): void
+    {
+        Role::whereKey(2)->update(['role' => 'HEAD']);
+        Role::whereKey(3)->update(['role' => 'EMPLOYEE']);
+        $headById2 = $this->employee;   // role_id 2, now HEAD
+        $employeeById3 = $this->head;   // role_id 3, now EMPLOYEE
+        Passport::actingAs(AuthUser::findOrFail($headById2->user_id));
+
+        $this->postJson('/api/v1/stock/out', $this->payload($headById2, $this->customer))->assertStatus(201);
+        $this->assertBalance($headById2, '950.0000', '869.0000');
+        $this->assertBalance($this->customer, '1055.0000', '971.0000');
+
+        $this->postJson('/api/v1/stock/in', $this->payload($employeeById3, $headById2))->assertStatus(201);
+        $this->assertBalance($employeeById3, '945.0000', '869.0000');
+        $this->assertBalance($headById2, '1000.0000', '920.0000');
+    }
 }

@@ -35,27 +35,6 @@ full history.
 
 # 🔴 Now
 
-## 1. Past Stock In / Stock Out entries with wastage moved the wrong grams
-
-*The code was fixed on 2026-12-08 (history in `PENDING_WORK.md`): new
-entries use the HEAD role by name.*
-
-Every Stock In and Stock Out saved before the fix with a wastage
-(`waste_total` ≠ 0) used `role_id != 1` as "not a head", and role 1 is
-CUSTOMER. So on those entries:
-
-- a **HEAD** party's grams moved by grams + wastage (should be grams only);
-- a **CUSTOMER** party's grams moved by grams only (should include the
-  wastage);
-- other roles were right. Purity was always right.
-
-**Still to do:** count the affected rows on Aiven (`stock_details` and
-`stock_in_details` with `type = 'NORMAL'`, `waste_total` ≠ 0, and a HEAD or
-CUSTOMER party), then decide whether to correct the stored grams balances.
-Correcting changes stored balances, so it's the user's call.
-
----
-
 ## 2. The old Render database password is in git history
 
 `schainbackend/.env.before-render-switch` was committed on 2026-09-09 and
