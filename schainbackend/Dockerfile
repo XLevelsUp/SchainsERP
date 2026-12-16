@@ -27,6 +27,14 @@ WORKDIR /var/www/html
 # Copy application
 COPY . .
 
+# Laravel's writable folders must exist before composer runs: its
+# `package:discover` step writes bootstrap/cache/packages.php and fails the
+# build without the folder. Git keeps no empty folders, and from 2026-12-10
+# to 2026-12-16 bootstrap/cache had no file in git, so every deploy failed
+# and Render kept serving the 2026-12-08 build.
+RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions \
+    storage/framework/views storage/logs
+
 # Install production dependencies
 RUN composer install \
     --no-dev \
