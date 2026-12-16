@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\SystemLog;
 use App\Models\UserDetail;
 use App\Models\UsersItemsMapping;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Passport\Passport;
 use Tests\Concerns\CreatesAdmins;
@@ -162,6 +163,51 @@ class DashboardTest extends TestCase
         $this->assertEqualsWithDelta($cashRows->where('flow', 'OUT')->sum('amount'), $today['cash']['out']['amount'], 0.005);
     }
 
+    /**
+     * Moves the latest stock entry (Stock Out: stock_details; Stock In:
+     * stock_in_details) and the latest cash entry to $daysAgo.
+     */
+    private function backdateLatest(int $daysAgo, string $table = 'stock_details', string $key = 'stock_id'): void
+    {
+        $when = now()->subDays($daysAgo)->setTime(11, 0);
+        $stockId = DB::table($table)->max($key);
+        DB::table($table)->where($key, $stockId)->update(['added_at' => $when]);
+        $txnId = DB::table('cash_txn_details')->max('txn_id');
+        DB::table('cash_txn_details')->where('txn_id', $txnId)->update(['created_at' => $when]);
+    }
+
+    public function test_the_daily_bars_are_each_days_one_day_action_totals_for_the_last_seven_days(): void
+    {
+        $this->actAs($this->head);
+        $this->postJson('/api/v1/stock/out', $this->entry($this->head, $this->customer, 30))->assertStatus(201);
+        $this->cash('INCOME', $this->customer, $this->head, 400);
+        $this->backdateLatest(2);
+        $this->postJson('/api/v1/stock/in', $this->entry($this->customer, $this->head, 15))->assertStatus(201);
+        $this->cash('EXPENSE', $this->head, $this->customer, 90);
+        $this->backdateLatest(9, 'stock_in_details', 'stock_in_detail_id'); // older than the bars: left out
+
+        $this->actAs($this->head);
+        $data = $this->getJson('/api/v1/dashboard')->assertOk()->json('data');
+        $trend = collect($data['trend']);
+
+        $this->assertCount(7, $trend);
+        $this->assertSame(now()->subDays(6)->format('Y-m-d'), $trend->first()['date']);
+        $this->assertSame(date('Y-m-d'), $trend->last()['date']);
+        $this->assertEquals($data['today'], $trend->last());
+
+        $twoDaysAgo = $trend->firstWhere('date', now()->subDays(2)->format('Y-m-d'));
+        $this->assertSame(1, $twoDaysAgo['stock']['out']['entries']);
+        $this->assertEquals(30, $twoDaysAgo['stock']['out']['grams']);
+        $this->assertEquals(400, $twoDaysAgo['cash']['in']['amount']);
+        $this->assertSame(1, $trend->sum(fn ($d) => $d['stock']['entries']));
+        $this->assertSame(1, $trend->sum(fn ($d) => $d['cash']['entries']));
+
+        // The day matches One Day Action for that date.
+        $report = $this->getJson('/api/v1/report/one-day-action?from_date=' . $twoDaysAgo['date'])->assertOk()->json('data');
+        $this->assertSame($report['stock']['total_count'], $twoDaysAgo['stock']['entries']);
+        $this->assertSame($report['cash']['total_count'], $twoDaysAgo['cash']['entries']);
+    }
+
     public function test_a_head_sees_everyones_latest_actions_and_others_their_own(): void
     {
         $this->seedToday(); // writes STOCK_OUT / STOCK_IN logs by both heads
@@ -240,5 +286,37 @@ class DashboardTest extends TestCase
         $this->assertSame(['active' => 0, 'inactive' => 1], array_intersect_key($roles['EMPLOYEE'], ['active' => 1, 'inactive' => 1]));
 
         $this->assertSame('all', $data['activity']['scope']);
+
+        // The pie: both heads' items added together (970 + 990 g; 892.4 + 910.8 purity).
+        $this->assertCount(1, $data['items_total']);
+        $this->assertSame('GOLD', $data['items_total'][0]['item_name']);
+        $this->assertEqualsWithDelta(1960, $data['items_total'][0]['grams'], 0.0005);
+        $this->assertEqualsWithDelta(1803.2, $data['items_total'][0]['purity'], 0.0005);
+
+        // The daily bars cover every head: today holds the 3 stock entries.
+        $this->assertCount(7, $data['trend']);
+        $this->assertSame(3, end($data['trend'])['stock']['entries']);
+    }
+
+    public function test_the_console_pie_adds_up_each_item_across_heads_in_orders_no_order(): void
+    {
+        $silver = Item::create([
+            'item_name' => 'SILVER', 'is_active' => true, 'default_touch' => 80, 'item_touch' => 80,
+            'is_need_fitem_shown' => false, 'is_barcode' => false, 'is_no_barcode' => true,
+        ]);
+        $this->gold->update(['order_no' => 5]);
+        $silver->update(['order_no' => 2]);
+        UsersItemsMapping::create([
+            'user_id' => $this->otherHead->user_id, 'item_id' => $silver->item_id,
+            'item_grams_total' => 12.3456, 'item_purity_total' => 9.8765, 'is_primary' => 0,
+        ]);
+        $this->signInToAdminConsoleAs($this->admin);
+
+        $items = $this->getJson('/api/v1/admin/dashboard', $this->withSpecialPassword())->assertOk()->json('data.items_total');
+
+        $this->assertSame(['SILVER', 'GOLD'], array_column($items, 'item_name'));
+        $this->assertEquals(12.346, $items[0]['grams']);
+        $this->assertEquals(2000, $items[1]['grams']);
+        $this->assertEquals(1840, $items[1]['purity']);
     }
 }

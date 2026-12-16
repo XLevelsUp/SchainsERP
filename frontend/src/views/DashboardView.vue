@@ -8,6 +8,7 @@ import DashboardTile from '@/components/dashboard/DashboardTile.vue'
 import TodayTiles from '@/components/dashboard/TodayTiles.vue'
 import ActivityFeed from '@/components/dashboard/ActivityFeed.vue'
 import ItemBalanceCard from '@/components/dashboard/ItemBalanceCard.vue'
+import DailyTrendCharts from '@/components/dashboard/DailyTrendCharts.vue'
 import RemindersPanel from '@/components/dashboard/RemindersPanel.vue'
 import { ApiError } from '@/lib/api'
 import { appDashboardApi, formatCash, formatGrams } from '@/lib/dashboard'
@@ -26,6 +27,9 @@ import type { AppDashboard } from '@/types'
 |  - Today's stock / Today's cash: One Day Action's totals for today;
 |  - Recent activity: the latest system log entries, everyone's for a head
 |    (with a link to System Logs, heads only), anyone else's own.
+| Charts (2026-12-16): the last 7 days' One Day Action totals as bars
+| (stock IN / OUT grams, cash Receive / Pay), and Gold by item as a pie
+| with a Purity | Grams switch. Each has its figures as a table too.
 | Reminders are the user's notes (RemindersPanel, the reminders API).
 |--------------------------------------------------------------------------
 */
@@ -109,6 +113,11 @@ const description = computed(() =>
         <TodayTiles :today="data.today" :to="{ name: 'one-day-action' }" />
       </div>
 
+      <div v-if="data" class="mb-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <DailyTrendCharts :trend="data.trend" />
+        <ItemBalanceCard :items="data.balance.items" :totals="data.balance.totals" />
+      </div>
+
       <div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div class="min-w-0 lg:col-span-2">
           <ActivityFeed
@@ -117,9 +126,8 @@ const description = computed(() =>
             :view-all-to="data.is_head ? { name: 'system-logs' } : undefined"
           />
         </div>
-        <div class="flex min-w-0 flex-col gap-3">
+        <div class="min-w-0">
           <RemindersPanel ref="reminders" :today="data?.date" />
-          <ItemBalanceCard v-if="data" :balance="data.balance" />
         </div>
       </div>
     </LoadingOverlay>

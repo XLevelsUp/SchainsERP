@@ -148,19 +148,48 @@ describe('dashboard cards', () => {
   it('lists gold by item with its totals', () => {
     const wrapper = mount(ItemBalanceCard, {
       props: {
-        balance: {
-          items: [{ item_id: 9, item_name: 'GOLD', grams: 1000, percentage: 100, purity: 1000 }],
-          totals: { grams: 1000, purity: 1000 },
-          cash: 0,
-          rtgs: 0,
-        },
+        items: [{ item_id: 9, item_name: 'GOLD', grams: 1000, purity: 1000 }],
+        totals: { grams: 1000, purity: 1000 },
       },
     })
     expect(wrapper.text()).toContain('GOLD')
     expect(wrapper.get('tfoot').text()).toContain('1,000')
 
-    const none = mount(ItemBalanceCard, { props: { balance: { items: [], totals: { grams: 0, purity: 0 }, cash: 0, rtgs: 0 } } })
+    const none = mount(ItemBalanceCard, { props: { items: [], totals: { grams: 0, purity: 0 } } })
     expect(none.text()).toContain('No items yet.')
+    expect(none.find('[role="radiogroup"]').exists()).toBe(false)
+  })
+
+  it('draws gold by item as a pie, purity or grams, each item keeping its colour', async () => {
+    const wrapper = mount(ItemBalanceCard, {
+      props: {
+        items: [
+          { item_id: 2, item_name: 'SILVER', grams: 40, purity: 0 },
+          { item_id: 9, item_name: 'GOLD', grams: 100, purity: 92 },
+          { item_id: 11, item_name: 'FITEM', grams: -5, purity: -4.6 },
+        ],
+        totals: { grams: 135, purity: 87.4 },
+      },
+    })
+    const swatch = (row: number) => (wrapper.findAll('[data-testid="item-row"]')[row].find('[aria-hidden="true"]').element as HTMLElement).style.background
+
+    // Purity: only GOLD is above zero, so it is the whole pie.
+    expect(wrapper.find('[data-testid="pie"] circle').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Share of purity')
+    expect(wrapper.findAll('[data-testid="item-row"]')[1].text()).toContain('100%')
+    expect(wrapper.get('[data-testid="pie-below-zero"]').text()).toContain('FITEM')
+    const goldColour = swatch(1)
+    expect(swatch(0)).toBe('') // SILVER: 0 purity, not drawn
+    expect(swatch(2)).toBe('') // FITEM: below zero
+
+    // Grams: SILVER and GOLD are slices; GOLD keeps its colour.
+    await wrapper.findAll('[role="radio"]')[1].trigger('click')
+    expect(wrapper.text()).toContain('Share of grams')
+    expect(wrapper.findAll('[data-testid="pie-slice"]')).toHaveLength(2)
+    expect(swatch(1)).toBe(goldColour)
+    expect(swatch(0)).not.toBe('')
+    expect(swatch(0)).not.toBe(goldColour)
+    expect(wrapper.findAll('[data-testid="item-row"]')[0].text()).toContain('29%') // 40 of 140 g
   })
 })
 

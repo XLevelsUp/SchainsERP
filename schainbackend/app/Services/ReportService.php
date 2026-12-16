@@ -1165,6 +1165,22 @@ class ReportService
         ];
     }
 
+    /**
+     * One Day Action's totals for every day from $from to $to (both
+     * included), oldest first: the Dashboard's daily bars (2026-12-16). One
+     * getOneDayTotals() per day, so each bar is exactly that day's report.
+     */
+    public function getDailyTotals(?int $headId, string $from, string $to): array
+    {
+        $days = [];
+        $end = new \DateTimeImmutable($to);
+        for ($day = new \DateTimeImmutable($from); $day <= $end; $day = $day->modify('+1 day')) {
+            $days[] = $this->getOneDayTotals($headId, $day->format('Y-m-d'));
+        }
+
+        return $days;
+    }
+
     private function addTotals(array $a, array $b): array
     {
         return [

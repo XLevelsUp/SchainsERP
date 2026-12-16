@@ -35,6 +35,14 @@ export interface DashboardToday {
   cash: { entries: number; in: DashboardCashLine; out: DashboardCashLine }
 }
 
+/** An item's balance summed over heads: the console's gold-by-item pie. */
+export interface DashboardItemTotal {
+  item_id: number
+  item_name: string
+  grams: number
+  purity: number
+}
+
 /** One system log entry. */
 export interface DashboardActivityRow {
   id: number
@@ -59,6 +67,8 @@ export interface AppDashboard {
   is_head: boolean
   balance: DashboardBalance
   today: DashboardToday
+  /** The last 7 days' One Day Action totals, oldest first, today last (the daily bars). */
+  trend: DashboardToday[]
   activity: DashboardActivity
 }
 
@@ -82,7 +92,10 @@ export interface ConsoleDashboard {
   date: string
   heads: ConsoleDashboardHead[]
   heads_total: { grams: number; purity: number; cash: number; rtgs: number }
+  /** Every head's items added together, in Orders No order. */
+  items_total: DashboardItemTotal[]
   today: DashboardToday
+  trend: DashboardToday[]
   users_by_role: ConsoleDashboardRole[]
   activity: DashboardActivity
 }

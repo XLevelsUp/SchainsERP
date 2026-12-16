@@ -323,6 +323,14 @@ test.describe('signed in', () => {
     }
     await expect(heads.getByRole('button', { name: /Columns/ })).toBeVisible()
     await expect(page.getByTestId('dashboard-roles').getByText('ADMIN', { exact: true })).toHaveCount(0)
+
+    // Charts (2026-12-16): seven days of bars across every head, the item pie
+    // for all heads, purity per head, and users per role.
+    await expect(page.getByTestId('chart-stock-trend').getByTestId('column-group')).toHaveCount(7)
+    await expect(page.getByTestId('chart-cash-trend').getByTestId('column-group')).toHaveCount(7)
+    await expect(page.getByTestId('dashboard-items')).toContainText('All heads')
+    await expect(heads.getByTestId('diverging-bars').or(heads.getByText('No heads yet.'))).toBeVisible()
+    await expect(page.getByTestId('dashboard-roles').getByTestId('pie').or(page.getByTestId('dashboard-roles').getByTestId('pie-empty'))).toBeVisible()
     await expect(page.getByTestId('dashboard-activity')).toBeVisible()
     await shot(page, testInfo, 'admin-dashboard')
 

@@ -27,6 +27,17 @@ fixes below. Since 2026-11-06 we own the backend too.
 > Wastage reports, admin hierarchy) is recorded in
 > `.claude/rules/schainserp-product.md`, not here.
 
+### ~~Dashboard charts~~ — done (2026-12-16)
+
+- Asked for "chart type data … pie and bar". Both Dashboards now have:
+  - 7-day stock IN / OUT and cash Receive / Pay bars;
+  - Gold by item as a pie (Purity | Grams).
+- The console also has a Users by role pie and purity-per-head bars.
+- Details and colours: `.claude/rules/schainserp-product.md`
+  ("Dashboard", Charts).
+- Checked on Aiven (read-only): every bar equals One Day Action for its
+  day, and `items_total` adds up the heads' item rows.
+
 ### ~~Dashboard was a placeholder; reminders API quirks~~ — fixed (2026-12-16)
 
 - **Ticket:** the Dashboard's stat cards showed "—", Recent activity was

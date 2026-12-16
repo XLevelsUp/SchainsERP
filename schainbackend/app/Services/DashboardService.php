@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Item;
 use App\Models\SystemLog;
 use App\Models\UserDetail;
 use Illuminate\Support\Collection;
@@ -14,17 +15,23 @@ use Illuminate\Support\Facades\DB;
  *
  *  - balance: the Stocks page's Head Stocks (live), plus cash and RTGS;
  *  - today: One Day Action's totals for today (ReportService::getOneDayTotals);
- *  - activity: the latest system log entries, as the System Logs page.
+ *  - activity: the latest system log entries, as the System Logs page;
+ *  - trend: One Day Action's totals for each of the last TREND_DAYS days
+ *    (the charts, 2026-12-16).
  *
  * App: the signed-in user's own balance and today; a head sees everyone's
  * latest actions (users and the admin), anyone else their own.
- * Console: every head's balance, today across all heads, users by role and
- * everyone's latest actions. The console's endpoint needs the special
+ * Console: every head's balance, their items added together (items_total),
+ * today and the last days across all heads, users by role and everyone's
+ * latest actions. The console's endpoint needs the special
  * password on every load (routes/admin.php).
  */
 class DashboardService
 {
     public const ACTIVITY_LIMIT = 15;
+
+    /** Days in the daily bars, today included (agreed 2026-12-16: the last 7). */
+    public const TREND_DAYS = 7;
 
     public function __construct(private readonly ReportService $reports)
     {
@@ -40,6 +47,7 @@ class DashboardService
             'is_head' => $isHead,
             'balance' => $this->balanceOf($user),
             'today' => $this->reports->getOneDayTotals((int) $user->user_id, $today),
+            'trend' => $this->reports->getDailyTotals((int) $user->user_id, $this->trendStart($today), $today),
             'activity' => [
                 'scope' => $isHead ? 'all' : 'own',
                 'rows' => $this->activity($isHead ? null : (int) $user->user_id),
@@ -76,7 +84,9 @@ class DashboardService
                 'cash' => $sum(fn ($row) => $row['cash'], 2),
                 'rtgs' => $sum(fn ($row) => $row['rtgs'], 2),
             ],
+            'items_total' => $this->itemsTotal($headRows),
             'today' => $this->reports->getOneDayTotals(null, $today),
+            'trend' => $this->reports->getDailyTotals(null, $this->trendStart($today), $today),
             'users_by_role' => $this->usersByRole($roles),
             'activity' => [
                 'scope' => 'all',
@@ -96,6 +106,41 @@ class DashboardService
             'cash' => round((float) $user->rak_cash_balance, 2),
             'rtgs' => round((float) $user->rak_rtgs_balance, 2),
         ];
+    }
+
+    /** The first day of the daily bars: TREND_DAYS days ending today. */
+    private function trendStart(string $today): string
+    {
+        return (new \DateTimeImmutable($today))->modify('-' . (self::TREND_DAYS - 1) . ' days')->format('Y-m-d');
+    }
+
+    /**
+     * Every head's item rows added together, one row per item, in Orders No
+     * order: the console's gold-by-item pie. Summed with bcmath, then shown
+     * to 3 decimals as Head Stocks does.
+     */
+    private function itemsTotal(Collection $headRows): array
+    {
+        $sums = [];
+        foreach ($headRows as $row) {
+            foreach ($row['items'] as $item) {
+                $id = (int) $item['item_id'];
+                $sums[$id] ??= ['item_id' => $id, 'item_name' => $item['item_name'], 'grams' => '0', 'purity' => '0'];
+                $sums[$id]['grams'] = bcadd($sums[$id]['grams'], number_format((float) $item['grams'], 4, '.', ''), 4);
+                $sums[$id]['purity'] = bcadd($sums[$id]['purity'], number_format((float) $item['purity'], 4, '.', ''), 4);
+            }
+        }
+
+        $orderNo = Item::whereIn('item_id', array_keys($sums))->pluck('order_no', 'item_id');
+        uasort($sums, fn ($a, $b) => [$orderNo[$a['item_id']] ?? PHP_INT_MAX, $a['item_name']]
+            <=> [$orderNo[$b['item_id']] ?? PHP_INT_MAX, $b['item_name']]);
+
+        return array_values(array_map(fn ($row) => [
+            'item_id' => $row['item_id'],
+            'item_name' => $row['item_name'],
+            'grams' => round((float) $row['grams'], 3),
+            'purity' => round((float) $row['purity'], 3),
+        ], $sums));
     }
 
     /** The latest system log entries: everyone's ($userId null) or one user's own. */

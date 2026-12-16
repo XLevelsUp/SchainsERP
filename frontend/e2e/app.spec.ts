@@ -83,6 +83,21 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('tile-today-cash')).toContainText('Receive')
     await expect(page.getByTestId('dashboard-items')).toBeVisible()
 
+    // Charts (2026-12-16): seven days of bars, each with its table; the item
+    // pie switches between purity and grams.
+    for (const id of ['chart-stock-trend', 'chart-cash-trend']) {
+      const card = page.getByTestId(id)
+      await expect(card.getByTestId('column-group')).toHaveCount(7)
+      await card.getByRole('radio', { name: 'Table' }).click()
+      await expect(card.getByTestId('chart-table').locator('tbody tr')).toHaveCount(7)
+      await card.getByRole('radio', { name: 'Chart' }).click()
+    }
+    const items = page.getByTestId('dashboard-items')
+    await expect(items.getByRole('radio', { name: 'Purity' })).toHaveAttribute('aria-checked', 'true')
+    await items.getByRole('radio', { name: 'Grams' }).click()
+    await expect(items).toContainText('Share of grams')
+    await items.getByRole('radio', { name: 'Purity' }).click()
+
     const activity = page.getByTestId('dashboard-activity')
     await expect(activity.getByRole('heading', { name: 'Recent activity' })).toBeVisible()
     await expect(activity.locator('li').first().or(activity.getByText('No activity yet.'))).toBeVisible()
