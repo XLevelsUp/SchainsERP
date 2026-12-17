@@ -28,6 +28,7 @@ import {
   MAX_PERIOD_DAYS,
   SALARY_DETAIL_COLUMNS,
   defaultDetailFilters,
+  defaultSalaryHead,
   detailsCsv,
   filterDetails,
   formatRupees,
@@ -56,6 +57,13 @@ import type { SalaryDetail, SalaryDetailsResult, SalaryPerson } from '@/types'
 | View, Delete (special password). No edit, as in the legacy screen: delete
 | and enter the period again. One person can't have the same type twice
 | for the same days.
+|
+| Cash Management link (2026-12-17): the form also takes a Head (the
+| company), starting on the person's first head (Head lists). Saving writes a cash
+| entry, IN from the person to that head for the total, and takes the total
+| off the person's cash balance (what the company owes them) until it's
+| paid with a Cash Out. A period with that entry can't be deleted (agreed),
+| so its Delete is hidden; older periods without one keep it.
 |--------------------------------------------------------------------------
 */
 
@@ -63,7 +71,7 @@ const toast = useToastStore()
 const PAGE_TITLE = 'Salary Details'
 const companyName = useCompanyName(adminApi)
 
-const data = reactive<SalaryDetailsResult>({ details: [], employees: [], components: [] })
+const data = reactive<SalaryDetailsResult>({ details: [], employees: [], components: [], heads: [] })
 const { result, isLoading, loadError, prompt, promptError, requestLoad, confirm, cancel } = useCompanyLoad<SalaryDetailsResult>({
   fetch: (specialPassword) => salaryApi.listDetails(specialPassword),
   onLoaded: (loaded) => Object.assign(data, loaded),
@@ -88,6 +96,7 @@ const filterTypeOptions = computed(() => [
 const formTypeOptions = computed(() =>
   data.components.filter((c) => c.is_active).map((c) => ({ value: c.component_id, label: c.component_name })),
 )
+const headOptions = computed(() => data.heads.map((h) => ({ value: h.user_id, label: h.name })))
 
 // ---- list ------------------------------------------------------------------------------
 
@@ -116,6 +125,7 @@ function firstOfMonth(): string {
 const isFormOpen = ref(false)
 const form = reactive({
   employee_id: null as number | null,
+  head_id: null as number | null,
   salary_component_id: null as number | null,
   from_date: '',
   to_date: '',
@@ -127,12 +137,16 @@ const formError = ref('')
 const isSaving = ref(false)
 
 const selectedPerson = computed(() => data.employees.find((p) => p.user_id === form.employee_id) ?? null)
+const selectedHead = computed(() => data.heads.find((h) => h.user_id === form.head_id) ?? null)
 
-// Picking a person fills in their per-day salary (it can still be changed).
+// Picking a person fills in their per-day salary and their head (Head
+// lists); both can still be changed.
 watch(
   () => form.employee_id,
   () => {
-    if (selectedPerson.value) form.per_day_salary = String(selectedPerson.value.per_day_salary)
+    if (!selectedPerson.value) return
+    form.per_day_salary = String(selectedPerson.value.per_day_salary)
+    form.head_id = defaultSalaryHead(selectedPerson.value, data.heads) ?? form.head_id
   },
 )
 
@@ -149,6 +163,7 @@ function openCreate() {
   const basic = data.components.find((c) => c.is_active && c.component_name === 'BASIC SALARY')
   Object.assign(form, {
     employee_id: null,
+    head_id: null,
     salary_component_id: basic?.component_id ?? null,
     from_date: firstOfMonth(),
     to_date: todayDateInputValue(),
@@ -162,6 +177,7 @@ function openCreate() {
 function validate(): boolean {
   clearErrors()
   if (form.employee_id === null) fieldErrors.employee_id = 'Choose a salary person.'
+  if (form.head_id === null) fieldErrors.head_id = 'Choose the head that pays this salary.'
   if (form.salary_component_id === null) fieldErrors.salary_component_id = 'Choose a salary type.'
   if (!form.from_date) fieldErrors.from_date = 'From Date is required.'
   if (!form.to_date) fieldErrors.to_date = 'To Date is required.'
@@ -185,6 +201,7 @@ async function handleSave() {
   try {
     const saved = await salaryApi.createDetail({
       employee_id: form.employee_id!,
+      head_id: form.head_id!,
       salary_component_id: form.salary_component_id!,
       from_date: form.from_date,
       to_date: form.to_date,
@@ -195,7 +212,10 @@ async function handleSave() {
       (a, b) => b.from_date.localeCompare(a.from_date) || b.salary_id - a.salary_id,
     )
     isFormOpen.value = false
-    toast.show(`Salary saved for ${saved.employee_name ?? 'the employee'}: ₹${formatRupees(saved.total_salary)}.`, 'success')
+    toast.show(
+      `Salary saved for ${saved.employee_name ?? 'the employee'}: ₹${formatRupees(saved.total_salary)}, now in ${saved.head_name ?? 'the head'}'s Cash Management.`,
+      'success',
+    )
   } catch (err) {
     if (err instanceof ApiError) {
       formError.value = err.message
@@ -290,6 +310,9 @@ useCompactPage()
           <template #employee_name="{ value }">
             <span class="font-medium text-slate-900">{{ value ?? '—' }}</span>
           </template>
+          <template #head_name="{ value }">
+            <span :class="value ? 'text-slate-900' : 'text-slate-400'">{{ value ?? '—' }}</span>
+          </template>
           <template #from_date="{ row }">
             <span class="whitespace-nowrap tabular-nums">{{ formatDateOnly(row.from_date) }}</span>
           </template>
@@ -319,9 +342,11 @@ useCompactPage()
               <button type="button" class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" :aria-label="`View the salary of ${row.employee_name}`" @click="viewing = row">
                 <Eye class="h-4 w-4" />
               </button>
-              <button type="button" class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" :aria-label="`Delete the salary of ${row.employee_name}`" @click="deletion.ask(row)">
+              <!-- A period already in Cash Management can't be deleted (2026-12-17). -->
+              <button v-if="!row.cash_txn_id" type="button" class="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" :aria-label="`Delete the salary of ${row.employee_name}`" @click="deletion.ask(row)">
                 <Trash2 class="h-4 w-4" />
               </button>
+              <span v-else class="inline-block w-7" aria-hidden="true" />
             </div>
           </template>
         </DataTable>
@@ -350,6 +375,15 @@ useCompactPage()
           placeholder="Select employee…"
           :options="employeeOptions"
           :error="fieldErrors.employee_id"
+        />
+        <BaseSelect
+          id="sd_head"
+          v-model="form.head_id"
+          label="Head"
+          required
+          placeholder="Select head…"
+          :options="headOptions"
+          :error="fieldErrors.head_id"
         />
         <BaseSelect
           id="sd_type"
@@ -400,6 +434,13 @@ useCompactPage()
           <span v-else class="text-slate-500">Choose the period's dates to see the working days and total.</span>
         </div>
 
+        <p class="text-xs text-slate-600 sm:col-span-2" data-testid="sd-cash-note">
+          Saving puts this salary in Cash Management as <span class="font-medium text-slate-900">IN</span>
+          from {{ selectedPerson?.name ?? 'the employee' }} to {{ selectedHead?.name ?? 'the head' }}.
+          {{ selectedPerson?.name ?? 'Their' }}{{ selectedPerson ? "'s" : '' }} cash balance goes down by the total until it's paid
+          with a Cash Out, and the salary can't be deleted afterwards.
+        </p>
+
         <p v-if="formError" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{{ formError }}</p>
         <div class="flex items-center justify-end gap-3 border-t border-slate-200 pt-4 sm:col-span-2">
           <BaseButton variant="secondary" type="button" :disabled="isSaving" @click="isFormOpen = false">Close</BaseButton>
@@ -413,6 +454,13 @@ useCompactPage()
       <dl class="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-3 text-sm">
         <dt class="text-slate-500">Salary type</dt>
         <dd class="text-slate-900">{{ viewing.salary_type ?? '—' }}</dd>
+        <dt class="text-slate-500">Head</dt>
+        <dd class="text-slate-900">{{ viewing.head_name ?? '—' }}</dd>
+        <dt class="text-slate-500">Cash Management</dt>
+        <dd class="text-slate-900">
+          <template v-if="viewing.cash_txn_id">IN entry #{{ viewing.cash_txn_id }}</template>
+          <span v-else class="text-slate-500">Not linked (saved before 17-Dec-2026)</span>
+        </dd>
         <dt class="text-slate-500">Period</dt>
         <dd class="text-slate-900 tabular-nums">{{ formatDateOnly(viewing.from_date) }} to {{ formatDateOnly(viewing.to_date) }}</dd>
         <dt class="text-slate-500">Working days</dt>

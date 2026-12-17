@@ -20,6 +20,8 @@ const ACTION_LABELS: Record<string, string> = {
   CASH_IN: 'Cash In',
   CASH_OUT: 'Cash Out',
   CASH_AUTO_ENTRY: 'Cash Auto Entry',
+  // A salary period saved on Salary Details, into Cash Management (2026-12-17).
+  SALARY_GENERATED: 'Salary Generated',
   PURCHASE_GOLD: 'Purchase Gold',
   SALE_GOLD: 'Sale Gold',
   CASH_TO_GOLD: 'Cash To Gold',

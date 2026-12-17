@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Admin;
 use App\Models\AuthUser;
+use App\Models\CashTxnDetail;
+use App\Models\HeadEmployeeMapping;
 use App\Models\Role;
 use App\Models\SalaryComponent;
 use App\Models\SalaryDetail;
@@ -11,7 +13,9 @@ use App\Models\SalaryGiven;
 use App\Models\SystemLog;
 use App\Models\UserDetail;
 use App\Services\CashTxnDetailService;
+use App\Services\ReportService;
 use App\Services\StockOutService;
+use App\Support\SalaryCashLink;
 use App\Support\SalaryRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -79,6 +83,7 @@ class SalaryTest extends TestCase
     {
         return array_merge([
             'employee_id' => $this->salaryPerson->user_id,
+            'head_id' => $this->head->user_id,
             'salary_component_id' => $this->basic->component_id,
             'from_date' => '2026-11-01',
             'to_date' => '2026-11-30',
@@ -280,11 +285,224 @@ class SalaryTest extends TestCase
     public function test_deleting_a_period_needs_the_special_password(): void
     {
         $this->asAdmin();
-        $id = $this->postJson('/api/v1/admin/salary/details', $this->detailPayload())->json('data.salary_id');
+        // A period saved before 2026-12-17: no cash entry, so it can still go.
+        $id = $this->legacyPeriod()->salary_id;
 
         $this->deleteJson("/api/v1/admin/salary/details/{$id}")->assertStatus(422);
         $this->deleteJson("/api/v1/admin/salary/details/{$id}", [], $this->withSpecialPassword())->assertOk();
         $this->assertSame(0, SalaryDetail::count());
+    }
+
+    /** A period as saved before the cash link: no head, no cash entry. */
+    private function legacyPeriod(): SalaryDetail
+    {
+        return SalaryDetail::create([
+            'employee_id' => $this->salaryPerson->user_id,
+            'salary_component_id' => $this->basic->component_id,
+            'from_date' => '2026-10-01',
+            'to_date' => '2026-10-31',
+            'working_days' => 31,
+            'leave_days' => 0,
+            'per_day_salary' => 935,
+            'total_salary' => '28985.00',
+        ]);
+    }
+
+    // ---- Salary Details -> Cash Management (2026-12-17) -----------------------------------
+
+    public function test_a_saved_period_goes_into_cash_management_as_in(): void
+    {
+        $this->asAdmin();
+
+        // November: 28 working days x 935 = 26,180.
+        $saved = $this->postJson('/api/v1/admin/salary/details', $this->detailPayload(['leave_days' => 2]))
+            ->assertCreated()
+            ->assertJsonPath('data.head_id', $this->head->user_id)
+            ->assertJsonPath('data.head_name', 'HEAD_A')
+            ->json('data');
+
+        $txn = CashTxnDetail::findOrFail($saved['cash_txn_id']);
+        $this->assertSame('SALARY', $txn->type);
+        $this->assertSame($this->salaryPerson->user_id, (int) $txn->sender_id);
+        $this->assertSame($this->head->user_id, (int) $txn->recipient_id);
+        $this->assertSame('26180.00', (string) $txn->amount);
+        $this->assertSame('CASH_ON_HAND', $txn->payment_method);
+        $this->assertSame('BASIC SALARY 01-Nov-2026 to 30-Nov-2026 (28 × 935)', $txn->remarks);
+        $this->assertSame(SalaryCashLink::CONSOLE_ADDED_BY, (int) $txn->added_by);
+
+        // Only the person's cash moves: down by the total (what we owe them).
+        $this->assertEquals(-26180, (float) $this->salaryPerson->fresh()->rak_cash_balance);
+        $this->assertEquals(100000, (float) $this->head->fresh()->rak_cash_balance);
+        $this->assertSame('0.00', (string) $txn->sender_opening_cash);
+        $this->assertSame('-26180.00', (string) $txn->sender_closing_cash);
+        $this->assertSame('100000.00', (string) $txn->recipient_opening_cash);
+        $this->assertSame('100000.00', (string) $txn->recipient_closing_cash);
+
+        // Not a payment, so nothing in Salary Given Details.
+        $this->assertSame(0, SalaryGiven::count());
+
+        // In the system log, credited to the admin.
+        $log = SystemLog::where('action', 'SALARY_GENERATED')->firstOrFail();
+        $this->assertSame($txn->txn_id, (int) $log->reference_id);
+        $this->assertSame('cash_txn_details', $log->reference_table);
+        $this->assertSame($this->admin->id, (int) $log->admin_id);
+        $this->assertNull($log->user_id);
+
+        // The head's In history on Cash Management lists it, with or without the person picked.
+        Passport::actingAs(AuthUser::findOrFail($this->head->user_id));
+        foreach (["head_id={$this->head->user_id}", "head_id={$this->head->user_id}&cash_user_id={$this->salaryPerson->user_id}"] as $query) {
+            $this->getJson("/api/v1/cash-txn-details/in-history?{$query}")
+                ->assertOk()
+                ->assertJsonCount(1, 'data.data')
+                ->assertJsonPath('data.data.0.txn_id', $txn->txn_id)
+                ->assertJsonPath('data.data.0.type', 'SALARY');
+        }
+        $this->getJson("/api/v1/cash-txn-details/out-history?head_id={$this->head->user_id}")
+            ->assertOk()->assertJsonCount(0, 'data.data');
+    }
+
+    public function test_paying_the_salary_settles_it(): void
+    {
+        $this->asAdmin();
+        $this->postJson('/api/v1/admin/salary/details', $this->detailPayload())->assertCreated(); // 30 x 935 = 28,050
+
+        // Cash Management's Pay: the head -> the person.
+        $pay = app(CashTxnDetailService::class)->storeExpense([
+            'sender_id' => $this->head->user_id,
+            'recipient_id' => $this->salaryPerson->user_id,
+            'amount' => 28050,
+            'payment_method' => 'CASH_ON_HAND',
+        ], $this->head->user_id);
+
+        // The person is settled; the head is down by the cash really paid.
+        $this->assertEquals(0, (float) $this->salaryPerson->fresh()->rak_cash_balance);
+        $this->assertEquals(71950, (float) $this->head->fresh()->rak_cash_balance);
+        $this->assertDatabaseHas('salary_given_details', ['cash_txn_id' => $pay->txn_id, 'source' => 'CASH']);
+
+        Passport::actingAs(AuthUser::findOrFail($this->head->user_id));
+        $this->getJson("/api/v1/cash-txn-details/out-history?head_id={$this->head->user_id}&cash_user_id={$this->salaryPerson->user_id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.data')
+            ->assertJsonPath('data.data.0.txn_id', $pay->txn_id);
+    }
+
+    public function test_the_head_must_be_an_active_head(): void
+    {
+        $this->asAdmin();
+        $inactiveHead = $this->makeUser('head_off', '9500000004', $this->headRole, ['is_active' => false]);
+
+        $cases = [
+            ['head_id' => null],
+            ['head_id' => $this->customer->user_id],
+            ['head_id' => $inactiveHead->user_id],
+            ['head_id' => 999999],
+        ];
+        foreach ($cases as $extra) {
+            $this->postJson('/api/v1/admin/salary/details', $this->detailPayload($extra))
+                ->assertStatus(422)->assertJsonValidationErrors('head_id');
+        }
+
+        $this->assertSame(0, SalaryDetail::count());
+        $this->assertSame(0, CashTxnDetail::count());
+        $this->assertEquals(0, (float) $this->salaryPerson->fresh()->rak_cash_balance);
+    }
+
+    public function test_a_period_in_cash_management_cannot_be_deleted(): void
+    {
+        $this->asAdmin();
+        $saved = $this->postJson('/api/v1/admin/salary/details', $this->detailPayload())->json('data');
+
+        $this->deleteJson("/api/v1/admin/salary/details/{$saved['salary_id']}", [], $this->withSpecialPassword())
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('salary');
+        $this->assertDatabaseHas('salary_details', ['salary_id' => $saved['salary_id']]);
+        $this->assertDatabaseHas('cash_txn_details', ['txn_id' => $saved['cash_txn_id']]);
+    }
+
+    public function test_the_salary_cash_entry_cannot_be_edited_in_cash_management(): void
+    {
+        $this->asAdmin();
+        $txnId = $this->postJson('/api/v1/admin/salary/details', $this->detailPayload())->json('data.cash_txn_id');
+
+        Passport::actingAs(AuthUser::findOrFail($this->head->user_id));
+        $this->putJson("/api/v1/cash-txn-details/{$txnId}", ['amount' => 1])
+            ->assertStatus(422)
+            ->assertJsonPath('message', "This is a salary saved on Salary Details; it can't be edited here.");
+        $this->assertSame('28050.00', (string) CashTxnDetail::findOrFail($txnId)->amount);
+    }
+
+    public function test_the_details_list_offers_heads_and_each_persons_head_lists(): void
+    {
+        $this->asAdmin();
+        $otherHead = $this->makeUser('head_b', '9500000005', $this->headRole);
+        $this->makeUser('head_off', '9500000006', $this->headRole, ['is_active' => false]);
+        // Head lists (no separate Cash heads since 2026-12-17).
+        HeadEmployeeMapping::create(['head_id' => $otherHead->user_id, 'employee_id' => $this->salaryPerson->user_id]);
+
+        $list = $this->getJson('/api/v1/admin/salary/details', $this->withSpecialPassword())->assertOk();
+
+        $this->assertSame(['HEAD_A', 'HEAD_B'], array_column($list->json('data.heads'), 'name'));
+        $this->assertSame([$otherHead->user_id], $list->json('data.employees.0.head_ids'));
+    }
+
+    public function test_the_cash_management_green_box(): void
+    {
+        $this->asAdmin();
+        $bonus = SalaryComponent::where('component_name', 'BONUS')->firstOrFail();
+        $this->legacyPeriod(); // October, no cash entry
+        $this->postJson('/api/v1/admin/salary/details', $this->detailPayload(['from_date' => '2026-12-01', 'to_date' => '2026-12-17']))->assertCreated();
+        $this->postJson('/api/v1/admin/salary/details', $this->detailPayload([
+            'from_date' => '2026-12-01', 'to_date' => '2026-12-17', 'salary_component_id' => $bonus->component_id, 'per_day_salary' => 100,
+        ]))->assertCreated();
+        // An earlier period ending sooner is not the latest.
+        $this->postJson('/api/v1/admin/salary/details', $this->detailPayload())->assertCreated();
+
+        Passport::actingAs(AuthUser::findOrFail($this->head->user_id));
+        // 1-17 Dec: 17 days x 935 = 15,895 plus 17 x 100 = 1,700.
+        $this->getJson("/api/v1/cash-txn-details/salary-summary?user_id={$this->salaryPerson->user_id}")
+            ->assertOk()
+            ->assertJsonPath('data.is_salary_person', true)
+            ->assertJsonPath('data.name', 'SUDHA')
+            ->assertJsonPath('data.period.from_date', '2026-12-01')
+            ->assertJsonPath('data.period.to_date', '2026-12-17')
+            ->assertJsonPath('data.period.total_salary', '17595.00')
+            ->assertJsonPath('data.period.salary_types', ['BASIC SALARY', 'BONUS'])
+            // Owed: 17,595 + November's 28,050 (October has no cash entry).
+            ->assertJsonPath('data.cash_balance', '-45645.00');
+
+        // Someone without a period: no period.
+        $this->getJson("/api/v1/cash-txn-details/salary-summary?user_id={$this->customer->user_id}")
+            ->assertOk()
+            ->assertJsonPath('data.is_salary_person', false)
+            ->assertJsonPath('data.period', null);
+
+        $this->getJson('/api/v1/cash-txn-details/salary-summary')->assertStatus(422);
+        $this->getJson('/api/v1/cash-txn-details/salary-summary?user_id=999999')->assertStatus(404);
+
+        // A user who can't act as head reads only their own.
+        Passport::actingAs(AuthUser::findOrFail($this->customer->user_id));
+        $this->getJson("/api/v1/cash-txn-details/salary-summary?user_id={$this->salaryPerson->user_id}")->assertStatus(403);
+    }
+
+    public function test_one_day_action_and_the_dashboard_leave_the_salary_out(): void
+    {
+        $this->asAdmin();
+        $this->postJson('/api/v1/admin/salary/details', $this->detailPayload())->assertCreated();
+
+        $today = now()->toDateString();
+        $totals = app(ReportService::class)->getOneDayTotals(null, $today);
+        $this->assertSame(0, $totals['cash']['in']['entries']);
+        $this->assertSame(0, $totals['cash']['out']['entries']);
+
+        $report = app(ReportService::class)->getOneDayActionReport(['from_date' => $today, 'section' => 'cash'], null);
+        $this->assertSame(0, $report['cash']['total_count']);
+
+        // A real Pay still counts.
+        app(CashTxnDetailService::class)->storeExpense([
+            'sender_id' => $this->head->user_id, 'recipient_id' => $this->salaryPerson->user_id,
+            'amount' => 1000, 'payment_method' => 'CASH_ON_HAND',
+        ], $this->head->user_id);
+        $this->assertSame(1, app(ReportService::class)->getOneDayTotals(null, $today)['cash']['out']['entries']);
     }
 
     // ---- Salary Given Details --------------------------------------------------------------

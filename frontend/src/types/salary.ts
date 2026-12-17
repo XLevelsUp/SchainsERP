@@ -26,6 +26,15 @@ export interface SalaryPerson {
   is_active: boolean
   per_day_salary: number
   monthly_basic_salary: number | null
+  // Salary Details only (2026-12-17): the person's heads (Head lists), in
+  // mapping order. The form's Head starts on the first one.
+  head_ids?: number[]
+}
+
+/** An active head, for Salary Details' Head field (2026-12-17). */
+export interface SalaryHead {
+  user_id: number
+  name: string
 }
 
 export interface SalaryDetail {
@@ -34,6 +43,11 @@ export interface SalaryDetail {
   employee_name: string | null
   salary_component_id: number
   salary_type: string | null
+  // The head that stands for the company in the period's cash entry, and
+  // that entry (type SALARY, 2026-12-17). Null on periods saved before.
+  head_id: number | null
+  head_name: string | null
+  cash_txn_id: number | null
   from_date: string
   to_date: string
   working_days: number
@@ -48,11 +62,13 @@ export interface SalaryDetailsResult {
   details: SalaryDetail[]
   employees: SalaryPerson[]
   components: SalaryComponent[]
+  heads: SalaryHead[]
 }
 
 /** What the form sends; days and total are worked out by the server. */
 export interface SalaryDetailFormValues {
   employee_id: number
+  head_id: number
   salary_component_id: number
   from_date: string
   to_date: string
@@ -79,6 +95,26 @@ export interface SalaryGiven {
 export interface SalaryGivenResult {
   given: SalaryGiven[]
   employees: SalaryPerson[]
+}
+
+/**
+ * GET /cash-txn-details/salary-summary?user_id= (app, 2026-12-17): Cash
+ * Management's green box. The person's latest saved salary period (every
+ * salary type for those same dates added together) and their cash balance,
+ * negative while the company owes them. cash_balance is null for a viewer
+ * who may not see it.
+ */
+export interface CashSalarySummary {
+  user_id: number
+  name: string
+  is_salary_person: boolean
+  cash_balance: string | null
+  period: {
+    from_date: string
+    to_date: string
+    total_salary: string
+    salary_types: string[]
+  } | null
 }
 
 export interface SalaryGivenFormValues {

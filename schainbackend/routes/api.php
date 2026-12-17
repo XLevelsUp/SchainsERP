@@ -118,6 +118,8 @@ Route::prefix('v1')->group(function () {
         Route::get('report/daywise-grand', [ReportController::class, 'getDaywiseGrandReport']);
         Route::get('cash-txn-details/out-history', [CashTxnDetailController::class, 'getOutHistory']);
         Route::get('cash-txn-details/in-history', [CashTxnDetailController::class, 'getInHistory']);
+        // Cash Management's green box for a salary person (2026-12-17).
+        Route::get('cash-txn-details/salary-summary', [CashTxnDetailController::class, 'getSalarySummary']);
         Route::get('cash-txn-details/print-report', [CashTxnDetailController::class, 'getPrintReport']);
         Route::get('stock-details/history',        [StockDetailsController::class, 'getHistory']);
         Route::get('stock-details/cash-transaction-history', [StockDetailsController::class, 'getCashTransactionHistory']);

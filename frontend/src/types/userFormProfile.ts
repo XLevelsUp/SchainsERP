@@ -13,9 +13,9 @@ export type UserFormSection =
   | 'employee' // "Alloy Value", "Is Outside Vendor" (EMPLOYEE, 2026-11-25)
   | 'remarks'
   | 'customer_comments'
-  | 'heads' // the heads a user reports to (stock)
+  | 'heads' // Head lists: the heads a user reports to (stock and cash)
   | 'head_users' // for a head: the other heads they work with (stock), HEAD users only
-  | 'cash_heads' // the heads a user reports to (cash)
+  | 'cash_heads' // retired 2026-12-17: no form shows it (Head lists serve cash too)
   | 'items' // assigned items; totals always read-only
   | 'balances' // grand totals, cash and RTGS balance, read-only
   | 'customer_touches'

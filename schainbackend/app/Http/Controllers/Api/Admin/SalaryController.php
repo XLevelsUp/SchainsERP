@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\HeadEmployeeMapping;
+use App\Models\Role;
 use App\Models\SalaryComponent;
 use App\Models\SalaryDetail;
 use App\Models\SalaryGiven;
 use App\Models\UserDetail;
+use App\Support\SalaryCashLink;
 use App\Support\SalaryRules;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +35,9 @@ use Illuminate\Validation\ValidationException;
 |  - Salary Components: create, edit, delete (refused while a period uses it).
 |  - Salary Details: create, delete; no edit (legacy). Working days and the
 |    total are worked out here (App\Support\SalaryRules), never taken from
-|    the request.
+|    the request. Since 2026-12-17 saving also writes the period's cash entry
+|    (type SALARY, the person -> the Head picked on the form;
+|    App\Support\SalaryCashLink), and a period with one can't be deleted.
 |  - Salary Given Details: create (MANUAL, no cash moves); no edit or delete
 |    (legacy). Cash Out to a salary person writes CASH rows itself
 |    (App\Support\SalaryGivenSync).
@@ -133,22 +139,32 @@ class SalaryController extends Controller
 
     public function details(): JsonResponse
     {
-        $rows = SalaryDetail::with(['employee:user_id,name,user_name', 'component:component_id,component_name', 'addedByAdmin:id,name'])
+        $rows = SalaryDetail::with(self::DETAIL_RELATIONS)
             ->orderByDesc('from_date')
             ->orderByDesc('salary_id')
             ->get();
 
         return $this->ok('Salary details retrieved successfully', [
             'details' => $rows->map(fn ($d) => $this->detailRow($d)),
-            'employees' => $this->salaryPeople(),
+            'employees' => $this->salaryPeople(withHeads: true),
             'components' => SalaryComponent::orderBy('component_id')->get()->map(fn ($c) => $this->componentRow($c)),
+            'heads' => $this->heads(),
         ]);
     }
+
+    private const DETAIL_RELATIONS = [
+        'employee:user_id,name,user_name',
+        'component:component_id,component_name',
+        'head:user_id,name,user_name',
+        'addedByAdmin:id,name',
+    ];
 
     public function storeDetail(Request $request): JsonResponse
     {
         $data = $request->validate([
             'employee_id' => ['required', 'integer', $this->salaryPersonRule()],
+            // The head that stands for the company in the period's cash entry (2026-12-17).
+            'head_id' => ['required', 'integer', 'different:employee_id', $this->activeHeadRule()],
             'salary_component_id' => [
                 'required', 'integer',
                 Rule::exists('salary_components', 'component_id')->where(fn ($q) => $q->where('is_active', true)),
@@ -160,6 +176,9 @@ class SalaryController extends Controller
             'per_day_salary' => 'nullable|integer|min:0|max:99999999',
         ], [
             'employee_id.exists' => 'Choose a salary person.',
+            'head_id.required' => 'Choose the head that pays this salary.',
+            'head_id.exists' => 'Choose an active head.',
+            'head_id.different' => 'The head and the employee must be different people.',
             'salary_component_id.exists' => 'Choose an active salary type.',
             'to_date.after_or_equal' => 'To Date must be on or after From Date.',
             'per_day_salary.integer' => 'Per day salary must be in whole rupees, with no decimals.',
@@ -180,8 +199,19 @@ class SalaryController extends Controller
         }
 
         $detail = DB::transaction(function () use ($data, $from, $to, $leave, $request) {
-            // Lock the person so two saves of the same period can't both pass the overlap check.
-            $employee = UserDetail::where('user_id', $data['employee_id'])->lockForUpdate()->firstOrFail();
+            // Lock the person (so two saves of the same period can't both pass
+            // the overlap check) and the head, in user id order, so this can't
+            // deadlock with a cash entry between the same two people.
+            $locked = UserDetail::whereIn('user_id', [$data['employee_id'], $data['head_id']])
+                ->orderBy('user_id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('user_id');
+            $employee = $locked->get((int) $data['employee_id']);
+            $head = $locked->get((int) $data['head_id']);
+            if (!$employee || !$head) {
+                throw (new ModelNotFoundException())->setModel(UserDetail::class);
+            }
 
             $overlap = SalaryDetail::where('employee_id', $employee->user_id)
                 ->where('salary_component_id', $data['salary_component_id'])
@@ -205,9 +235,10 @@ class SalaryController extends Controller
                 : (int) round((float) $employee->per_day_salary);
             $working = SalaryRules::workingDays($from, $to, $leave);
 
-            return SalaryDetail::create([
+            $detail = SalaryDetail::create([
                 'employee_id' => $employee->user_id,
                 'salary_component_id' => $data['salary_component_id'],
+                'head_id' => $head->user_id,
                 'from_date' => $from->toDateString(),
                 'to_date' => $to->toDateString(),
                 'working_days' => $working,
@@ -215,10 +246,16 @@ class SalaryController extends Controller
                 'per_day_salary' => $perDay,
                 'total_salary' => SalaryRules::total($working, $perDay),
                 'added_by_admin_id' => $request->user()->id,
-            ]);
+            ])->refresh();
+
+            // Into Cash Management: the person -> the head; the person's cash goes down by the total.
+            $salaryType = SalaryComponent::whereKey($data['salary_component_id'])->value('component_name');
+            SalaryCashLink::recordGenerated($detail, $employee, $head, $salaryType);
+
+            return $detail;
         });
 
-        $detail->load(['employee:user_id,name,user_name', 'component:component_id,component_name', 'addedByAdmin:id,name']);
+        $detail->load(self::DETAIL_RELATIONS);
 
         return $this->ok('Salary details saved successfully', $this->detailRow($detail), 201);
     }
@@ -228,6 +265,18 @@ class SalaryController extends Controller
         $row = SalaryDetail::find($detail);
         if (!$row) {
             return $this->notFound('Salary details not found');
+        }
+
+        // Agreed 2026-12-17: once its cash entry is in Cash Management, a
+        // period stays (cash entries can't be deleted either).
+        if ($row->cash_txn_id) {
+            $message = "This salary is already in Cash Management (entry #{$row->cash_txn_id}), so it can't be deleted.";
+
+            return response()->json([
+                'success' => false,
+                'message' => $message,
+                'errors' => ['salary' => [$message]],
+            ], 422);
         }
 
         $row->delete();
@@ -243,6 +292,9 @@ class SalaryController extends Controller
             'employee_name' => $d->employee?->name ?: $d->employee?->user_name,
             'salary_component_id' => $d->salary_component_id,
             'salary_type' => $d->component?->component_name,
+            'head_id' => $d->head_id,
+            'head_name' => $d->head?->name ?: $d->head?->user_name,
+            'cash_txn_id' => $d->cash_txn_id,
             'from_date' => $d->from_date?->toDateString(),
             'to_date' => $d->to_date?->toDateString(),
             'working_days' => (int) $d->working_days,
@@ -315,13 +367,27 @@ class SalaryController extends Controller
 
     // ---- shared -------------------------------------------------------------------
 
-    /** Salary people (is_salary_person, not deleted), for the forms and filters. */
-    private function salaryPeople(): array
+    /**
+     * Salary people (is_salary_person, not deleted), for the forms and
+     * filters. Salary Details also gets each one's heads (Head lists; there
+     * are no separate Cash heads since 2026-12-17): its Head field starts on
+     * the person's first one.
+     */
+    private function salaryPeople(bool $withHeads = false): array
     {
-        return UserDetail::where('is_salary_person', true)
+        $people = UserDetail::where('is_salary_person', true)
             ->where('is_delete', false)
             ->orderBy('name')
-            ->get(['user_id', 'name', 'user_name', 'is_active', 'per_day_salary', 'monthly_basic_salary'])
+            ->get(['user_id', 'name', 'user_name', 'is_active', 'per_day_salary', 'monthly_basic_salary']);
+
+        $heads = $withHeads
+            ? HeadEmployeeMapping::whereIn('employee_id', $people->pluck('user_id'))
+                ->orderBy('id')
+                ->get(['employee_id', 'head_id'])
+                ->groupBy('employee_id')
+            : collect();
+
+        return $people
             ->map(fn ($u) => [
                 'user_id' => $u->user_id,
                 'name' => $u->name ?: $u->user_name,
@@ -329,8 +395,40 @@ class SalaryController extends Controller
                 'is_active' => (bool) $u->is_active,
                 'per_day_salary' => (int) round((float) $u->per_day_salary),
                 'monthly_basic_salary' => $u->monthly_basic_salary,
-            ])
+            ] + ($withHeads ? [
+                'head_ids' => ($heads->get($u->user_id) ?? collect())
+                    ->pluck('head_id')->map(fn ($id) => (int) $id)->values()->all(),
+            ] : []))
             ->all();
+    }
+
+    /** Active HEAD users (by role name), for Salary Details' Head field. */
+    private function heads(): array
+    {
+        return UserDetail::whereIn('role_id', $this->headRoleIds())
+            ->where('is_delete', false)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['user_id', 'name', 'user_name'])
+            ->map(fn ($u) => ['user_id' => $u->user_id, 'name' => $u->name ?: $u->user_name])
+            ->all();
+    }
+
+    private function activeHeadRule(): \Illuminate\Validation\Rules\Exists
+    {
+        $headRoleIds = $this->headRoleIds();
+
+        return Rule::exists('user_details', 'user_id')
+            ->where(fn ($q) => $q->whereIn('role_id', $headRoleIds)->where('is_delete', false)->where('is_active', true));
+    }
+
+    /**
+     * HEAD role ids as strings: user_details.role_id is a varchar and roles.id
+     * a bigint, so PostgreSQL can't compare them in a join or subquery.
+     */
+    private function headRoleIds(): array
+    {
+        return Role::whereRaw('UPPER(role) = ?', ['HEAD'])->pluck('id')->map(fn ($id) => (string) $id)->all();
     }
 
     private function salaryPersonRule(): \Illuminate\Validation\Rules\Exists

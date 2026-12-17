@@ -32,9 +32,9 @@ final class UserFormProfiles
         'employee',          // "Alloy Value", "Is Outside Vendor" (EMPLOYEE)
         'remarks',
         'customer_comments',
-        'heads',             // the heads a user reports to (stock)
+        'heads',             // Head lists: the heads a user reports to (stock and cash)
         'head_users',        // for a head: the users under them (stock)
-        'cash_heads',        // the heads a user reports to (cash)
+        'cash_heads',        // retired 2026-12-17 (RETIRED_SECTIONS): no form shows it
         'items',             // assigned items; totals always read-only
         'balances',          // grand totals and cash / RTGS balance, read-only
         'customer_touches',
@@ -269,10 +269,18 @@ final class UserFormProfiles
      */
     public const ROLE_ONLY_SECTIONS = ['head_users', 'additional_phone', 'employee'];
 
-    /** The full form: every section except the role-only ones. */
+    /**
+     * Sections no form shows any more, and whose input is always dropped:
+     *  - cash_heads (2026-12-17): there are no separate Cash heads; a head's
+     *    users are its Head lists users, on the cash screens too. The
+     *    cash_head_employee_mappings rows stay, unused.
+     */
+    public const RETIRED_SECTIONS = ['cash_heads'];
+
+    /** The full form: every section except the role-only and retired ones. */
     public static function defaultSections(): array
     {
-        return array_values(array_diff(self::SECTIONS, self::ROLE_ONLY_SECTIONS));
+        return array_values(array_diff(self::SECTIONS, self::ROLE_ONLY_SECTIONS, self::RETIRED_SECTIONS));
     }
 
     /** The resolved profile for a role name; DEFAULT when it has none. */
@@ -307,7 +315,10 @@ final class UserFormProfiles
             'default_primary_item' => $profile['default_primary_item'] ?? null,
             'default_flags' => array_values(array_intersect($profile['flags'], $profile['default_flags'] ?? [])),
             'joining_date_defaults_to_today' => (bool) ($profile['joining_date_defaults_to_today'] ?? false),
-            'sections' => array_values(array_intersect(self::SECTIONS, $profile['sections'])),
+            'sections' => array_values(array_diff(
+                array_intersect(self::SECTIONS, $profile['sections']),
+                self::RETIRED_SECTIONS,
+            )),
             'flags' => array_values(array_intersect(self::FLAG_KEYS, $profile['flags'])),
         ];
     }
@@ -341,11 +352,11 @@ final class UserFormProfiles
     public static function disallowedInputs(array $profile): array
     {
         // The full form takes every permission and section except the
-        // role-only ones (ROLE_ONLY_SECTIONS).
+        // role-only and retired ones.
         if ($profile['is_default']) {
             return array_merge(...array_map(
                 fn (string $section) => self::SECTION_INPUTS[$section] ?? [],
-                self::ROLE_ONLY_SECTIONS,
+                [...self::ROLE_ONLY_SECTIONS, ...self::RETIRED_SECTIONS],
             ));
         }
 

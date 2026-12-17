@@ -142,6 +142,7 @@ function typeBadgeClass(label: string): string {
   if (label.includes('GOLD_TO_CASH')) return OUT
   if (label.includes('OUT_CASH_CONVERTER')) return OUT
   if (label.includes('IN_CASH_CONVERTER')) return IN
+  if (label === 'SALARY') return IN
   return 'bg-slate-100 text-slate-600'
 }
 

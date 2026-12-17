@@ -25,6 +25,8 @@ const CASH_TYPE_BADGES: Record<string, CashTypeBadge> = {
   INTERNAL_TRANSFER: { label: 'Internal', class: 'bg-slate-100 text-slate-500' },
   OUT_CASH_CONVERTER: { label: 'Out Cash Converter', class: OUT_BADGE },
   IN_CASH_CONVERTER: { label: 'In Cash Converter', class: IN_BADGE },
+  // A salary period saved on Salary Details (2026-12-17): the person -> the head.
+  SALARY: { label: 'Salary', class: IN_BADGE },
 }
 
 /** A type the table doesn't know shows as itself, in neutral grey. */

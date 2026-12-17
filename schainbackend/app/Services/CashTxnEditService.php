@@ -46,6 +46,10 @@ class CashTxnEditService
     /** Why this entry can't be edited yet, or null when it can. */
     public static function notEditableReason(CashTxnDetail $txn): ?string
     {
+        // A saved salary period's entry (2026-12-17) follows its period, which can't be edited.
+        if ($txn->type === \App\Support\SalaryCashLink::TYPE) {
+            return "This is a salary saved on Salary Details; it can't be edited here.";
+        }
         if (!in_array($txn->type, self::EDITABLE_TYPES, true)) {
             return 'Only Cash In, Cash Out and Cash Auto Entry entries can be edited for now.';
         }

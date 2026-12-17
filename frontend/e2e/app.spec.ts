@@ -313,6 +313,32 @@ test.describe('signed in', () => {
     }
   })
 
+  // Cash Management (2026-12-17): a signed-in head opens on itself as Head;
+  // anyone else starts with no head. Read-only: nothing is recorded.
+  test('Cash Management picks the signed-in head as Head', async ({ page }, testInfo) => {
+    await page.goto('/login')
+    await page.locator('#app_user_name').fill(appCredentials.user)
+    await page.locator('#app_password').fill(appCredentials.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).not.toHaveURL(/\/login/)
+    const isHead = await page.evaluate(() => {
+      const raw = localStorage.getItem('schainserp:auth')
+      return (JSON.parse(raw ?? '{}')?.user?.role_name ?? '').toUpperCase() === 'HEAD'
+    })
+
+    await page.goto('/cash-management')
+    const head = page.locator('#head')
+    await expect(head).toBeVisible()
+    if (isHead) {
+      await expect(head).not.toContainText('Select a head…')
+      // Its users are listed and its history shows, as if the head were picked.
+      await expect(page.getByRole('heading', { name: 'Cash history' })).toBeVisible()
+    } else {
+      await expect(head).toContainText('Select a head…')
+    }
+    await shot(page, testInfo, 'app-cash-management-head')
+  })
+
   // Closing Stock (2026-12-02): everyone's balances, heads only.
   test('Closing Stock opens for a head and stays closed to anyone else', async ({ page }, testInfo) => {
     await page.goto('/login')

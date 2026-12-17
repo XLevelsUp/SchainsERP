@@ -1,6 +1,7 @@
 import { api, type ApiResponse } from './api'
 import { buildMultipartForm } from './multipartForm'
 import type {
+  CashSalarySummary,
   CashTxnDetailRow,
   CashTxnEditPayload,
   CashTxnHistoryPage,
@@ -111,5 +112,14 @@ export const cashTxnDetailsApi = {
   getPrintReceipt: (txnId: number) =>
     api
       .get<ApiResponse<CashTxnPrintReceipt>>(`${RESOURCE}/print-report?id=${txnId}`)
+      .then((r) => r.data),
+
+  // GET /cash-txn-details/salary-summary?user_id= (2026-12-17): Cash
+  // Management's green box for a salary person. Readable by whoever may read
+  // that user's cash records; the balance is null for a viewer who may not
+  // see it.
+  getSalarySummary: (userId: number) =>
+    api
+      .get<ApiResponse<CashSalarySummary>>(`${RESOURCE}/salary-summary?user_id=${encodeURIComponent(String(userId))}`)
       .then((r) => r.data),
 }

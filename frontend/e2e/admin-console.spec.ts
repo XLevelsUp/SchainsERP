@@ -209,6 +209,23 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Cancel' }).click()
   })
 
+  // Read-only: the form is opened and cancelled. PURCHASE has no profile of
+  // its own, so it gets the full form; since 2026-12-17 that has no Cash
+  // heads (a head's users are its Head lists users, on the cash screens too).
+  test('the full form (PURCHASE): Head lists, no Cash heads', async ({ page }, testInfo) => {
+    await signInToAdminConsole(page)
+    await page.getByRole('button', { name: 'New user' }).click()
+    await pick(page, 'user_role', 'PURCHASE')
+
+    await expect(page.getByText('Head lists', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Cash heads', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Add cash head' })).toHaveCount(0)
+    await shot(page, testInfo, 'admin-user-form-purchase')
+
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible()
+  })
+
   // Read-only: the form is opened and cancelled.
   test('the CUSTOMER form: no name or password, PURITY by default, its six switches', async ({ page }, testInfo) => {
     await signInToAdminConsole(page)

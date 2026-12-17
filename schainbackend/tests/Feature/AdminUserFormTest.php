@@ -151,12 +151,14 @@ class AdminUserFormTest extends TestCase
         $employee = $data['by_role_id'][(string) $this->employeeRole->id];
         $this->assertTrue($employee['is_default']);
         // Every section except the role-only ones (HEAD's Head users, SALARY's
-        // Additional phone, EMPLOYEE's alloy / outside vendor): 2026-11-25.
+        // Additional phone, EMPLOYEE's alloy / outside vendor): 2026-11-25;
+        // and Cash heads, which no form has since 2026-12-17.
         $this->assertSame(
-            array_values(array_diff($data['sections'], ['head_users', 'additional_phone', 'employee'])),
+            array_values(array_diff($data['sections'], ['head_users', 'additional_phone', 'employee', 'cash_heads'])),
             $employee['sections'],
         );
         $this->assertNotContains('head_users', $employee['sections']);
+        $this->assertNotContains('cash_heads', $employee['sections']);
         $this->assertContains('heads', $employee['sections']);
         $this->assertSame($data['flags'], $employee['flags']);
     }
@@ -278,9 +280,9 @@ class AdminUserFormTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_editing_heads_and_cash_heads_saves_both_without_duplicates(): void
+    public function test_editing_heads_saves_them_without_duplicates_and_ignores_cash_heads(): void
     {
-        // Ticket: PUT /user-details/{id} used to ignore both lists.
+        // Ticket: PUT /user-details/{id} used to ignore the head list.
         $kept = HeadEmployeeMapping::create(['head_id' => $this->head->user_id, 'employee_id' => $this->employee->user_id, 'added_at' => now()->subMonth()]);
         $keptCash = CashHeadEmployeeMapping::create(['head_id' => $this->head->user_id, 'employee_id' => $this->employee->user_id, 'added_at' => now()->subMonth()]);
         $this->signInToAdminConsoleAs($this->admin);
@@ -289,28 +291,29 @@ class AdminUserFormTest extends TestCase
         $edit = $this->editBase($this->employee) + ['head_mappings' => $both, 'cash_head_mappings' => $both];
 
         $this->putJson($url, $edit, $this->withSpecialPassword())->assertOk();
-        // Sent again unchanged: still one row per head, the existing rows kept.
+        // Sent again unchanged: still one row per head, the existing row kept.
         $this->putJson($url, $edit, $this->withSpecialPassword())->assertOk();
 
-        foreach ([HeadEmployeeMapping::class, CashHeadEmployeeMapping::class] as $model) {
-            $heads = $model::where('employee_id', $this->employee->user_id)->pluck('head_id')->map(fn ($id) => (int) $id)->sort()->values()->all();
-            $this->assertSame([$this->head->user_id, $this->otherHead->user_id], $heads, $model);
-        }
+        $heads = HeadEmployeeMapping::where('employee_id', $this->employee->user_id)->pluck('head_id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+        $this->assertSame([$this->head->user_id, $this->otherHead->user_id], $heads);
         $this->assertTrue(HeadEmployeeMapping::whereKey($kept->getKey())->exists());
-        $this->assertTrue(CashHeadEmployeeMapping::whereKey($keptCash->getKey())->exists());
 
-        // The cash list on its own replaces only the cash heads.
+        // There are no separate Cash heads (2026-12-17): no form has them and
+        // the list is dropped on save, so the old row stays as it was.
+        $this->assertSame([$keptCash->getKey()], CashHeadEmployeeMapping::where('employee_id', $this->employee->user_id)->pluck('id')->all());
+
+        // Sent on its own it changes nothing and asks for no special password.
         $this->putJson($url, $this->editBase($this->employee) + [
-            'cash_head_mappings' => [['head_id' => $this->otherHead->user_id]],
-        ], $this->withSpecialPassword())->assertOk();
-        $this->assertSame([$this->otherHead->user_id], CashHeadEmployeeMapping::where('employee_id', $this->employee->user_id)->pluck('head_id')->map(fn ($id) => (int) $id)->all());
+            'cash_head_mappings' => [['head_id' => $this->otherHead->user_id], ['head_id' => $this->otherHead->user_id]],
+        ])->assertOk();
+        $this->assertSame([$keptCash->getKey()], CashHeadEmployeeMapping::where('employee_id', $this->employee->user_id)->pluck('id')->all());
         $this->assertSame(2, HeadEmployeeMapping::where('employee_id', $this->employee->user_id)->count());
 
         // A head repeated in one request is a 422, not a duplicate row.
         $this->putJson($url, $this->editBase($this->employee) + [
-            'cash_head_mappings' => [['head_id' => $this->head->user_id], ['head_id' => $this->head->user_id]],
+            'head_mappings' => [['head_id' => $this->head->user_id], ['head_id' => $this->head->user_id]],
         ], $this->withSpecialPassword())->assertStatus(422);
-        $this->assertSame(1, CashHeadEmployeeMapping::where('employee_id', $this->employee->user_id)->count());
+        $this->assertSame(2, HeadEmployeeMapping::where('employee_id', $this->employee->user_id)->count());
     }
 
     public function test_saving_a_user_updates_item_rows_in_place_and_keeps_live_balances(): void

@@ -127,8 +127,8 @@ function makeEmptyForm(): Omit<PurchaseGoldFormValues, 'purity' | 'total_cash'> 
 const form = reactive(makeEmptyForm())
 
 // Head and Customer (2026-12-11): Head offers HEAD users only; once one is
-// chosen, Customer offers only its assigned users (their Cash heads include
-// it), never the head itself. A customer no longer offered is cleared.
+// chosen, Customer offers only its assigned users (their Head lists include
+// it, 2026-12-17), never the head itself. A customer no longer offered is cleared.
 const { heads, choices: customerChoices, refresh: refreshCustomers } = useHeadAssignedUsers({
   allUsers: users,
   headId: () => form.head_id,

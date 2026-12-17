@@ -1,6 +1,14 @@
 import { arrangeFields } from './columnPrefs'
 import { formatDateOnly } from './date'
-import type { DataTableColumn, SalaryComponent, SalaryDetail, SalaryGiven } from '@/types'
+import type {
+  CashSalarySummary,
+  DataTableColumn,
+  SalaryComponent,
+  SalaryDetail,
+  SalaryGiven,
+  SalaryHead,
+  SalaryPerson,
+} from '@/types'
 
 /*
 |--------------------------------------------------------------------------
@@ -80,6 +88,48 @@ export function formatRupees(value: string | number | null | undefined): string 
   if (value === null || value === undefined || value === '') return '—'
   const n = Number(value)
   return Number.isFinite(n) ? rupeeFormat.format(n) : String(value)
+}
+
+// ---- Salary Details -> Cash Management (2026-12-17) ------------------------------------
+
+/** The form's Head to start on: the person's first head (Head lists) that is offered, else none. */
+export function defaultSalaryHead(person: SalaryPerson | null | undefined, heads: SalaryHead[]): number | null {
+  const offered = new Set(heads.map((h) => h.user_id))
+  return person?.head_ids?.find((id) => offered.has(id)) ?? null
+}
+
+const rupee2Format = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+/** "Bal(-) 1,87,935.00" while we owe them, "Bal(+) …" when they hold cash, "Bal 0.00" when settled. */
+export function cashBalanceLabel(balance: string | number): string {
+  const n = Number(balance)
+  if (!Number.isFinite(n)) return `Bal ${balance}`
+  const amount = rupee2Format.format(Math.abs(n))
+  if (n < 0) return `Bal(-) ${amount}`
+  if (n > 0) return `Bal(+) ${amount}`
+  return `Bal ${amount}`
+}
+
+export interface SalaryBoxText {
+  period: string
+  total: string
+  // Null when the viewer may not see the person's balance.
+  balance: string | null
+}
+
+/**
+ * Cash Management's green box (the legacy screen): "01-Dec-2026 to
+ * 17-Dec-2026", "Salary = 1,87,944.00", "(RABI => Bal(-) 1,87,935.00)".
+ * Null when there is nothing to show: not a salary person, or no period saved yet.
+ */
+export function salaryBoxText(summary: CashSalarySummary | null | undefined): SalaryBoxText | null {
+  if (!summary?.is_salary_person || !summary.period) return null
+  const p = summary.period
+  return {
+    period: `${formatDateOnly(p.from_date)} to ${formatDateOnly(p.to_date)}`,
+    total: `Salary = ${rupee2Format.format(Number(p.total_salary))}`,
+    balance: summary.cash_balance === null ? null : `${summary.name} => ${cashBalanceLabel(summary.cash_balance)}`,
+  }
 }
 
 /** The legacy Total Salary cell: "30 × 951 = 28,530". */
@@ -200,6 +250,8 @@ export const SALARY_COMPONENT_COLUMNS: DataTableColumn<SalaryComponent>[] = [
 export const SALARY_DETAIL_COLUMNS: DataTableColumn<SalaryDetail>[] = [
   { key: 'employee_name', label: 'Employee Name', locked: true },
   { key: 'salary_type', label: 'Salary Type' },
+  // 2026-12-17: the head the period's cash entry goes to (blank on older periods).
+  { key: 'head_name', label: 'Head' },
   { key: 'from_date', label: 'From Date' },
   { key: 'to_date', label: 'To Date' },
   { key: 'working_days', label: 'No Of Working Days', align: 'right' },
@@ -254,6 +306,7 @@ export function detailsCsv(rows: SalaryDetail[], keys?: string[] | null): string
     [
       { col: 'employee_name', header: 'Employee Name', value: (d) => d.employee_name ?? '' },
       { col: 'salary_type', header: 'Salary Type', value: (d) => d.salary_type ?? '' },
+      { col: 'head_name', header: 'Head', value: (d) => d.head_name ?? '' },
       { col: 'from_date', header: 'From Date', value: (d) => formatDateOnly(d.from_date) },
       { col: 'to_date', header: 'To Date', value: (d) => formatDateOnly(d.to_date) },
       { col: 'working_days', header: 'No Of Working Days', value: (d) => String(d.working_days) },

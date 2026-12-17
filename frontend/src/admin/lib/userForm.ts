@@ -218,6 +218,11 @@ export const ALL_USER_FORM_SECTIONS: UserFormSection[] = [
 // as UserFormProfiles::ROLE_ONLY_SECTIONS.
 export const ROLE_ONLY_SECTIONS: UserFormSection[] = ['head_users', 'additional_phone', 'employee']
 
+// Sections no form shows any more (UserFormProfiles::RETIRED_SECTIONS):
+// Cash heads, since 2026-12-17 (a head's users are its Head lists users, on
+// the cash screens too).
+export const RETIRED_SECTIONS: UserFormSection[] = ['cash_heads']
+
 // For when the profiles couldn't be loaded: the full form, which is what a
 // role without its own profile gets anyway. The backend still enforces the
 // real profile on save.
@@ -231,7 +236,7 @@ export const FULL_USER_FORM_PROFILE: UserFormProfile = {
   default_primary_item: null,
   default_flags: [],
   joining_date_defaults_to_today: false,
-  sections: ALL_USER_FORM_SECTIONS.filter((s) => !ROLE_ONLY_SECTIONS.includes(s)),
+  sections: ALL_USER_FORM_SECTIONS.filter((s) => !ROLE_ONLY_SECTIONS.includes(s) && !RETIRED_SECTIONS.includes(s)),
   flags: USER_FEATURE_FLAG_KEYS,
 }
 

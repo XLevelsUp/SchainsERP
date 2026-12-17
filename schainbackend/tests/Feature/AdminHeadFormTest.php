@@ -191,18 +191,15 @@ class AdminHeadFormTest extends TestCase
         $this->assertSame([$this->employee->user_id], $linked());
     }
 
-    public function test_only_head_users_can_be_chosen_as_heads_or_cash_heads(): void
+    public function test_only_head_users_can_be_chosen_as_heads(): void
     {
-        // An EMPLOYEE (full form) so both lists reach validation.
         $this->signInToAdminConsoleAs($this->admin);
         $url = '/api/v1/admin/user-details/' . $this->employee->user_id;
         $base = $this->editBase($this->employee);
 
-        foreach (['head_mappings', 'cash_head_mappings'] as $list) {
-            $errors = $this->putJson($url, $base + [$list => [['head_id' => $this->customer->user_id]]], $this->withSpecialPassword())
-                ->assertStatus(422)->json('errors');
-            $this->assertSame(['Only HEAD users can be chosen as heads.'], $errors["{$list}.0.head_id"]);
-        }
+        $errors = $this->putJson($url, $base + ['head_mappings' => [['head_id' => $this->customer->user_id]]], $this->withSpecialPassword())
+            ->assertStatus(422)->json('errors');
+        $this->assertSame(['Only HEAD users can be chosen as heads.'], $errors['head_mappings.0.head_id']);
         $this->assertFalse(HeadEmployeeMapping::where('employee_id', $this->employee->user_id)->exists());
 
         $this->putJson($url, $base + ['head_mappings' => [['head_id' => $this->otherHead->user_id]]], $this->withSpecialPassword())

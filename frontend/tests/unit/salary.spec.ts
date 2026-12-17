@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { cashTypeBadge } from '@/lib/cashTxnTypes'
 import {
   calendarDays,
+  cashBalanceLabel,
   componentsCsv,
   defaultComponentFilters,
   defaultDetailFilters,
   defaultGivenFilters,
+  defaultSalaryHead,
   detailsCsv,
   filterComponents,
   filterDetails,
@@ -13,12 +16,13 @@ import {
   givenCsv,
   leaveableDays,
   perDayFromBasic,
+  salaryBoxText,
   salaryPreview,
   sourceLabel,
   sumRupees,
   totalFormula,
 } from '@/lib/salary'
-import type { SalaryComponent, SalaryDetail, SalaryGiven } from '@/types'
+import type { CashSalarySummary, SalaryComponent, SalaryDetail, SalaryGiven, SalaryPerson } from '@/types'
 
 // Salary (agreed 2026-12-10): the same rules as App\Support\SalaryRules.
 
@@ -103,6 +107,9 @@ const detail = (over: Partial<SalaryDetail>): SalaryDetail => ({
   employee_name: 'SUDHA',
   salary_component_id: 4,
   salary_type: 'BASIC SALARY',
+  head_id: 2,
+  head_name: 'HEAD_A',
+  cash_txn_id: 55,
   from_date: '2026-11-01',
   to_date: '2026-11-30',
   working_days: 30,
@@ -167,5 +174,76 @@ describe('CSV', () => {
     expect(lines(componentsCsv([component({})]))).toEqual(['Component Name,Percentage,Is Active', 'BONUS,10,Active'])
     expect(lines(detailsCsv([detail({})], ['total_salary', 'employee_name']))).toEqual(['Total Salary,Employee Name', '28050,SUDHA'])
     expect(lines(givenCsv([given({ remarks: 'SAL, NOV' })]))[1]).toBe('SUDHA,09-Dec-2026,27500,"SAL, NOV",Entered here')
+  })
+
+  it('has a Head column after Salary Type, blank on periods saved before the cash link', () => {
+    const lines = (csv: string) => csv.replace(/^﻿/, '').split('\r\n')
+    const [header, row, legacy] = lines(detailsCsv([detail({}), detail({ head_id: null, head_name: null, cash_txn_id: null })]))
+    expect(header).toBe('Employee Name,Salary Type,Head,From Date,To Date,No Of Working Days,No Of Leave Days,Per Day Salary,Total Salary')
+    expect(row).toBe('SUDHA,BASIC SALARY,HEAD_A,01-Nov-2026,30-Nov-2026,30,0,935,28050')
+    expect(legacy).toBe('SUDHA,BASIC SALARY,,01-Nov-2026,30-Nov-2026,30,0,935,28050')
+  })
+})
+
+// Salary Details -> Cash Management (agreed 2026-12-17).
+describe('cash link', () => {
+  const person = (over: Partial<SalaryPerson>): SalaryPerson => ({
+    user_id: 10,
+    name: 'SUDHA',
+    user_name: 'sudha',
+    is_active: true,
+    per_day_salary: 935,
+    monthly_basic_salary: null,
+    ...over,
+  })
+  const heads = [
+    { user_id: 2, name: 'HEAD_A' },
+    { user_id: 3, name: 'HEAD_B' },
+  ]
+
+  it("starts the form's Head on the person's first head that is offered", () => {
+    expect(defaultSalaryHead(person({ head_ids: [3, 2] }), heads)).toBe(3)
+    // An inactive head isn't offered: the next one is used.
+    expect(defaultSalaryHead(person({ head_ids: [9, 2] }), heads)).toBe(2)
+    expect(defaultSalaryHead(person({ head_ids: [9] }), heads)).toBeNull()
+    expect(defaultSalaryHead(person({ head_ids: [] }), heads)).toBeNull()
+    expect(defaultSalaryHead(person({}), heads)).toBeNull()
+    expect(defaultSalaryHead(null, heads)).toBeNull()
+  })
+
+  it('labels the balance as the legacy box does: Bal(-) while we owe them', () => {
+    expect(cashBalanceLabel('-187935.00')).toBe('Bal(-) 1,87,935.00')
+    expect(cashBalanceLabel(5000)).toBe('Bal(+) 5,000.00')
+    expect(cashBalanceLabel('0.00')).toBe('Bal 0.00')
+    expect(cashBalanceLabel('-0.5')).toBe('Bal(-) 0.50')
+  })
+
+  const summary = (over: Partial<CashSalarySummary>): CashSalarySummary => ({
+    user_id: 10,
+    name: 'RABI SAMANTA',
+    is_salary_person: true,
+    cash_balance: '-187935.00',
+    period: { from_date: '2026-12-01', to_date: '2026-12-17', total_salary: '187944.00', salary_types: ['BASIC SALARY'] },
+    ...over,
+  })
+
+  it('writes the green box lines', () => {
+    expect(salaryBoxText(summary({}))).toEqual({
+      period: '01-Dec-2026 to 17-Dec-2026',
+      total: 'Salary = 1,87,944.00',
+      balance: 'RABI SAMANTA => Bal(-) 1,87,935.00',
+    })
+    // A viewer who may not see the balance gets the period only.
+    expect(salaryBoxText(summary({ cash_balance: null }))?.balance).toBeNull()
+  })
+
+  it('shows no box without a saved period, for someone who is not a salary person, or before loading', () => {
+    expect(salaryBoxText(summary({ period: null }))).toBeNull()
+    expect(salaryBoxText(summary({ is_salary_person: false }))).toBeNull()
+    expect(salaryBoxText(null)).toBeNull()
+  })
+
+  it('tags the salary cash entry as an In entry', () => {
+    expect(cashTypeBadge('SALARY')).toEqual({ label: 'Salary', class: cashTypeBadge('INCOME').class })
   })
 })

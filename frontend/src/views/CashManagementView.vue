@@ -21,9 +21,12 @@ import { rolesApi } from '@/lib/rolesApi'
 import { bankDetailsApi } from '@/lib/bankDetailsApi'
 import { itemsApi } from '@/lib/itemsApi'
 import { userOptionLabel } from '@/lib/userLabel'
-import { keepIfOffered, onlyHeads, withoutUser } from '@/lib/headUsers'
+import { keepIfOffered, onlyHeads, signedInHead, withoutUser } from '@/lib/headUsers'
+import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/lib/api'
-import type { BankDetail, Item, Role, UserDetailListItem } from '@/types'
+import { cashTxnDetailsApi } from '@/lib/cashTxnDetailsApi'
+import { salaryBoxText } from '@/lib/salary'
+import type { BankDetail, CashSalarySummary, Item, Role, UserDetailListItem } from '@/types'
 
 /*
 |--------------------------------------------------------------------------
@@ -57,11 +60,18 @@ import type { BankDetail, Item, Role, UserDetailListItem } from '@/types'
 |
 | Head picker (2026-12-11): HEAD users only, by role NAME (onlyHeads), so
 | role_id numbering doesn't matter. Once a head is chosen the User picker
-| offers only its assigned users: the users whose Cash heads include it
-| (?head_id=, module=cash), without the head itself; a picked user who isn't
+| offers only its assigned users: the users whose Head lists include it
+| (?head_id=, module=cash; no separate Cash heads since 2026-12-17), without
+| the head itself; a picked user who isn't
 | one of them is cleared. The "Roles" dropdown still narrows that list.
+|
+| A signed-in head opens on itself (2026-12-17): its own Head is picked and
+| its users listed, as if chosen; it can pick another head. Anyone else
+| starts with no head, as before.
 |--------------------------------------------------------------------------
 */
+
+const auth = useAuthStore()
 
 const loadError = ref('')
 const isLoading = ref(false)
@@ -104,6 +114,8 @@ async function loadBaseData() {
   } finally {
     isLoading.value = false
   }
+  const mine = signedInHead(onlyHeads(allUsers.value), auth.user?.user_id, auth.isHead)
+  if (headId.value === null && mine !== null) await onHeadChange(mine)
 }
 
 onMounted(loadBaseData)
@@ -117,7 +129,7 @@ async function reloadHeads() {
 async function reloadRoles() {
   roles.value = await rolesApi.list()
 }
-// The User picker's list: the chosen head's assigned users (Cash heads),
+// The User picker's list: the chosen head's assigned users (Head lists),
 // narrowed by the Roles dropdown; before a head is chosen, the usual list.
 async function fetchUserChoices(role: string): Promise<UserDetailListItem[]> {
   const rows = await userDetailsApi.list(role || undefined, 'cash', { headId: headId.value })
@@ -206,6 +218,40 @@ async function refreshUserBalance() {
 watch(headId, refreshHeadBalance)
 watch(userId, refreshUserBalance)
 
+/*
+|--------------------------------------------------------------------------
+| Salary green box (2026-12-17, the legacy screen)
+|--------------------------------------------------------------------------
+| When the picked user is a salary person: their latest salary period saved
+| on Salary Details (console) and its total, and their cash balance,
+| "Bal(-)" while the company still owes them. Saving a period puts it in
+| the head's In history (type SALARY) and takes the total off the person's
+| cash; a Pay to them brings it back. Nothing shows before a period is saved.
+*/
+
+const salarySummary = ref<CashSalarySummary | null>(null)
+const salaryBox = computed(() => salaryBoxText(salarySummary.value))
+let salaryRequest = 0
+
+async function refreshSalarySummary() {
+  const request = ++salaryRequest
+  const user = selectedUser.value
+  if (!user?.is_salary_person) {
+    salarySummary.value = null
+    return
+  }
+  try {
+    const summary = await cashTxnDetailsApi.getSalarySummary(user.id)
+    // A later pick wins over a slow answer for an earlier one.
+    if (request === salaryRequest) salarySummary.value = summary
+  } catch {
+    // The box is a convenience; the page works without it.
+    if (request === salaryRequest) salarySummary.value = null
+  }
+}
+
+watch(selectedUser, refreshSalarySummary)
+
 async function onHeadChange(id: number | null) {
   headId.value = id
   try {
@@ -256,7 +302,7 @@ const historyRefreshKey = ref(0)
 async function handleSaved() {
   activeModal.value = null
   historyRefreshKey.value += 1
-  await Promise.all([refreshHeadBalance(), refreshUserBalance()])
+  await Promise.all([refreshHeadBalance(), refreshUserBalance(), refreshSalarySummary()])
 }
 
 // Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
@@ -348,6 +394,17 @@ useCompactPage()
               </dd>
             </div>
           </dl>
+          <!-- A salary person's latest saved salary and what's still owed (2026-12-17). -->
+          <div
+            v-if="selectedUser && salaryBox"
+            class="inline-block rounded-md bg-emerald-700 px-3 py-2 text-center text-sm leading-snug text-white"
+            data-testid="cm-salary-box"
+            role="status"
+          >
+            <p class="font-figure tabular-nums">{{ salaryBox.period }}</p>
+            <p class="font-figure font-semibold tabular-nums">{{ salaryBox.total }}</p>
+            <p v-if="salaryBox.balance" class="font-figure tabular-nums">({{ salaryBox.balance }})</p>
+          </div>
         </div>
       </div>
     </BaseCard>

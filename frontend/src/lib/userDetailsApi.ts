@@ -195,11 +195,11 @@ export function createUserDetailsApi(api: ApiClient) {
     // Pass ?module= to pick which extra fields come back: 'stock' adds
     // gm/purity, 'cash' adds hand_cash/rtgs_cash — see UserDetailListItem.
     // mappedOnly: only the signed-in user and the users mapped to them
-    // (head_employee_mappings, or the cash ones for module=cash), whatever
-    // their role — the Stock screen's user pickers.
-    // headId (2026-12-11): that head and its assigned users (Cash heads for
-    // module=cash, else Head lists), also with a type — what a user dropdown
-    // offers once a head is chosen.
+    // (head_employee_mappings), whatever their role — the Stock screen's
+    // user pickers.
+    // headId (2026-12-11): that head and its assigned users (its Head lists
+    // users, for module=cash too since 2026-12-17), also with a type — what a
+    // user dropdown offers once a head is chosen.
     list: (
       type?: string,
       module?: 'stock' | 'cash',
@@ -235,8 +235,9 @@ export function createUserDetailsApi(api: ApiClient) {
     // method override still routes it to update().
     //
     // includeItemMappings: false leaves item_mappings out entirely.
-    // includeHeadMappings: true sends the head lists — stock and cash heads,
-    // and for a head the users under them — even empty, so update() replaces
+    // includeHeadMappings: true sends the head lists — Head lists (and the
+    // old cash heads, which the server drops since 2026-12-17), and for a
+    // head the users under them — even empty, so update() replaces
     // them. Only when they changed: sending them
     // needs the special password (RequireSpecialPassword), so the caller
     // passes a client that carries it.

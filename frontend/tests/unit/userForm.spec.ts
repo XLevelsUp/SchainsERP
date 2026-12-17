@@ -81,6 +81,8 @@ describe('the CUSTOMER profile', () => {
     expect(FULL_USER_FORM_PROFILE.sections).not.toContain('additional_phone')
     expect(FULL_USER_FORM_PROFILE.sections).not.toContain('employee')
     expect(FULL_USER_FORM_PROFILE.sections).toContain('heads')
+    // No form has Cash heads since 2026-12-17: Head lists serve the cash screens too.
+    expect(FULL_USER_FORM_PROFILE.sections).not.toContain('cash_heads')
   })
 })
 

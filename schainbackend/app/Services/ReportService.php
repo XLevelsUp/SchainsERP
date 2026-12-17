@@ -1235,7 +1235,10 @@ class ReportService
     {
         $query = \App\Models\CashTxnDetail::with(['givenByUser', 'givenToUser', 'category', 'bank'])
             ->whereDate('created_at', '>=', $fromDate)
-            ->whereDate('created_at', '<=', $toDate);
+            ->whereDate('created_at', '<=', $toDate)
+            // A saved salary period (2026-12-17) moves no money, so it is
+            // neither a Receive nor a Pay here or on the Dashboard.
+            ->where('type', '!=', \App\Support\SalaryCashLink::TYPE);
 
         // Stock Type on cash: IN = the Receive group, OUT = the Pay group.
         if (($filters['type'] ?? null) === 'IN') {

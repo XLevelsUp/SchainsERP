@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { keepIfOffered, onlyHeads, withoutUser } from '@/lib/headUsers'
+import { keepIfOffered, onlyHeads, signedInHead, withoutUser } from '@/lib/headUsers'
 import { useHeadAssignedUsers } from '@/lib/useHeadAssignedUsers'
 import type { UserDetailListItem } from '@/types'
 
@@ -20,6 +20,18 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 describe('head user helpers', () => {
   it('offers only HEAD users as heads, by role name', () => {
     expect(onlyHeads([...everyone, user(5, 'head')]).map((u) => u.id)).toEqual([1, 2, 5])
+  })
+
+  it('opens a cash screen on the signed-in head, and on no head for anyone else (2026-12-17)', () => {
+    const heads = onlyHeads(everyone)
+    expect(signedInHead(heads, 1, true)).toBe(1)
+    expect(signedInHead(heads, 2, true)).toBe(2)
+    // A head the dropdown doesn't offer (switched off, not in the list) isn't forced in.
+    expect(signedInHead(heads, 9, true)).toBeNull()
+    // Not a head: no default, even when the id is in the list.
+    expect(signedInHead(heads, 1, false)).toBeNull()
+    expect(signedInHead(heads, null, true)).toBeNull()
+    expect(signedInHead(heads, undefined, true)).toBeNull()
   })
 
   it('drops the chosen head and clears a pick no longer offered', () => {

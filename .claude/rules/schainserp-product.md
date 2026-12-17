@@ -92,10 +92,15 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
   * **Salary Details:** one pay period per row: Employee (active salary people), Salary Type (an active component), From / To Date, leave days (**typed as a count**), Per Day Salary, Total shown as "28 × 951 = 26,628". Print (slip), View, Delete.
     * Rules (`SalaryRules`, mirrored in `lib/salary.ts`): **per day = monthly basic ÷ 30.5, rounded half up**; **Sundays are always paid**, so leave can't exceed the period's non-Sunday days; working days = calendar days − leave; total = working days × per day. Periods up to 366 days. The same employee can't have two overlapping periods of the same type.
     * The per day is prefilled from the person's `per_day_salary` and can be changed for that period; the server works out working days and the total itself.
+    * **Into Cash Management** (agreed 2026-12-17): the form also takes a **Head** (required, active HEAD users; starts on the person's first Head lists head), shown as a Head column. Saving writes one cash entry in the same transaction (`SalaryCashLink`): type **`SALARY`**, Given By = the salary person, Given To = that head, amount = the total, cash on hand, dated when saved, remarks "BASIC SALARY 01-Dec-2026 to 17-Dec-2026 (16 × 500)", `added_by` 0 (console; who saved it is on the period and in the system log, `SALARY_GENERATED`). Linked by `salary_details.head_id` / `cash_txn_id`.
+      * **Only the salary person's cash moves** (agreed): down by the total, so a negative balance is what the company still owes them. The head's cash moves only when the salary is paid (a Cash Out, below), so paying it in full brings the person back to 0.
+      * It shows in the head's **In history** (a green "Salary" tag) and in the Cash Transactions Report. It can't be edited in Cash Management, and **a period with its cash entry can't be deleted** (agreed; its Delete is hidden, the API answers 422). Periods saved before 2026-12-17 have neither and can still be deleted. Nothing corrects a wrong linked period yet (open point).
+      * It isn't money moving, so **One Day Action and the Dashboard leave `SALARY` out** (`ReportService::oneDayCashQuery`); Closing Stock's Role Wise Cash includes the salary people's negative balances.
+    * **The green box** (the legacy screen, agreed 2026-12-17): in the app's Cash Management, picking a salary person (`is_salary_person`) shows a green box under Users: their **latest saved period** (latest To Date; every salary type for those same dates added up) and its total, plus "(NAME => Bal(-) 1,87,935.00)", their cash balance. Nothing shows before a period is saved. `GET /cash-txn-details/salary-summary?user_id=` (heads and act-as-head users, else only yourself; the balance only for those who may see it), `salaryBoxText` in `lib/salary.ts`.
   * **Salary Given Details:** what each salary person was paid: Employee, Date, Amount, Remarks, Source. View only (no edit or delete, as the legacy screen). **New payment** records a payment with no cash movement (MANUAL).
-    * **Cash link (automatic):** a cash EXPENSE entry (Cash Out) or a Stocks cash out to a salary person adds a CASH row (`SalaryGivenSync::recordCashPayment`, linked by `cash_txn_id`); editing that cash entry updates its amount, date and remarks (`cashEntryEdited`). No other cash entry is recorded.
+    * **Cash link (automatic):** a cash EXPENSE entry (Cash Out) or a Stocks cash out to a salary person adds a CASH row (`SalaryGivenSync::recordCashPayment`, linked by `cash_txn_id`); editing that cash entry updates its amount, date and remarks (`cashEntryEdited`). No other cash entry is recorded (a saved period's `SALARY` entry isn't a payment). Such a Pay is the "out from our company to them" of the salary link (2026-12-17): it shows in the head's Out history.
   * **Monthly basic salary** (`user_details.monthly_basic_salary`, whole rupees, SALARY profile): on the user form; when set, Per day salary follows it (÷ 30.5, rounded) and can't be typed. Masked like the per-day salary.
-  * Closing Stock's Per Day Salary ⓘ opens Salary Details in the console (the app keeps a grey icon: salary is console-only).
+  * Closing Stock's Per Day Salary ⓘ opens Salary Details in the console (the app keeps a grey icon: salary pages are console-only; the app sees salaries only through Cash Management's `SALARY` entries and green box, 2026-12-17).
 
 ## Stock In entries are in every listing (agreed 2026-12-10)
 
@@ -113,9 +118,10 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 ## A chosen head narrows the user dropdowns (agreed 2026-12-11)
 
 * Wherever a Head dropdown sits next to user dropdowns, choosing a head leaves the user dropdowns with **only that head's assigned users**. A pick no longer offered is cleared; with no head chosen they list as before.
-  * **App cash screens** (Cash Management, Cash to Gold, Gold to Cash, Purchase Gold, Sale Gold): assigned = the user's **Cash heads**; the head itself is **not** offered. Their **Head dropdown lists HEAD users only** (by role name).
+  * **App cash screens** (Cash Management, Cash to Gold, Gold to Cash, Purchase Gold, Sale Gold): assigned = the user's **Head lists** (2026-12-17; it was the separate Cash heads, which no form could set for SALARY, CUSTOMER or EMPLOYEE, so e.g. sal1 never showed); the head itself is **not** offered. Their **Head dropdown lists HEAD users only** (by role name).
+    * **Cash Management opens on the signed-in head** (2026-12-17): a HEAD user's own Head is picked on opening, as if chosen (its balance, its users, its history), and can be changed. Anyone else starts with no head. `signedInHead` in `lib/headUsers.ts`. The other cash screens don't do this yet.
   * **Console report filters** (One Day Action's User / Given By / Given To; Consolidated and Items OB CB's Party): assigned = the user's **Head lists**; the head itself **is** offered.
-* `GET /user-details?head_id=` (and `/admin/…`) returns the head and its assigned users (`module=cash`: Cash heads, otherwise Head lists). A role filter (`type=`) stays within them too; before 2026-12-11 it listed every user of the role.
+* `GET /user-details?head_id=` (and `/admin/…`) returns the head and its assigned users: its **Head lists** users, for `module=cash` too (2026-12-17). A role filter (`type=`) stays within them too; before 2026-12-11 it listed every user of the role.
 * Frontend: `lib/headUsers.ts`, `lib/useHeadAssignedUsers.ts`, `userDetailsApi.list(…, { headId })`, a report source's `loadUsersOfHead`. A new screen with a head and a user dropdown does the same.
 * Not affected: the Stocks page (no head dropdown; its pickers are the signed-in user's mapped users), Item Change / Item Conversion History (no user dropdown), and the user form's Head lists and Head Employee Mappings (where users are assigned).
 
@@ -221,6 +227,7 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 * The console draws the form from `GET /api/v1/admin/user-form-profiles`.
 * `ApplyUserFormProfile` enforces the profile on save.
 * A role without a profile gets the full form: every section except the role-only ones (`ROLE_ONLY_SECTIONS`: HEAD's Head users, SALARY's Additional phone, EMPLOYEE's Alloy value / Is outside vendor). Their input is dropped on save too (fixed 2026-11-25).
+* **No Cash heads** (agreed 2026-12-17, "there must be no cash head separately"): a user's heads are its **Head lists**, for stock and cash alike. No form shows Cash heads (`RETIRED_SECTIONS`) and `cash_head_mappings` is dropped on save for every role. The `cash_head_employee_mappings` table, its rows (5 test rows, each also in Head lists) and the console's `/admin/cash-head-employee-mappings` routes are kept but nothing reads them.
 * **Profiles so far: ADMIN (not assignable, see above), HEAD, CUSTOMER, SALARY and EMPLOYEE.** Add one entry per role as the user specifies it. PURCHASE and the other roles still get the full form.
 * A profile can also set `signs_in: false` (no Name or Password on the form; the name follows the user name and a random password is set), `default_category` and `default_primary_item` (what a new user starts with), `default_flags` (permissions a new user starts with on) and `joining_date_defaults_to_today`. On create, the defaults follow a role change (`applyRoleDefaults` in `admin/lib/userForm.ts`).
   * CUSTOMER: no sign-in, PURITY, GOLD. Customers are records for tracking, not accounts. Its switches include Customer FITEM's two (2026-12-10).
@@ -235,7 +242,7 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
   * New user: the entries wait on the form and go with the create request as `opening_balances`, in the same transaction.
   * Always the special password. Every change is recorded in `opening_balance_updates` (`OpeningBalanceService`, bcmath, row locks) and the admin audit log.
 * Phones: `phone_no` is required and `additional_phone_no` optional (SALARY only so far). Both are exactly 10 digits, and no number may belong to two users in either column.
-* Only HEAD users can be chosen as heads (Head lists, Cash heads) or listed as a head's Head users. A head's Head users are its links to other heads only.
+* Only HEAD users can be chosen as heads (Head lists) or listed as a head's Head users. A head's Head users are its links to other heads only.
 
 ## Permissions drive what each user sees
 
@@ -248,7 +255,7 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 
 The admin's second password is required for:
 
-* assigning or changing heads (head lists, cash heads, head users);
+* assigning or changing heads (head lists, head users);
 * opening balance updates (below);
 * every delete in the console (users, items, customer touch, phone book contacts, cash head mappings; 2026-12-08). The app's deletes ask for the login password instead (below "Every delete asks for a password");
 * showing the masked per-day salaries on the Users page (2026-12-08);

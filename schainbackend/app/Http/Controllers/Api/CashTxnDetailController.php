@@ -131,7 +131,8 @@ class CashTxnDetailController extends Controller
                     'category:category_id,category_name', 
                     'bank:bank_id,account_name'
                 ])
-                    ->whereIn('type', ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'AUTO_ENTRY', 'IN_CASH_CONVERTER']);
+                    // SALARY: a saved salary period, the salary person -> the head (2026-12-17).
+                    ->whereIn('type', ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'AUTO_ENTRY', 'IN_CASH_CONVERTER', \App\Support\SalaryCashLink::TYPE]);
 
                 if ($headId) {
                     $query->where(function($q) use ($headId, $cashUserId) {
@@ -172,6 +173,38 @@ class CashTxnDetailController extends Controller
                 'message' => 'Failed to retrieve IN history',
             ], 500);
         }
+    }
+
+    /**
+     * ============================================================
+     * GET SALARY SUMMARY (Cash Management's green box, 2026-12-17)
+     * ============================================================
+     * The picked salary person's latest saved salary period (dates, total,
+     * salary types) and their cash balance (null for a viewer who may not
+     * see it). Readable by whoever may read that user's cash records.
+     */
+    public function getSalarySummary(Request $request): JsonResponse
+    {
+        $request->validate([
+            'user_id' => 'required|integer',
+        ]);
+
+        if ($denied = $this->forbidOtherUsersRecords($request, ['user_id'])) {
+            return $denied;
+        }
+
+        $user = UserDetail::where('user_id', (int) $request->query('user_id'))
+            ->where('is_delete', false)
+            ->first();
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'User not found'], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Salary summary retrieved successfully',
+            'data' => \App\Support\SalaryCashLink::summary($user),
+        ], 200);
     }
 
     /**

@@ -10,7 +10,8 @@
 // Gold's alternate Type) were added in backend commit 0a94a6cc.
 // INTERNAL_TRANSFER stays in the union for older rows, but no service
 // writes it and neither filter includes it (matches the hidden INTERNAL
-// button).
+// button). SALARY (2026-12-17, in-history): a salary period saved on Salary
+// Details, the salary person -> the head; only the person's balance moved.
 export type CashTxnHistoryType =
   | 'EXPENSE'
   | 'INCOME'
@@ -22,6 +23,7 @@ export type CashTxnHistoryType =
   | 'INTERNAL_TRANSFER'
   | 'OUT_CASH_CONVERTER'
   | 'IN_CASH_CONVERTER'
+  | 'SALARY'
 
 // Partial user projection returned by CashTxnHistoryResource — not the full
 // UserDetail record (no balances, roles, etc.).

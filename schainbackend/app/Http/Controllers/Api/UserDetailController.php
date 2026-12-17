@@ -298,11 +298,10 @@ class UserDetailController extends Controller
                 $isHead = $actingUser && strtoupper((string) optional($actingUser->role)->role) === 'HEAD';
 
                 if ($isHead || $request->has('head_id') || $mappedOnly) {
-                    if (strtolower($module) === 'cash') {
-                        $mappedIds = CashHeadEmployeeMapping::where('head_id', $headId)->pluck('employee_id')->toArray();
-                    } else {
-                        $mappedIds = HeadEmployeeMapping::where('head_id', $headId)->pluck('employee_id')->toArray();
-                    }
+                    // A head's users are its Head lists users, for the cash
+                    // screens too (2026-12-17: there are no separate Cash
+                    // heads; cash_head_employee_mappings is no longer read).
+                    $mappedIds = HeadEmployeeMapping::where('head_id', $headId)->pluck('employee_id')->toArray();
 
                     if ($request->has('type')) {
                         $requestedType = strtoupper($request->type);
