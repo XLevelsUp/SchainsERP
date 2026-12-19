@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Plus, Trash } from 'lucide-vue-next'
+import { Minus, Plus } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseFileInput from '@/components/ui/BaseFileInput.vue'
-import PartyBalanceCards from './PartyBalanceCards.vue'
 import { cashAutoEntryApi } from '@/lib/cashAutoEntryApi'
 import { cashCategoriesApi } from '@/lib/cashCategoriesApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
+import { nowDateTimeInputValue, toBackendDateTime } from '@/lib/date'
 import { ApiError } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -17,22 +17,22 @@ import type { CashAutoEntryTransactionInput, CashCategory } from '@/types'
 
 /*
 |--------------------------------------------------------------------------
-| Cash Auto Entry — batch of expense/income rows against one head/user pair
+| Add Auto Entry — a self entry: the record of an expense
 |--------------------------------------------------------------------------
-| POST /cash-txn-details/auto-entry (PR #16). type is hardcoded to
-| AUTO_ENTRY here to match the button that opens this modal — the backend
-| also accepts EXPENSE/INCOME, but those reverse who the money moves from
-| (see CashAutoEntryService), which isn't what "Auto Entry" meant in the
-| legacy button grid.
+| POST /cash-txn-details/auto-entry (PR #16), one or more rows in one call,
+| type AUTO_ENTRY (the button that opens this modal).
 |
-| Only the head's cash_balance is actually debited server-side — the chosen
-| cash user's row is never credited (CashAutoEntryService replicates legacy
-| Expense behavior: "money leaving the system"). That's a backend
-| characteristic, not something the frontend can change. What the frontend
-| controls is which party's balance the preview panel shows, and this entry
-| is conceptually "for" the chosen cash user (the employee/party these
-| expenses are being tracked against), not the head and not whoever's
-| logged in — so the preview shows their balance, not the head's.
+| Whose cash moves (agreed 2026-12-19, "the head's, as today"): only the
+| head's. CashAutoEntryService takes each row's amount off the head's Hand
+| Cash (Given By = the head, Given To = the chosen user) and leaves the
+| user's balance untouched, as the legacy code did. So the preview is the
+| head's: the heading reads "HEAD : <head's cash now>" as the legacy one
+| does, and the table shows the head's Total, OB now and CB after these rows.
+|
+| Laid out as the legacy dialog (2026-12-19): a NEW EXPENSE tag, then one
+| line per row — Date-Time (now, can be changed; the entry is dated with it),
+| Category, Amount, Remarks with the row's Photos under it, and − / + to
+| remove the row or add one below it. Close left, Save right.
 |--------------------------------------------------------------------------
 */
 
@@ -48,24 +48,33 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 const auth = useAuthStore()
 const toastStore = useToastStore()
 
-// Preview is a single party — the chosen cash user (see the direction note
-// above), not the two-party comparison the Pay/Receive modal shows.
+// The head's balances. Undefined when the signed-in user may not see them
+// (the API leaves them out for non-heads), shown as "—".
 const isLoadingBalance = ref(true)
-const cashUserBalance = reactive({ cash: 0, rtgs: 0 })
+const headBalance = reactive<{ cash: number | undefined; rtgs: number | undefined }>({
+  cash: undefined,
+  rtgs: undefined,
+})
 
-async function loadCashUserBalance() {
+function toAmount(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined
+  const n = Number(value)
+  return Number.isFinite(n) ? n : undefined
+}
+
+async function loadHeadBalance() {
   isLoadingBalance.value = true
   try {
-    const { user } = await userDetailsApi.get(props.cashUserId)
-    cashUserBalance.cash = user.rak_cash_balance
-    cashUserBalance.rtgs = user.rak_rtgs_balance
+    const { user } = await userDetailsApi.get(props.headId)
+    headBalance.cash = toAmount(user.rak_cash_balance)
+    headBalance.rtgs = toAmount(user.rak_rtgs_balance)
   } catch {
     // Non-fatal — the form still works without the balance preview.
   } finally {
     isLoadingBalance.value = false
   }
 }
-onMounted(loadCashUserBalance)
+onMounted(loadHeadBalance)
 
 const categories = ref<CashCategory[]>([])
 // Also the Category dropdown's reload button, which surfaces a failure itself.
@@ -89,7 +98,7 @@ const categoryOptions = computed(() =>
 )
 
 function makeEmptyRow(): CashAutoEntryTransactionInput {
-  return { amount: null, category_id: null, remarks: '', added_at: '', images: [] }
+  return { amount: null, category_id: null, remarks: '', added_at: nowDateTimeInputValue(), images: [] }
 }
 
 const rows = reactive<CashAutoEntryTransactionInput[]>([makeEmptyRow()])
@@ -97,8 +106,9 @@ const fieldErrors = reactive<Record<string, string>>({})
 const formError = ref('')
 const isSaving = ref(false)
 
-function addRow() {
-  rows.push(makeEmptyRow())
+// + adds a row under the one it sits on, as in the legacy dialog.
+function addRowAfter(index: number) {
+  rows.splice(index + 1, 0, makeEmptyRow())
 }
 function removeRow(index: number) {
   rows.splice(index, 1)
@@ -110,12 +120,18 @@ function clearFieldErrors() {
 
 const total = computed(() => rows.reduce((sum, r) => sum + (r.amount ?? 0), 0))
 
-// CB preview — every row is a cash expense, so the running total comes
-// straight off the chosen cash user's Hand Cash; RTGS is never touched by
-// this endpoint. Null (shown as "—") until at least one row has an amount.
-const cashUserCbCash = computed(() =>
-  total.value > 0 ? cashUserBalance.cash - total.value : null,
+// Every row is a cash expense off the head's Hand Cash; RTGS never moves.
+// CB stays "—" until a row has an amount.
+const headObTotal = computed(() =>
+  headBalance.cash === undefined || headBalance.rtgs === undefined ? null : headBalance.cash + headBalance.rtgs,
 )
+const headCbTotal = computed(() =>
+  headObTotal.value === null || total.value <= 0 ? null : headObTotal.value - total.value,
+)
+
+function fmt(value: number | null | undefined) {
+  return value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toLocaleString()
+}
 
 function validate(): boolean {
   clearFieldErrors()
@@ -156,7 +172,8 @@ async function handleSubmit() {
         type: 'AUTO_ENTRY',
         head_id: props.headId,
         cash_user_id: props.cashUserId,
-        transactions: rows.map((r) => ({ ...r })),
+        // An emptied Date-Time goes as none: the server dates the entry now.
+        transactions: rows.map((r) => ({ ...r, added_at: toBackendDateTime(r.added_at) })),
       },
       actingUserId,
     )
@@ -184,7 +201,7 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <BaseModal title="Auto Entry" :badge="cashUserName" badge-class="bg-amber-500" max-width="max-w-7xl" @close="emit('close')">
+  <BaseModal title="Add Auto Entry" max-width="max-w-6xl" @close="emit('close')">
     <p
       v-if="formError"
       class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
@@ -192,111 +209,144 @@ async function handleSubmit() {
       {{ formError }}
     </p>
 
-    <div>
-      <p class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Balances</p>
-      <PartyBalanceCards
-        :left-label="cashUserName"
-        :left-ob-cash="cashUserBalance.cash"
-        :left-ob-rtgs="cashUserBalance.rtgs"
-        :left-cb-cash="cashUserCbCash"
-        :left-cb-rtgs="cashUserBalance.rtgs"
-        :is-loading="isLoadingBalance"
-        active-column="cash"
-      />
-    </div>
-
-    <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-      Every row moves Hand Cash only — there's no bank/RTGS option for auto entries.
+    <!-- Legacy: "NIHAA(MITHUN) : 0" — the head and its cash now. -->
+    <p class="text-center text-base font-medium text-slate-900" data-testid="ae-head">
+      {{ headName }} : <span class="tabular-nums">{{ isLoadingBalance ? '…' : fmt(headBalance.cash) }}</span>
     </p>
 
-    <form class="flex flex-col gap-4" @submit.prevent="handleSubmit">
-      <div
-        v-for="(row, index) in rows"
-        :key="index"
-        class="flex flex-col gap-2 rounded-lg border border-slate-200 p-2.5"
-      >
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Row {{ index + 1 }}</h3>
-          <button
-            type="button"
-            class="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
-            aria-label="Remove row"
-            :disabled="rows.length === 1"
-            @click="removeRow(index)"
-          >
-            <Trash class="h-4 w-4" />
-          </button>
-        </div>
+    <div
+      v-if="isLoadingBalance"
+      class="h-[6.5rem] w-full max-w-md animate-pulse rounded-lg border border-slate-200 bg-slate-50"
+    />
+    <table
+      v-else
+      class="w-full max-w-md overflow-hidden rounded-lg border border-slate-200 text-sm"
+      data-testid="ae-balance"
+    >
+      <thead>
+        <tr class="bg-slate-50 text-left text-xs font-semibold text-slate-600">
+          <th class="px-3 py-2">{{ headName }}</th>
+          <th class="px-3 py-2 text-right">Total</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        <tr>
+          <td class="px-3 py-2 font-medium text-slate-500">OB</td>
+          <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ fmt(headObTotal) }}</td>
+        </tr>
+        <tr class="bg-rose-50/50">
+          <td class="px-3 py-2 font-medium text-slate-500">CB</td>
+          <td class="px-3 py-2 text-right font-semibold tabular-nums text-slate-900">{{ fmt(headCbTotal) }}</td>
+        </tr>
+      </tbody>
+    </table>
 
-        <div class="grid gap-2 sm:grid-cols-4">
-          <BaseInput
-            :id="`amount_${index}`"
-            :model-value="row.amount === null ? '' : String(row.amount)"
-            label="Amount"
-            type="number"
-            step="0.001"
-            required
-            size="sm"
-            :error="fieldErrors[`transactions.${index}.amount`]"
-            @update:model-value="(v) => (row.amount = v === '' ? null : Number(v))"
-          />
-          <BaseSelect
-            :id="`category_${index}`"
-            :model-value="row.category_id"
-            label="Category"
-            size="sm"
-            placeholder="No category"
-            :options="categoryOptions"
-            :reload="reloadCategories"
-            @update:model-value="(v) => (row.category_id = v as number | null)"
-          />
-          <BaseInput
-            :id="`added_at_${index}`"
-            v-model="row.added_at"
-            label="Date"
-            type="date"
-            size="sm"
-          />
-          <BaseInput
-            :id="`remarks_${index}`"
-            v-model="row.remarks"
-            label="Remarks"
-            size="sm"
-          />
-        </div>
-
-        <p v-if="row.added_at" class="text-[11px] leading-none text-amber-700">
-          Date not saved — the backend accepts this field but doesn't store it yet.
-        </p>
-
-        <div>
-          <BaseFileInput
-            :id="`images_${index}`"
-            v-model="row.images"
-            label="Receipt images"
-            hint="JPG, PNG, or WEBP, up to 5 MB each."
-            compact
-          />
-          <p v-if="fieldErrors[`transactions.${index}.images`]" class="mt-2 text-sm text-red-600">
-            {{ fieldErrors[`transactions.${index}.images`] }}
-          </p>
-        </div>
+    <form class="flex flex-col gap-3" @submit.prevent="handleSubmit">
+      <div>
+        <span
+          class="inline-block rounded bg-emerald-700 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase"
+        >
+          New Expense
+        </span>
       </div>
 
-      <BaseButton variant="secondary" type="button" :icon="Plus" @click="addRow">
-        Add row
-      </BaseButton>
-
-      <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
-        <span>{{ rows.length }} row(s)</span>
-        <span>Total: {{ total.toFixed(2) }}</span>
+      <div class="overflow-x-auto rounded-lg border border-slate-200">
+        <table class="w-full min-w-[56rem] text-sm" data-testid="ae-rows">
+          <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-600">
+            <tr>
+              <th class="w-52 px-3 py-2">Date-Time</th>
+              <th class="w-56 px-3 py-2">Category</th>
+              <th class="w-40 px-3 py-2">Amount</th>
+              <th class="px-3 py-2">Remarks</th>
+              <th class="w-20 px-3 py-2"><span class="sr-only">Remove or add a row</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr v-for="(row, index) in rows" :key="index" class="align-top">
+              <td class="px-3 py-2">
+                <BaseInput
+                  :id="`added_at_${index}`"
+                  v-model="row.added_at"
+                  type="datetime-local"
+                  size="sm"
+                  :aria-label="`Date-Time, row ${index + 1}`"
+                />
+              </td>
+              <td class="relative px-3 py-2">
+                <label :for="`category_${index}`" class="sr-only">Category, row {{ index + 1 }}</label>
+                <BaseSelect
+                  :id="`category_${index}`"
+                  :model-value="row.category_id"
+                  size="sm"
+                  placeholder="Choose Category"
+                  :options="categoryOptions"
+                  :reload="reloadCategories"
+                  @update:model-value="(v) => (row.category_id = v as number | null)"
+                />
+              </td>
+              <td class="px-3 py-2">
+                <BaseInput
+                  :id="`amount_${index}`"
+                  :model-value="row.amount === null ? '' : String(row.amount)"
+                  type="number"
+                  step="0.001"
+                  required
+                  size="sm"
+                  :aria-label="`Amount, row ${index + 1}`"
+                  :error="fieldErrors[`transactions.${index}.amount`]"
+                  @update:model-value="(v) => (row.amount = v === '' ? null : Number(v))"
+                />
+              </td>
+              <td class="px-3 py-2">
+                <div class="flex flex-col gap-2">
+                  <BaseInput
+                    :id="`remarks_${index}`"
+                    v-model="row.remarks"
+                    size="sm"
+                    :aria-label="`Remarks, row ${index + 1}`"
+                  />
+                  <BaseFileInput
+                    :id="`images_${index}`"
+                    v-model="row.images"
+                    label="Photos"
+                    hint="JPG, PNG, or WEBP, up to 5 MB each."
+                  />
+                  <p v-if="fieldErrors[`transactions.${index}.images`]" class="text-sm text-red-600">
+                    {{ fieldErrors[`transactions.${index}.images`] }}
+                  </p>
+                </div>
+              </td>
+              <td class="px-3 py-2">
+                <div class="flex gap-1">
+                  <button
+                    type="button"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-red-600 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    :aria-label="`Remove row ${index + 1}`"
+                    :disabled="rows.length === 1"
+                    @click="removeRow(index)"
+                  >
+                    <Minus class="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-emerald-700 text-white hover:bg-emerald-800"
+                    :aria-label="`Add a row after row ${index + 1}`"
+                    @click="addRowAfter(index)"
+                  >
+                    <Plus class="h-4 w-4" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      <div class="flex items-center gap-3 border-t border-slate-200 pt-4">
-        <BaseButton type="submit" :disabled="isSaving">
-          {{ isSaving ? 'Saving…' : 'Save all rows' }}
-        </BaseButton>
+      <div class="flex items-center justify-between gap-3 border-t border-slate-200 pt-4">
         <BaseButton variant="secondary" type="button" @click="emit('close')">Close</BaseButton>
+        <BaseButton type="submit" :disabled="isSaving">
+          {{ isSaving ? 'Saving…' : 'Save' }}
+        </BaseButton>
       </div>
     </form>
   </BaseModal>

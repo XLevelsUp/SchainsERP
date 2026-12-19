@@ -1,26 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Plus, Trash } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
-import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
-import BaseFileInput from '@/components/ui/BaseFileInput.vue'
 import PartyBalanceCards from './PartyBalanceCards.vue'
+import AmountSourcesTable from './AmountSourcesTable.vue'
 import { goldToCashApi } from '@/lib/goldToCashApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
-import { sourceTypeOptions } from '@/lib/cashTxnOptions'
+import { amountSourcesMatch, amountSourcesTotal, emptyAmountSource } from '@/lib/amountSources'
 import { ApiError } from '@/lib/api'
 import { CORRECTION_NOTE, toNumber, toSourceInputs } from '@/lib/goldCorrection'
 import { useToastStore } from '@/stores/toast'
-import type {
-  BankDetail,
-  CashToGoldAmountSourceInput,
-  CashTxnSourceType,
-  CategoryName,
-  GoldCorrection,
-} from '@/types'
+import type { BankDetail, CashToGoldAmountSourceInput, CategoryName, GoldCorrection } from '@/types'
 
 /*
 |--------------------------------------------------------------------------
@@ -30,10 +22,18 @@ import type {
 | customer pickers — already fixed by the Cash Management hub selection.
 | amount_sources is always required here (head always pays out).
 |
+| Laid out as the legacy "Add Gold To Cash" dialog (2026-12-19): the
+| "( Head given cash for return GOLD )" badge, "CUSTOMER to HEAD :", the
+| customer's balance table then the head's (Cash / RTGS / Total / Grams /
+| Purity), then one field per row: Total Gold, Touch, Purity, Per Gram
+| Purity Rate, Total Cash, Remarks; the Amount Sources table; Close left,
+| Save right. The legacy dialog has no photo upload, so this one has none
+| either (the standalone Gold To Cash page keeps its receipt upload).
+|
 | With `correction` set, it opens prefilled to correct an existing entry
 | (heads only, BACKEND_TODO §17 phase 3): saving reverses the original and
-| posts the corrected one. No receipt upload, and no balance preview (it
-| would show today's balances without the original taken off).
+| posts the corrected one. No balance preview (it would show today's
+| balances without the original taken off).
 |--------------------------------------------------------------------------
 */
 
@@ -55,18 +55,13 @@ const bankOptions = computed(() =>
   props.banks.map((b) => ({ value: b.bank_id, label: b.account_name || `#${b.bank_id}` })),
 )
 
-function makeEmptySource(): CashToGoldAmountSourceInput {
-  return { source: 'CASH_ON_HAND', bank_id: null, amount: null }
-}
-
 const form = reactive({
   total_grams: null as number | null,
   touch: 100 as number | null,
   per_gram_cash: null as number | null,
   remarks: '',
-  amount_sources: [makeEmptySource()],
+  amount_sources: [emptyAmountSource()] as CashToGoldAmountSourceInput[],
 })
-const images = ref<File[]>([])
 const fieldErrors = reactive<Record<string, string>>({})
 const formError = ref('')
 const isSaving = ref(false)
@@ -137,17 +132,8 @@ function clearFieldErrors() {
   Object.keys(fieldErrors).forEach((key) => delete fieldErrors[key])
 }
 
-function addSource() {
-  form.amount_sources.push(makeEmptySource())
-}
-function removeSource(index: number) {
-  form.amount_sources.splice(index, 1)
-}
-
-const sourceTotal = computed(() => form.amount_sources.reduce((sum, s) => sum + (s.amount ?? 0), 0))
-const sourceTotalMatches = computed(
-  () => Math.round(sourceTotal.value * 100) === Math.round((totalCash.value ?? 0) * 100),
-)
+const sourceTotal = computed(() => amountSourcesTotal(form.amount_sources))
+const sourceTotalMatches = computed(() => amountSourcesMatch(form.amount_sources, totalCash.value))
 
 const sourcesCashTotal = computed(() =>
   form.amount_sources
@@ -201,11 +187,6 @@ function validate(): boolean {
     fieldErrors.total_cash = 'Total cash works out to 0 — check purity and per-gram cash.'
   }
 
-  const oversized = images.value.find((f) => f.size > 5 * 1024 * 1024)
-  if (oversized) {
-    fieldErrors.images = `${oversized.name} is over 5 MB — remove it or use a smaller image.`
-  }
-
   form.amount_sources.forEach((source, index) => {
     if (source.amount === null || source.amount < 0.01) {
       fieldErrors[`amount_sources.${index}.amount`] = `Row ${index + 1}: amount is required (min 0.01).`
@@ -249,7 +230,7 @@ async function handleSubmit() {
       await goldToCashApi.correct(props.correction.goldEntryId, values)
       toastStore.show(`Gold To Cash entry #${props.correction.goldEntryId} corrected.`, 'success')
     } else {
-      await goldToCashApi.create(values, images.value)
+      await goldToCashApi.create(values)
       toastStore.show('Gold To Cash transaction saved successfully.', 'success')
     }
     emit('saved')
@@ -276,9 +257,9 @@ async function handleSubmit() {
 
 <template>
   <BaseModal
-    :title="correction ? `Correct Gold To Cash #${correction.goldEntryId}` : 'Gold To Cash'"
-    :badge="`${headName} to ${customerName}`"
-    badge-class="bg-blue-600"
+    :title="correction ? `Correct Gold To Cash #${correction.goldEntryId}` : 'Add Gold To Cash'"
+    badge="( Head given cash for return GOLD )"
+    badge-class="bg-emerald-700"
     @close="emit('close')"
   >
     <p
@@ -288,12 +269,6 @@ async function handleSubmit() {
       {{ formError }}
     </p>
 
-    <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-      There's no "Transfer amount to head" toggle here, unlike Sale/Purchase Gold — the backend
-      hardcodes the head as always paying out for Gold → Cash conversions, so payment sources are
-      always required below.
-    </p>
-
     <p
       v-if="correction"
       class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
@@ -301,169 +276,106 @@ async function handleSubmit() {
       {{ CORRECTION_NOTE }}
     </p>
 
-    <div v-else>
-      <p class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Balances</p>
-      <PartyBalanceCards
-        :left-label="headName"
-        :left-ob-cash="headBalance.cash"
-        :left-ob-rtgs="headBalance.rtgs"
-        :left-cb-cash="headCbCash"
-        :left-cb-rtgs="headCbRtgs"
-        :left-ob-grams="headBalance.grams"
-        :left-ob-purity="headBalance.purity"
-        :left-cb-grams="headCbGrams"
-        :left-cb-purity="headCbPurity"
-        :right-label="customerName"
-        :right-ob-cash="customerBalance.cash"
-        :right-ob-rtgs="customerBalance.rtgs"
-        :right-cb-cash="customerCbCash"
-        :right-cb-rtgs="customerCbRtgs"
-        :right-ob-grams="customerBalance.grams"
-        :right-ob-purity="customerBalance.purity"
-        :right-cb-grams="customerCbGrams"
-        :right-cb-purity="customerCbPurity"
-        :right-category="customerCategory"
-        :is-loading="isLoadingBalance"
+    <p class="text-center text-sm font-medium text-slate-800" data-testid="g2c-parties">
+      {{ customerName }} to {{ headName }} :
+    </p>
+
+    <PartyBalanceCards
+      v-if="!correction"
+      :left-label="customerName"
+      :left-ob-cash="customerBalance.cash"
+      :left-ob-rtgs="customerBalance.rtgs"
+      :left-cb-cash="customerCbCash"
+      :left-cb-rtgs="customerCbRtgs"
+      :left-ob-grams="customerBalance.grams"
+      :left-ob-purity="customerBalance.purity"
+      :left-cb-grams="customerCbGrams"
+      :left-cb-purity="customerCbPurity"
+      :left-category="customerCategory"
+      :right-label="headName"
+      :right-ob-cash="headBalance.cash"
+      :right-ob-rtgs="headBalance.rtgs"
+      :right-cb-cash="headCbCash"
+      :right-cb-rtgs="headCbRtgs"
+      :right-ob-grams="headBalance.grams"
+      :right-ob-purity="headBalance.purity"
+      :right-cb-grams="headCbGrams"
+      :right-cb-purity="headCbPurity"
+      cash-label="Cash"
+      rtgs-label="RTGS"
+      :is-loading="isLoadingBalance"
+    />
+
+    <form class="flex flex-col gap-4" @submit.prevent="handleSubmit">
+      <BaseInput
+        id="total_grams"
+        :model-value="form.total_grams === null ? '' : String(form.total_grams)"
+        label="Total Gold"
+        type="number"
+        step="0.001"
+        required
+        size="sm"
+        :error="fieldErrors.total_grams"
+        @update:model-value="(v) => (form.total_grams = v === '' ? null : Number(v))"
       />
-    </div>
-
-    <form class="flex flex-col gap-5" @submit.prevent="handleSubmit">
-      <div class="grid gap-3 sm:grid-cols-3">
-        <BaseInput
-          id="total_grams"
-          :model-value="form.total_grams === null ? '' : String(form.total_grams)"
-          label="Total Gold"
-          type="number"
-          step="0.001"
-          required
-          size="sm"
-          :error="fieldErrors.total_grams"
-          @update:model-value="(v) => (form.total_grams = v === '' ? null : Number(v))"
-        />
-        <BaseInput
-          id="touch"
-          :model-value="form.touch === null ? '' : String(form.touch)"
-          label="Touch"
-          type="number"
-          step="0.001"
-          required
-          size="sm"
-          :error="fieldErrors.touch"
-          @update:model-value="(v) => (form.touch = v === '' ? null : Number(v))"
-        />
-        <BaseInput
-          id="total_gold"
-          :model-value="purity === null ? '' : String(purity)"
-          label="Purity (calculated)"
-          type="number"
-          readonly
-          size="sm"
-          :error="fieldErrors.total_gold"
-        />
-
-        <BaseInput
-          id="per_gram_cash"
-          :model-value="form.per_gram_cash === null ? '' : String(form.per_gram_cash)"
-          label="Per Gram Purity Rate"
-          type="number"
-          step="0.001"
-          required
-          size="sm"
-          :error="fieldErrors.per_gram_cash"
-          @update:model-value="(v) => (form.per_gram_cash = v === '' ? null : Number(v))"
-        />
-        <BaseInput
-          id="total_cash"
-          :model-value="totalCash === null ? '' : String(totalCash)"
-          label="Total Cash (calculated)"
-          type="number"
-          readonly
-          size="sm"
-          :error="fieldErrors.total_cash"
-        />
-      </div>
+      <BaseInput
+        id="touch"
+        :model-value="form.touch === null ? '' : String(form.touch)"
+        label="Touch"
+        type="number"
+        step="0.001"
+        required
+        size="sm"
+        :error="fieldErrors.touch"
+        @update:model-value="(v) => (form.touch = v === '' ? null : Number(v))"
+      />
+      <!-- Total Gold × Touch ÷ 100, worked out as you type. -->
+      <BaseInput
+        id="total_gold"
+        :model-value="purity === null ? '' : String(purity)"
+        label="Purity"
+        type="number"
+        readonly
+        size="sm"
+        :error="fieldErrors.total_gold"
+      />
+      <BaseInput
+        id="per_gram_cash"
+        :model-value="form.per_gram_cash === null ? '' : String(form.per_gram_cash)"
+        label="Per Gram Purity Rate"
+        type="number"
+        step="0.001"
+        required
+        size="sm"
+        :error="fieldErrors.per_gram_cash"
+        @update:model-value="(v) => (form.per_gram_cash = v === '' ? null : Number(v))"
+      />
+      <!-- Purity × Per Gram Purity Rate, worked out as you type. -->
+      <BaseInput
+        id="total_cash"
+        :model-value="totalCash === null ? '' : String(totalCash)"
+        label="Total Cash"
+        type="number"
+        readonly
+        size="sm"
+        :error="fieldErrors.total_cash"
+      />
 
       <BaseTextarea id="remarks" v-model="form.remarks" label="Remarks" size="sm" :rows="2" />
 
-      <div v-if="!correction">
-        <BaseFileInput
-          id="images"
-          v-model="images"
-          label="Receipt images"
-          hint="JPG, PNG, or WEBP, up to 5 MB each."
-        />
-        <p v-if="fieldErrors.images" class="mt-2 text-sm text-red-600">{{ fieldErrors.images }}</p>
-      </div>
+      <AmountSourcesTable
+        v-model="form.amount_sources"
+        :bank-options="bankOptions"
+        :reload-banks="reloadBanks"
+        :errors="fieldErrors"
+        :total-cash="totalCash"
+      />
 
-      <section class="border-t border-slate-200 pt-4">
-        <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-sm font-semibold text-slate-900">Payment sources</h3>
-          <BaseButton variant="secondary" type="button" :icon="Plus" @click="addSource">
-            Add source
-          </BaseButton>
-        </div>
-
-        <div
-          v-for="(source, index) in form.amount_sources"
-          :key="index"
-          class="mb-3 grid items-end gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_auto]"
-        >
-          <BaseSelect
-            :id="`source_${index}`"
-            :model-value="source.source"
-            label="Source"
-            size="sm"
-            :options="sourceTypeOptions"
-            @update:model-value="(v) => (source.source = v as CashTxnSourceType)"
-          />
-          <BaseInput
-            :id="`source_amount_${index}`"
-            :model-value="source.amount === null ? '' : String(source.amount)"
-            label="Amount"
-            type="number"
-            step="0.001"
-            size="sm"
-            :error="fieldErrors[`amount_sources.${index}.amount`]"
-            @update:model-value="(v) => (source.amount = v === '' ? null : Number(v))"
-          />
-          <button
-            type="button"
-            class="mb-1 justify-self-start rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
-            aria-label="Remove source"
-            :disabled="form.amount_sources.length === 1"
-            @click="removeSource(index)"
-          >
-            <Trash class="h-4 w-4" />
-          </button>
-
-          <BaseSelect
-            v-if="source.source === 'BANK'"
-            :id="`source_bank_${index}`"
-            :model-value="source.bank_id"
-            label="Bank"
-            size="sm"
-            placeholder="Select a bank…"
-            :options="bankOptions"
-            :reload="reloadBanks"
-            :error="fieldErrors[`amount_sources.${index}.bank_id`]"
-            @update:model-value="(v) => (source.bank_id = v as number | null)"
-          />
-        </div>
-
-        <div
-          class="flex items-center justify-between rounded-lg px-3 py-2 text-sm"
-          :class="sourceTotalMatches ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
-        >
-          <span>Sources total: {{ sourceTotal.toFixed(2) }}</span>
-          <span>Total cash: {{ (totalCash ?? 0).toFixed(2) }}</span>
-        </div>
-      </section>
-
-      <div class="flex items-center gap-3 border-t border-slate-200 pt-4">
+      <div class="flex items-center justify-between border-t border-slate-200 pt-4">
+        <BaseButton variant="secondary" type="button" @click="emit('close')">Close</BaseButton>
         <BaseButton type="submit" :disabled="isSaving">
           {{ isSaving ? 'Saving…' : correction ? 'Save correction' : 'Save' }}
         </BaseButton>
-        <BaseButton variant="secondary" type="button" @click="emit('close')">Close</BaseButton>
       </div>
     </form>
   </BaseModal>

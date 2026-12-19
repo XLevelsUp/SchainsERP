@@ -37,6 +37,8 @@ const ACTION_LABELS: Record<string, string> = {
   CASH_HEAD_UNASSIGN: 'Cash Head Removed',
   ADMIN_PASSWORD_CHANGE: 'Admin Password Changed',
   ADMIN_SPECIAL_PASSWORD_CHANGE: 'Admin Special Password Changed',
+  // A role's Cash Management buttons, from the console's Roles page (2026-12-19).
+  ROLE_CASH_ACTIONS_CHANGE: 'Role Cash Buttons Changed',
 }
 
 function humanize(code: string): string {

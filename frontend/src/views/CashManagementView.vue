@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useCompactPage } from '@/lib/density'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ArrowLeftRight } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { ArrowLeftRight, Printer } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -23,10 +23,25 @@ import { itemsApi } from '@/lib/itemsApi'
 import { userOptionLabel } from '@/lib/userLabel'
 import { keepIfOffered, onlyHeads, signedInHead, withoutUser } from '@/lib/headUsers'
 import { useAuthStore } from '@/stores/auth'
-import { ApiError } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { cashTxnDetailsApi } from '@/lib/cashTxnDetailsApi'
 import { salaryBoxText } from '@/lib/salary'
-import type { BankDetail, CashSalarySummary, Item, Role, UserDetailListItem } from '@/types'
+import { allowedCashActions, PAY_ACTIONS, RECEIVE_ACTIONS } from '@/lib/cashActions'
+import { CASH_HISTORY_COLUMNS, CASH_HISTORY_TABLE_KEY, fetchAllCashHistory } from '@/lib/cashHistoryPrint'
+import { useTableColumns } from '@/lib/useTableColumns'
+import { useCompanyName } from '@/lib/companyName'
+import { nowTimestamp } from '@/lib/date'
+import { useToastStore } from '@/stores/toast'
+import CashHistoryPrint from '@/components/cash-txn/CashHistoryPrint.vue'
+import type {
+  BankDetail,
+  CashActionKey,
+  CashSalarySummary,
+  CashTxnHistoryRow,
+  Item,
+  Role,
+  UserDetailListItem,
+} from '@/types'
 
 /*
 |--------------------------------------------------------------------------
@@ -282,6 +297,14 @@ const canQuickCreate = computed(
   () => headId.value !== null && userId.value !== null && headId.value !== userId.value,
 )
 
+// Only the buttons the picked user's role allows (2026-12-19): set per role
+// on the console's Roles page; SALARY starts on PAY and RECEIVE only. The
+// server refuses the rest anyway (lib/cashActions.ts).
+const allowedActions = computed(() => allowedCashActions(selectedUser.value))
+const allows = (action: CashActionKey) => allowedActions.value.has(action)
+const payGroupShown = computed(() => PAY_ACTIONS.some(allows))
+const receiveGroupShown = computed(() => RECEIVE_ACTIONS.some(allows))
+
 // History reveals on Head alone, same as the legacy screen — the backend
 // accepts a head-only query as of PR #46 (2026-09-22, backend commit
 // 60b3816: PENDING_WORK.md #36, fixed). Picking a User still narrows it to
@@ -303,6 +326,62 @@ async function handleSaved() {
   activeModal.value = null
   historyRefreshKey.value += 1
   await Promise.all([refreshHeadBalance(), refreshUserBalance(), refreshSalarySummary()])
+}
+
+// ---- Print (2026-12-19) ----------------------------------------------------
+// Every Paid line (Out history), then every Received line (In history) on a
+// new page, for the Head, User and dates picked: all pages, not only the 10
+// shown. The browser's print dialog makes the PDF (lib/cashHistoryPrint.ts).
+const toast = useToastStore()
+const companyName = useCompanyName(api)
+const historyColumns = useTableColumns(CASH_HISTORY_TABLE_KEY, CASH_HISTORY_COLUMNS)
+const PRINT_BODY_CLASS = 'printing-cash-history'
+
+interface CashPrintData {
+  paid: CashTxnHistoryRow[]
+  received: CashTxnHistoryRow[]
+  printedAt: string
+  headName: string
+  userName: string | null
+  fromDate: string
+  toDate: string
+}
+const printData = ref<CashPrintData | null>(null)
+const isPrinting = ref(false)
+
+async function printHistory() {
+  if (headId.value === null || isPrinting.value) return
+  isPrinting.value = true
+  try {
+    const query = {
+      head_id: headId.value,
+      cash_user_id: userId.value ?? undefined,
+      from_date: historyFromDate.value || undefined,
+      to_date: historyToDate.value || undefined,
+    }
+    const [paid, received] = await Promise.all([
+      fetchAllCashHistory('out', query),
+      fetchAllCashHistory('in', query),
+    ])
+    printData.value = {
+      paid,
+      received,
+      printedAt: nowTimestamp(),
+      headName: headUser.value?.name ?? '',
+      userName: selectedUser.value?.name ?? null,
+      fromDate: historyFromDate.value,
+      toDate: historyToDate.value,
+    }
+    document.body.classList.add(PRINT_BODY_CLASS)
+    await nextTick()
+    // afterprint, not right after the call: Safari returns from print() at once.
+    window.addEventListener('afterprint', () => document.body.classList.remove(PRINT_BODY_CLASS), { once: true })
+    window.print()
+  } catch (err) {
+    toast.show(err instanceof ApiError ? err.message : 'Failed to load the cash history for printing.', 'error')
+  } finally {
+    isPrinting.value = false
+  }
 }
 
 // Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
@@ -434,9 +513,20 @@ useCompactPage()
         <h2 id="manual-entries-heading" class="mb-2 text-sm font-semibold text-slate-900">
           Manual Entries
         </h2>
-        <BaseCard :padded="false">
-          <div class="grid divide-y divide-slate-200 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-            <div class="space-y-3 p-4">
+        <p
+          v-if="!payGroupShown && !receiveGroupShown"
+          data-testid="cash-no-actions"
+          class="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600"
+        >
+          {{ selectedUser?.type ?? 'This user\'s role' }} users have no Cash Management buttons. They're set in the
+          admin console (Roles).
+        </p>
+        <BaseCard v-else :padded="false">
+          <div
+            class="grid divide-y divide-slate-200 lg:divide-y-0"
+            :class="payGroupShown && receiveGroupShown ? 'lg:grid-cols-2 lg:divide-x' : ''"
+          >
+            <div v-if="payGroupShown" data-testid="cash-pay-group" class="space-y-3 p-4">
               <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <DirectionTag direction="out">Pay</DirectionTag>
                 <span class="truncate text-xs text-slate-500">
@@ -445,13 +535,17 @@ useCompactPage()
                 </span>
               </div>
               <div class="flex flex-wrap gap-2">
-                <BaseButton variant="outflow" @click="openModal('out')">PAY</BaseButton>
-                <BaseButton variant="outflow-soft" @click="openModal('purchase-gold')">Purchase Gold</BaseButton>
-                <BaseButton variant="outflow-soft" @click="openModal('gold-to-cash')">Gold To Cash</BaseButton>
+                <BaseButton v-if="allows('PAY')" variant="outflow" @click="openModal('out')">PAY</BaseButton>
+                <BaseButton v-if="allows('PURCHASE_GOLD')" variant="outflow-soft" @click="openModal('purchase-gold')">
+                  Purchase Gold
+                </BaseButton>
+                <BaseButton v-if="allows('GOLD_TO_CASH')" variant="outflow-soft" @click="openModal('gold-to-cash')">
+                  Gold To Cash
+                </BaseButton>
               </div>
             </div>
 
-            <div class="space-y-3 p-4">
+            <div v-if="receiveGroupShown" data-testid="cash-receive-group" class="space-y-3 p-4">
               <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <DirectionTag direction="in">Receive</DirectionTag>
                 <span class="truncate text-xs text-slate-500">
@@ -460,10 +554,16 @@ useCompactPage()
                 </span>
               </div>
               <div class="flex flex-wrap gap-2">
-                <BaseButton variant="inflow" @click="openModal('in')">RECEIVE</BaseButton>
-                <BaseButton variant="inflow-soft" @click="openModal('cash-to-gold')">Cash To Gold</BaseButton>
-                <BaseButton variant="inflow-soft" @click="openModal('sale-gold')">Sale Gold</BaseButton>
-                <BaseButton variant="inflow-soft" @click="openModal('auto-entry')">Auto Entry</BaseButton>
+                <BaseButton v-if="allows('RECEIVE')" variant="inflow" @click="openModal('in')">RECEIVE</BaseButton>
+                <BaseButton v-if="allows('CASH_TO_GOLD')" variant="inflow-soft" @click="openModal('cash-to-gold')">
+                  Cash To Gold
+                </BaseButton>
+                <BaseButton v-if="allows('SALE_GOLD')" variant="inflow-soft" @click="openModal('sale-gold')">
+                  Sale Gold
+                </BaseButton>
+                <BaseButton v-if="allows('AUTO_ENTRY')" variant="inflow-soft" @click="openModal('auto-entry')">
+                  Auto Entry
+                </BaseButton>
               </div>
             </div>
           </div>
@@ -495,23 +595,35 @@ useCompactPage()
               <template v-else>Everything {{ headUser?.name }} paid or received. Pick a User to narrow it.</template>
             </p>
           </div>
-          <div class="grid w-full grid-cols-2 gap-2 sm:w-80">
-            <BaseInput
-              id="history-from-date"
-              v-model="historyFromDate"
-              label="From date"
-              type="date"
+          <div class="flex w-full items-end gap-2 sm:w-auto">
+            <div class="grid flex-1 grid-cols-2 gap-2 sm:w-80 sm:flex-none">
+              <BaseInput
+                id="history-from-date"
+                v-model="historyFromDate"
+                label="From date"
+                type="date"
+                size="sm"
+                clearable
+              />
+              <BaseInput
+                id="history-to-date"
+                v-model="historyToDate"
+                label="To date"
+                type="date"
+                size="sm"
+                clearable
+              />
+            </div>
+            <BaseButton
+              variant="secondary"
               size="sm"
-              clearable
-            />
-            <BaseInput
-              id="history-to-date"
-              v-model="historyToDate"
-              label="To date"
-              type="date"
-              size="sm"
-              clearable
-            />
+              :icon="Printer"
+              :loading="isPrinting"
+              title="Print every Paid line, then every Received line on a new page (Save as PDF in the print dialog)"
+              @click="printHistory"
+            >
+              Print
+            </BaseButton>
           </div>
         </div>
 
@@ -626,6 +738,20 @@ useCompactPage()
       :cash-user-name="selectedUser.name"
       @close="closeModal"
       @saved="handleSaved"
+    />
+
+    <!-- Print-only (teleported to <body>): the Print button's Paid, then Received pages. -->
+    <CashHistoryPrint
+      v-if="printData"
+      :company-name="companyName"
+      :head-name="printData.headName"
+      :user-name="printData.userName"
+      :from-date="printData.fromDate"
+      :to-date="printData.toDate"
+      :printed-at="printData.printedAt"
+      :columns="historyColumns.columns"
+      :paid="printData.paid"
+      :received="printData.received"
     />
   </div>
 </template>

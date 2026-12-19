@@ -32,6 +32,14 @@ export interface CashTxnPostFormValues {
   // string|max:255 — pre-uploaded paths nothing could ever produce; now
   // nullable|image, same as the four gold-conversion endpoints).
   images: File[]
+  // Pay only (2026-12-19): "Amount Transfer From Head". false = the entry
+  // only records the amount; no balance moves and there's no source.
+  // Omitted (Receive) = the amount moves, as always.
+  amnt_transfer_from_head?: boolean
+  // Saved on the entry and as a note in the signed-in user's Reminders
+  // (2026-12-19). remainder_at is a date, "YYYY-MM-DD". Empty = none.
+  remainder?: string
+  remainder_at?: string
 }
 
 // Shape returned by postIncome/postExpense — a raw CashTxnDetail row on
@@ -124,6 +132,9 @@ export interface CashTxnDetailRow {
   remainder: string | null
   remainder_at: string | null
   is_hide: boolean
+  // false = a Pay recorded with "Amount Transfer From Head" No: no balance
+  // moved (2026-12-19). Absent from older backends, which means true.
+  amnt_transfer_from_head?: boolean
   bank_entry_date: string | null
   added_by: number
   created_at: string | null

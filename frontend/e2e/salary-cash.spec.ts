@@ -28,7 +28,7 @@ test.describe('console', () => {
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog.getByText('Choose the head that pays this salary.')).toBeVisible()
     await shot(page, testInfo, 'admin-salary-details-head')
-    await dialog.getByRole('button', { name: 'Close' }).click()
+    await dialog.getByRole('button', { name: 'Close' }).last().click()
     await expect(dialog).toHaveCount(0)
   })
 })

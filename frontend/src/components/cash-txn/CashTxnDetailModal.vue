@@ -11,6 +11,7 @@ import { cashCategoriesApi } from '@/lib/cashCategoriesApi'
 import { bankDetailsApi } from '@/lib/bankDetailsApi'
 import { ApiError } from '@/lib/api'
 import { formatDateOnly, formatDateTime } from '@/lib/date'
+import { RECORDED_ONLY_LABEL } from '@/lib/cashTxnTypes'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { goldEntriesApi } from '@/lib/goldEntriesApi'
@@ -104,6 +105,7 @@ const bankEntryDate = computed(() => formatDateOnly(detail.value?.bank_entry_dat
 const methodLabel = computed(() => {
   const d = detail.value
   if (!d) return '—'
+  if (d.amnt_transfer_from_head === false) return `${RECORDED_ONLY_LABEL} — no balance moved`
   if (d.payment_method !== 'BANK') return 'Cash on hand'
   const name = d.bank?.account_name ?? d.bank?.bank_name
   return name ? `Bank — ${name}` : 'Bank'
@@ -117,6 +119,10 @@ const canEdit = computed(() => auth.isHead && detail.value?.edit_blocked_reason 
 // Cash Auto Entry only ever takes cash from the sender, so its payment method
 // is fixed (BACKEND_TODO §17 phase 2).
 const isAutoEntry = computed(() => detail.value?.type === 'AUTO_ENTRY')
+// A Pay saved with "Amount Transfer From Head" No (2026-12-19) only records
+// its amount: it has no payment method to change, and editing moves nothing.
+const isRecordOnly = computed(() => detail.value?.amnt_transfer_from_head === false)
+const hasMethod = computed(() => !isAutoEntry.value && !isRecordOnly.value)
 const editBlockedReason = computed(() =>
   auth.isHead && detail.value?.edit_blocked_reason ? detail.value.edit_blocked_reason : null,
 )
@@ -289,7 +295,7 @@ async function saveEdit() {
     category_id: editForm.category_id,
     remarks: editForm.remarks.trim() || null,
   }
-  if (!isAutoEntry.value) {
+  if (hasMethod.value) {
     payload.payment_method = editForm.payment_method
     payload.bank_account_id = editForm.payment_method === 'BANK' ? editForm.bank_account_id : null
   }
@@ -407,14 +413,14 @@ const balanceRows = computed(() => {
             required
           />
           <BaseSelect
-            v-if="!isAutoEntry"
+            v-if="hasMethod"
             v-model="editForm.payment_method"
             label="Payment method"
             size="sm"
             :options="methodOptions"
           />
           <BaseSelect
-            v-if="!isAutoEntry && editForm.payment_method === 'BANK'"
+            v-if="hasMethod && editForm.payment_method === 'BANK'"
             v-model="editForm.bank_account_id"
             label="Bank account"
             size="sm"
@@ -441,6 +447,10 @@ const balanceRows = computed(() => {
           A Cash Auto Entry only takes cash from the sender and is always cash on hand. Saving
           updates the sender's cash balance and the opening and closing balances of their later
           entries. The parties can't be changed.
+        </p>
+        <p v-else-if="isRecordOnly" class="text-xs text-slate-500">
+          This Pay only records its amount (Amount Transfer From Head: No). Saving changes the
+          recorded amount and details; no balance moves. The parties can't be changed.
         </p>
         <p v-else class="text-xs text-slate-500">
           Saving updates both parties' balances, the bank, and the opening and closing balances

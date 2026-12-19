@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { Plus, Trash } from 'lucide-vue-next'
+import { Minus, Plus } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
-import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
-import BaseTextarea from '@/components/ui/BaseTextarea.vue'
+import BaseSwitch from '@/components/ui/BaseSwitch.vue'
 import BaseFileInput from '@/components/ui/BaseFileInput.vue'
 import PartyBalanceCards from './PartyBalanceCards.vue'
 import { purchaseGoldApi } from '@/lib/purchaseGoldApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
+import { useItemBalances } from '@/lib/ownItemBalances'
 import { sourceTypeOptions } from '@/lib/cashTxnOptions'
 import { ApiError } from '@/lib/api'
 import { CORRECTION_NOTE, toNumber, toSourceInputs } from '@/lib/goldCorrection'
@@ -37,6 +37,16 @@ import type {
 | posts the corrected one. Item and "transfer to head" are locked, there's
 | no receipt upload, and no balance preview (it would show today's balances
 | without the original taken off).
+|
+| Laid out as the legacy dialog (agreed 2026-12-19): "HEAD to CUSTOMER :",
+| the two balance tables (Cash / RTGS / Total / Grams / Purity), then Total
+| Cash | Taken, Amount Given To Purchaser (amnt_transfer_to_head), Per Gram
+| Cash, Purity | Taken Purity, Touch, Grams | Taken Grams, Photos, Item
+| ("METAL => 122.37": the head's grams of it) and the Amount Sources table,
+| Close left and Save right. There's no Remarks field (as legacy), so a new
+| entry gets the automatic remark; a correction keeps the original's. Item
+| sits below Touch, so picking it no longer changes Touch (starts at 100).
+| The fields sent and the calculations are unchanged.
 |--------------------------------------------------------------------------
 */
 
@@ -56,7 +66,16 @@ const emit = defineEmits<{ close: []; saved: [] }>()
 
 const toastStore = useToastStore()
 
-const itemOptions = computed(() => props.items.map((i) => ({ value: i.item_id, label: i.item_name })))
+// Each item with the grams the head holds of it, as the legacy "METAL =>
+// 122.37". Not loaded for a correction: its item is locked.
+const headItemBalances = useItemBalances(() => (props.correction ? null : props.headId))
+const itemOptions = computed(() =>
+  props.items.map((i) => ({
+    value: i.item_id,
+    label: i.item_name,
+    hint: headItemBalances.balanceHint(i.item_id),
+  })),
+)
 const bankOptions = computed(() =>
   props.banks.map((b) => ({ value: b.bank_id, label: b.account_name || `#${b.bank_id}` })),
 )
@@ -346,8 +365,6 @@ async function handleSubmit() {
 <template>
   <BaseModal
     :title="correction ? `Correct Purchase Gold #${correction.goldEntryId}` : 'Purchase Gold'"
-    :badge="`${customerName} to ${headName}`"
-    badge-class="bg-amber-500"
     @close="emit('close')"
   >
     <p
@@ -357,6 +374,11 @@ async function handleSubmit() {
       {{ formError }}
     </p>
 
+    <!-- Legacy: "NIHAA(MITHUN) to GOWTHAM :" — the head pays, the customer gives the gold. -->
+    <p class="text-center text-base font-medium text-slate-900" data-testid="pg-parties">
+      {{ headName }} to {{ customerName }} :
+    </p>
+
     <p
       v-if="correction"
       class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
@@ -364,69 +386,39 @@ async function handleSubmit() {
       {{ CORRECTION_NOTE }}
     </p>
 
-    <div v-else>
-      <p class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Balances</p>
-      <PartyBalanceCards
-        :left-label="headName"
-        :left-ob-cash="headBalance.cash"
-        :left-ob-rtgs="headBalance.rtgs"
-        :left-cb-cash="headCbCash"
-        :left-cb-rtgs="headCbRtgs"
-        :left-ob-grams="headBalance.grams"
-        :left-ob-purity="headBalance.purity"
-        :left-cb-grams="headCbGrams"
-        :left-cb-purity="headCbPurity"
-        :right-label="customerName"
-        :right-ob-cash="customerBalance.cash"
-        :right-ob-rtgs="customerBalance.rtgs"
-        :right-cb-cash="customerCbCash"
-        :right-cb-rtgs="customerCbRtgs"
-        :right-ob-grams="customerBalance.grams"
-        :right-ob-purity="customerBalance.purity"
-        :right-cb-grams="customerCbGrams"
-        :right-cb-purity="customerCbPurity"
-        :right-category="customerCategory"
-        :is-loading="isLoadingBalance"
-      />
-    </div>
+    <PartyBalanceCards
+      v-else
+      :left-label="headName"
+      :left-ob-cash="headBalance.cash"
+      :left-ob-rtgs="headBalance.rtgs"
+      :left-cb-cash="headCbCash"
+      :left-cb-rtgs="headCbRtgs"
+      :left-ob-grams="headBalance.grams"
+      :left-ob-purity="headBalance.purity"
+      :left-cb-grams="headCbGrams"
+      :left-cb-purity="headCbPurity"
+      :right-label="customerName"
+      :right-ob-cash="customerBalance.cash"
+      :right-ob-rtgs="customerBalance.rtgs"
+      :right-cb-cash="customerCbCash"
+      :right-cb-rtgs="customerCbRtgs"
+      :right-ob-grams="customerBalance.grams"
+      :right-ob-purity="customerBalance.purity"
+      :right-cb-grams="customerCbGrams"
+      :right-cb-purity="customerCbPurity"
+      :right-category="customerCategory"
+      :is-loading="isLoadingBalance"
+      cash-label="Cash"
+      rtgs-label="RTGS"
+    />
 
-    <form class="flex flex-col gap-5" @submit.prevent="handleSubmit">
-      <div class="grid gap-3 sm:grid-cols-3">
-        <BaseSelect
-          id="item_id"
-          :model-value="form.item_id"
-          label="Item"
-          required
-          size="sm"
-          placeholder="Select an item…"
-          :options="itemOptions"
-          :reload="reloadItems"
-          :disabled="!!correction"
-          :error="fieldErrors.item_id"
-          @update:model-value="
-            (v) => {
-              form.item_id = v as number | null
-              const item = items.find((i) => i.item_id === v)
-              if (item) form.touch = item.default_touch
-            }
-          "
-        />
-        <BaseInput
-          id="touch"
-          :model-value="form.touch === null ? '' : String(form.touch)"
-          label="Touch"
-          type="number"
-          step="0.001"
-          required
-          size="sm"
-          :error="fieldErrors.touch"
-          @update:model-value="(v) => (form.touch = v === '' ? null : Number(v))"
-        />
-
+    <form class="flex flex-col gap-4" @submit.prevent="handleSubmit">
+      <!-- Pairs side by side, single fields full width, in the legacy order. -->
+      <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         <BaseInput
           id="total_cash"
           :model-value="form.total_cash === null ? '' : String(form.total_cash)"
-          label="Total cash"
+          label="Total Cash"
           type="number"
           step="0.001"
           required
@@ -435,176 +427,232 @@ async function handleSubmit() {
           @update:model-value="(v) => (form.total_cash = v === '' ? null : Number(v))"
         />
         <BaseInput
-          id="per_gram_cash"
-          :model-value="form.per_gram_cash === null ? '' : String(form.per_gram_cash)"
-          label="Per-gram cash"
+          id="taken_total_cash"
+          :model-value="takenTotalCash === null ? '' : String(takenTotalCash)"
+          label="Taken"
           type="number"
           step="0.001"
-          required
           size="sm"
-          :error="fieldErrors.per_gram_cash"
-          @update:model-value="(v) => (form.per_gram_cash = v === '' ? null : Number(v))"
+          @update:model-value="
+            (v) => {
+              takenTotalCashTouched = true
+              takenTotalCash = v === '' ? null : Number(v)
+            }
+          "
         />
+
+        <div class="sm:col-span-2">
+          <BaseSwitch
+            id="amnt_transfer_to_head"
+            v-model="form.amnt_transfer_to_head"
+            label="Amount Given To Purchaser"
+            size="sm"
+            :disabled="!!correction"
+          />
+        </div>
+
+        <div class="sm:col-span-2">
+          <BaseInput
+            id="per_gram_cash"
+            :model-value="form.per_gram_cash === null ? '' : String(form.per_gram_cash)"
+            label="Per Gram Cash"
+            type="number"
+            step="0.001"
+            required
+            size="sm"
+            :error="fieldErrors.per_gram_cash"
+            @update:model-value="(v) => (form.per_gram_cash = v === '' ? null : Number(v))"
+          />
+        </div>
+
+        <!-- Worked out: Total Cash ÷ Per Gram Cash. -->
         <BaseInput
           id="purity"
           :model-value="purity === null ? '' : String(purity)"
-          label="Purity (calculated)"
+          label="Purity"
           type="number"
           readonly
           size="sm"
           :error="fieldErrors.purity"
         />
+        <BaseInput
+          id="taken_purity"
+          :model-value="takenPurity === null ? '' : String(takenPurity)"
+          label="Taken Purity"
+          type="number"
+          step="0.001"
+          size="sm"
+          @update:model-value="
+            (v) => {
+              takenPurityTouched = true
+              takenPurity = v === '' ? null : Number(v)
+            }
+          "
+        />
 
+        <div class="sm:col-span-2">
+          <BaseInput
+            id="touch"
+            :model-value="form.touch === null ? '' : String(form.touch)"
+            label="Touch"
+            type="number"
+            step="0.001"
+            required
+            size="sm"
+            :error="fieldErrors.touch"
+            @update:model-value="(v) => (form.touch = v === '' ? null : Number(v))"
+          />
+        </div>
+
+        <!-- Worked out: Purity × 100 ÷ Touch. -->
         <BaseInput
           id="total_grams"
           :model-value="totalGrams === null ? '' : String(totalGrams)"
-          label="Total grams (calculated)"
+          label="Grams"
           type="number"
           readonly
           size="sm"
           :error="fieldErrors.total_grams"
         />
-        <BaseCheckbox
-          v-model="form.amnt_transfer_to_head"
-          label="Transfer amount to head"
-          class="self-end pb-2"
-          :disabled="!!correction"
+        <BaseInput
+          id="taken_total_grams"
+          :model-value="takenTotalGrams === null ? '' : String(takenTotalGrams)"
+          label="Taken Grams"
+          type="number"
+          step="0.001"
+          size="sm"
+          @update:model-value="
+            (v) => {
+              takenTotalGramsTouched = true
+              takenTotalGrams = v === '' ? null : Number(v)
+            }
+          "
         />
       </div>
-
-      <div class="rounded-lg border border-slate-200 p-3">
-        <h3 class="text-sm font-semibold text-slate-900">Taken (partial delivery)</h3>
-        <p class="mt-1 mb-3 text-xs text-slate-500">
-          Defaults to the full amount above — lower these only if the customer took less than the
-          full total cash, purity, or grams in this delivery.
-        </p>
-        <div class="grid gap-3 sm:grid-cols-3">
-          <BaseInput
-            id="taken_total_cash"
-            :model-value="takenTotalCash === null ? '' : String(takenTotalCash)"
-            label="Taken total cash"
-            type="number"
-            step="0.001"
-            size="sm"
-            @update:model-value="
-              (v) => {
-                takenTotalCashTouched = true
-                takenTotalCash = v === '' ? null : Number(v)
-              }
-            "
-          />
-          <BaseInput
-            id="taken_purity"
-            :model-value="takenPurity === null ? '' : String(takenPurity)"
-            label="Taken purity"
-            type="number"
-            step="0.001"
-            size="sm"
-            @update:model-value="
-              (v) => {
-                takenPurityTouched = true
-                takenPurity = v === '' ? null : Number(v)
-              }
-            "
-          />
-          <BaseInput
-            id="taken_total_grams"
-            :model-value="takenTotalGrams === null ? '' : String(takenTotalGrams)"
-            label="Taken total grams"
-            type="number"
-            step="0.001"
-            size="sm"
-            @update:model-value="
-              (v) => {
-                takenTotalGramsTouched = true
-                takenTotalGrams = v === '' ? null : Number(v)
-              }
-            "
-          />
-        </div>
-      </div>
-
-      <BaseTextarea id="remarks" v-model="form.remarks" label="Remarks" size="sm" :rows="2" />
 
       <div v-if="!correction">
         <BaseFileInput
           id="images"
           v-model="images"
-          label="Receipt images"
+          label="Photos"
           hint="JPG, PNG, or WEBP, up to 5 MB each."
         />
         <p v-if="fieldErrors.images" class="mt-2 text-sm text-red-600">{{ fieldErrors.images }}</p>
       </div>
 
-      <section v-if="form.amnt_transfer_to_head" class="border-t border-slate-200 pt-4">
-        <div class="mb-3 flex items-center justify-between">
-          <h3 class="text-sm font-semibold text-slate-900">Payment sources</h3>
-          <BaseButton variant="secondary" type="button" :icon="Plus" @click="addSource">
-            Add source
-          </BaseButton>
-        </div>
+      <BaseSelect
+        id="item_id"
+        :model-value="form.item_id"
+        label="Item"
+        required
+        size="sm"
+        placeholder="Choose Item"
+        :options="itemOptions"
+        :reload="reloadItems"
+        :disabled="!!correction"
+        :error="fieldErrors.item_id"
+        @update:model-value="(v) => (form.item_id = v as number | null)"
+      />
 
-        <div
-          v-for="(source, index) in form.amount_sources"
-          :key="index"
-          class="mb-3 grid items-end gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_auto]"
-        >
-          <BaseSelect
-            :id="`source_${index}`"
-            :model-value="source.source"
-            label="Source"
-            size="sm"
-            :options="sourceTypeOptions"
-            @update:model-value="(v) => (source.source = v as CashTxnSourceType)"
-          />
-          <BaseInput
-            :id="`source_amount_${index}`"
-            :model-value="source.amount === null ? '' : String(source.amount)"
-            label="Amount"
-            type="number"
-            step="0.001"
-            size="sm"
-            :error="fieldErrors[`amount_sources.${index}.amount`]"
-            @update:model-value="(v) => (source.amount = v === '' ? null : Number(v))"
-          />
-          <button
-            type="button"
-            class="mb-1 justify-self-start rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
-            aria-label="Remove source"
-            :disabled="form.amount_sources.length === 1"
-            @click="removeSource(index)"
-          >
-            <Trash class="h-4 w-4" />
-          </button>
-
-          <BaseSelect
-            v-if="source.source === 'BANK'"
-            :id="`source_bank_${index}`"
-            :model-value="source.bank_id"
-            label="Bank"
-            size="sm"
-            placeholder="Select a bank…"
-            :options="bankOptions"
-            :reload="reloadBanks"
-            :error="fieldErrors[`amount_sources.${index}.bank_id`]"
-            @update:model-value="(v) => (source.bank_id = v as number | null)"
-          />
-        </div>
-
-        <div
-          class="flex items-center justify-between rounded-lg px-3 py-2 text-sm"
-          :class="sourceTotalMatches ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
-        >
-          <span>Sources total: {{ sourceTotal.toFixed(2) }}</span>
-          <span>Total cash: {{ (form.total_cash ?? 0).toFixed(2) }}</span>
+      <section v-if="form.amnt_transfer_to_head" aria-labelledby="pg-sources-heading">
+        <h3 id="pg-sources-heading" class="mb-2 text-base font-medium text-slate-900">Amount Sources</h3>
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="w-full min-w-[36rem] text-sm" data-testid="pg-sources">
+            <thead class="bg-slate-50 text-left text-xs font-semibold text-slate-600">
+              <tr>
+                <th class="w-12 px-3 py-2"><span class="sr-only">Remove</span></th>
+                <th class="w-16 px-3 py-2">S.No.</th>
+                <th class="px-3 py-2">Source</th>
+                <th class="px-3 py-2">Bank</th>
+                <th class="px-3 py-2">Amount</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="(source, index) in form.amount_sources" :key="index" class="align-top">
+                <td class="px-3 py-2">
+                  <button
+                    type="button"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-red-600 text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    :aria-label="`Remove source ${index + 1}`"
+                    :disabled="form.amount_sources.length === 1"
+                    @click="removeSource(index)"
+                  >
+                    <Minus class="h-4 w-4" />
+                  </button>
+                </td>
+                <td class="px-3 py-2 pt-3 tabular-nums text-slate-700">{{ index + 1 }}</td>
+                <td class="relative px-3 py-2">
+                  <label :for="`source_${index}`" class="sr-only">Source, row {{ index + 1 }}</label>
+                  <BaseSelect
+                    :id="`source_${index}`"
+                    :model-value="source.source"
+                    size="sm"
+                    :options="sourceTypeOptions"
+                    clear-to="CASH_ON_HAND"
+                    @update:model-value="(v) => (source.source = v as CashTxnSourceType)"
+                  />
+                </td>
+                <td class="relative px-3 py-2">
+                  <label :for="`source_bank_${index}`" class="sr-only">Bank, row {{ index + 1 }}</label>
+                  <!-- Only a Bank source takes a bank (the payload drops it otherwise). -->
+                  <BaseSelect
+                    :id="`source_bank_${index}`"
+                    :model-value="source.source === 'BANK' ? source.bank_id : null"
+                    size="sm"
+                    placeholder="Choose Bank"
+                    :options="bankOptions"
+                    :reload="reloadBanks"
+                    :disabled="source.source !== 'BANK'"
+                    :error="fieldErrors[`amount_sources.${index}.bank_id`]"
+                    @update:model-value="(v) => (source.bank_id = v as number | null)"
+                  />
+                </td>
+                <td class="px-3 py-2">
+                  <BaseInput
+                    :id="`source_amount_${index}`"
+                    :model-value="source.amount === null ? '' : String(source.amount)"
+                    type="number"
+                    step="0.001"
+                    size="sm"
+                    :aria-label="`Amount, row ${index + 1}`"
+                    :error="fieldErrors[`amount_sources.${index}.amount`]"
+                    @update:model-value="(v) => (source.amount = v === '' ? null : Number(v))"
+                  />
+                </td>
+              </tr>
+            </tbody>
+            <tfoot class="border-t border-slate-200 bg-slate-50">
+              <tr>
+                <td class="px-3 py-2">
+                  <button
+                    type="button"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-emerald-700 text-white hover:bg-emerald-800"
+                    aria-label="Add source"
+                    @click="addSource"
+                  >
+                    <Plus class="h-4 w-4" />
+                  </button>
+                </td>
+                <!-- The sources must add up to Total Cash (checked on Save). -->
+                <td
+                  colspan="4"
+                  class="px-3 py-2 text-right text-xs tabular-nums"
+                  :class="sourceTotalMatches ? 'text-emerald-700' : 'text-amber-700'"
+                  data-testid="pg-sources-total"
+                >
+                  Sources total {{ sourceTotal.toFixed(2) }} of Total Cash {{ (form.total_cash ?? 0).toFixed(2) }}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
       </section>
 
-      <div class="flex items-center gap-3 border-t border-slate-200 pt-4">
+      <div class="flex items-center justify-between gap-3 border-t border-slate-200 pt-4">
+        <BaseButton variant="secondary" type="button" @click="emit('close')">Close</BaseButton>
         <BaseButton type="submit" :disabled="isSaving">
           {{ isSaving ? 'Saving…' : correction ? 'Save correction' : 'Save' }}
         </BaseButton>
-        <BaseButton variant="secondary" type="button" @click="emit('close')">Close</BaseButton>
       </div>
     </form>
   </BaseModal>

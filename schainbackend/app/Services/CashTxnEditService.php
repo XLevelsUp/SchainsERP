@@ -103,6 +103,11 @@ class CashTxnEditService
             if ($txn->type === 'AUTO_ENTRY' && $newMethod !== 'CASH_ON_HAND') {
                 throw new InvalidArgumentException('Cash Auto Entry entries are always cash on hand.');
             }
+            if ($txn->isRecordOnly() && $newMethod !== 'CASH_ON_HAND') {
+                throw new InvalidArgumentException(
+                    'This entry only records its amount (Amount Transfer From Head: No), so it has no source to change.'
+                );
+            }
             $newBankId = $newMethod === 'BANK'
                 ? ($data['bank_account_id'] ?? $txn->bank_account_id)
                 : null;
@@ -113,6 +118,11 @@ class CashTxnEditService
 
             $old = $this->effects($txn->type, (string) $txn->amount, $txn->payment_method, $txn->bank_account_id);
             $new = $this->effects($txn->type, $newAmount, $newMethod, $newBankId);
+            // A record-only entry (2026-12-19) moved nothing and still moves
+            // nothing: only its recorded amount and details change.
+            if ($txn->isRecordOnly()) {
+                $old = $new = $this->effects($txn->type, '0', $txn->payment_method, null);
+            }
 
             $delta = [];
             foreach (['sender', 'recipient'] as $side) {

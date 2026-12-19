@@ -54,6 +54,9 @@ export interface CashTxnHistoryRow {
   remainder: string | null
   remainder_at: string | null
   is_hide: boolean
+  // false = a Pay recorded with "Amount Transfer From Head" No: no balance
+  // moved (2026-12-19). Absent from older backends, which means true.
+  amnt_transfer_from_head?: boolean
   added_at: string | null
   given_by_user: CashTxnHistoryUserRef | null
   given_to_user: CashTxnHistoryUserRef | null

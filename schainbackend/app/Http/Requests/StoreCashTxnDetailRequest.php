@@ -36,12 +36,29 @@ class StoreCashTxnDetailRequest extends FormRequest
             }
         }
 
-        $this->merge([
+        $merge = [
             'sender_id' => $senderId,
             'recipient_id' => $recipientId,
             'payment_method' => $this->input('payment_method') ?? $this->input('souce_type'),
             'bank_account_id' => $this->input('bank_account_id') ?? $this->input('bank_id'),
-        ]);
+        ];
+
+        // Pay's "Amount Transfer From Head" = No (2026-12-19): the entry only
+        // records the amount, so it has no amount source (the modal hides
+        // Source Type). Stored as cash on hand, no bank.
+        if ($this->recordOnly()) {
+            $merge['payment_method'] = 'CASH_ON_HAND';
+            $merge['bank_account_id'] = null;
+        }
+
+        $this->merge($merge);
+    }
+
+    /** "Amount Transfer From Head" switched to No. */
+    public function recordOnly(): bool
+    {
+        return $this->has('amnt_transfer_from_head')
+            && filter_var($this->input('amnt_transfer_from_head'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === false;
     }
 
     /**
@@ -68,6 +85,14 @@ class StoreCashTxnDetailRequest extends FormRequest
             // Legacy Yii2 Yes/No Toggle Support
             'amnt_transfer_to_head' => 'nullable|boolean',
             'head_id' => 'nullable|integer|exists:user_details,user_id',
+
+            // Pay's "Amount Transfer From Head" (2026-12-19); Pay only for now.
+            'amnt_transfer_from_head' => $this->is('*out') ? 'sometimes|boolean' : 'prohibited',
+
+            // Saved on the entry and also as a note in the signed-in user's
+            // Reminders (2026-12-19). remainder_at is a date.
+            'remainder' => 'nullable|string|max:255',
+            'remainder_at' => 'nullable|date',
         ];
     }
 

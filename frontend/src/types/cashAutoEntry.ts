@@ -16,9 +16,9 @@ export interface CashAutoEntryTransactionInput {
   amount: number | null
   category_id: number | null
   remarks: string
-  // Accepted by the request but not in CashTxnDetail's $fillable, so it's
-  // silently dropped server-side right now — kept in the form to match the
-  // documented contract, not because it currently does anything.
+  // The row's Date-Time. CashAutoEntryService dates the entry with it
+  // (created_at); empty = now. The form holds the datetime-local value
+  // ("YYYY-MM-DDTHH:MM") and CashAutoEntryModal sends "YYYY-MM-DD HH:MM:SS".
   added_at: string
   images: File[]
 }

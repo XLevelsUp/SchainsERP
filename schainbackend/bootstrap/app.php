@@ -42,6 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'user.permission' => \App\Http\Middleware\EnsureUserPermission::class,
             // App: ends the session of a user whose role was switched off.
             'app.session' => \App\Http\Middleware\EnsureAppSession::class,
+            // App: a cash action the other party's role doesn't allow (2026-12-19).
+            'cash.action' => \App\Http\Middleware\EnsureCashActionAllowed::class,
         ]);
 
         $middleware->redirectGuestsTo(fn (Request $request) => abort(response()->json([

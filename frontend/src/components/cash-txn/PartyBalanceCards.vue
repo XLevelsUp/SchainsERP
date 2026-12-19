@@ -50,8 +50,18 @@ const props = withDefaults(
     // before submitting, without changing the underlying OB/CB numbers.
     // Ignored on gold screens (no Hand Cash/RTGS Cash split there).
     activeColumn?: 'cash' | 'rtgs' | null
+    // Column headings. The legacy Purchase Gold dialog says "Cash" / "RTGS"
+    // (2026-12-19); the other dialogs keep "Hand Cash" / "RTGS Cash".
+    cashLabel?: string
+    rtgsLabel?: string
   }>(),
-  { isLoading: false, activeColumn: null, rightLabel: undefined },
+  {
+    isLoading: false,
+    activeColumn: null,
+    rightLabel: undefined,
+    cashLabel: 'Hand Cash',
+    rtgsLabel: 'RTGS Cash',
+  },
 )
 
 const hasRight = computed(() => props.rightLabel !== undefined)
@@ -96,10 +106,10 @@ function fmtGold(value: number | null | undefined, shown: boolean) {
         <tr class="bg-slate-50 text-left text-xs font-semibold text-slate-600">
           <th class="px-3 py-2">{{ leftLabel }}</th>
           <th class="px-3 py-2 text-right" :class="activeColumn === 'cash' ? 'text-brand-700' : ''">
-            Hand Cash
+            {{ cashLabel }}
           </th>
           <th class="px-3 py-2 text-right" :class="activeColumn === 'rtgs' ? 'text-brand-700' : ''">
-            RTGS Cash
+            {{ rtgsLabel }}
           </th>
           <th class="px-3 py-2 text-right">Total</th>
           <template v-if="showGold">
@@ -115,16 +125,16 @@ function fmtGold(value: number | null | undefined, shown: boolean) {
             class="px-3 py-2 text-right tabular-nums"
             :class="activeColumn === 'cash' ? 'font-semibold text-slate-900' : 'text-slate-700'"
           >
-            {{ leftObCash.toLocaleString() }}
+            {{ fmt(leftObCash) }}
           </td>
           <td
             class="px-3 py-2 text-right tabular-nums"
             :class="activeColumn === 'rtgs' ? 'font-semibold text-slate-900' : 'text-slate-700'"
           >
-            {{ leftObRtgs.toLocaleString() }}
+            {{ fmt(leftObRtgs) }}
           </td>
           <td class="px-3 py-2 text-right font-semibold tabular-nums text-slate-700">
-            {{ (leftObCash + leftObRtgs).toLocaleString() }}
+            {{ fmt(leftObCash + leftObRtgs) }}
           </td>
           <template v-if="showGold">
             <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ fmtGold(leftObGrams, leftShowsGrams) }}</td>
@@ -146,7 +156,7 @@ function fmtGold(value: number | null | undefined, shown: boolean) {
             {{ fmt(leftCbRtgs) }}
           </td>
           <td class="px-3 py-2 text-right font-semibold tabular-nums text-slate-900">
-            {{ leftCbCash === null || leftCbRtgs === null ? '—' : (leftCbCash + leftCbRtgs).toLocaleString() }}
+            {{ leftCbCash === null || leftCbRtgs === null ? '—' : fmt(leftCbCash + leftCbRtgs) }}
           </td>
           <template v-if="showGold">
             <td class="px-3 py-2 text-right font-semibold tabular-nums text-slate-900">{{ fmtGold(leftCbGrams, leftShowsGrams) }}</td>
@@ -161,10 +171,10 @@ function fmtGold(value: number | null | undefined, shown: boolean) {
         <tr class="bg-slate-50 text-left text-xs font-semibold text-slate-600">
           <th class="px-3 py-2">{{ rightLabel }}</th>
           <th class="px-3 py-2 text-right" :class="activeColumn === 'cash' ? 'text-brand-700' : ''">
-            Hand Cash
+            {{ cashLabel }}
           </th>
           <th class="px-3 py-2 text-right" :class="activeColumn === 'rtgs' ? 'text-brand-700' : ''">
-            RTGS Cash
+            {{ rtgsLabel }}
           </th>
           <th class="px-3 py-2 text-right">Total</th>
           <template v-if="showGold">

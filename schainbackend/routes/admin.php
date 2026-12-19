@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Admin\AdminAuthController;
 use App\Http\Controllers\Api\Admin\AdminReportController;
 use App\Http\Controllers\Api\SystemSettingController;
 use App\Http\Controllers\Api\Admin\OpeningBalanceController;
+use App\Http\Controllers\Api\Admin\RoleCashActionsController;
 use App\Http\Controllers\Api\Admin\RoleStatusController;
 use App\Http\Controllers\Api\Admin\UserFormProfileController;
 use App\Http\Controllers\Api\Admin\UserStatusController;
@@ -129,6 +130,11 @@ Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(functio
         ->whereNumber('role')
         ->middleware('special.password')
         ->name('roles.status');
+    // Which Cash Management buttons the role's users get (2026-12-19), no
+    // special password (agreed).
+    Route::match(['put', 'patch'], 'roles/{role}/cash-actions', [RoleCashActionsController::class, 'update'])
+        ->whereNumber('role')
+        ->name('roles.cash-actions');
 
     // The phone book (agreed 2026-11-24): its own list of contacts, not the
     // users table. Users the console creates are added to it

@@ -40,6 +40,8 @@ class CashTxnDetail extends Model
         'remainder_at',
         'is_hide',
         'bank_entry_date',
+        // false = the entry only records the amount; no balance moved (2026-12-19).
+        'amnt_transfer_from_head',
     ];
 
     protected $casts = [
@@ -60,7 +62,15 @@ class CashTxnDetail extends Model
         'bank_account_id' => 'integer',
         'added_by' => 'integer',
         'cash_to_gold_id' => 'integer',
+        'amnt_transfer_from_head' => 'boolean',
     ];
+
+    /** True when the entry only records its amount: no balance moved (2026-12-19). */
+    public function isRecordOnly(): bool
+    {
+        // A row read before the column existed (or a partial select) moved balances.
+        return $this->amnt_transfer_from_head === false;
+    }
 
     /**
      * The opening/closing snapshots are each party's balance at the time.

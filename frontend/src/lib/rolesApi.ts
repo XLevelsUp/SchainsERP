@@ -1,5 +1,5 @@
 import { api as appApi, type ApiClient, type ApiResponse } from './api'
-import type { Role, RoleFormValues, RoleStatusResult } from '@/types'
+import type { CashActionKey, Role, RoleFormValues, RoleStatusResult } from '@/types'
 
 const RESOURCE = '/roles'
 
@@ -28,6 +28,13 @@ export function createRolesApi(api: ApiClient) {
     setStatus: (id: number, isActive: boolean) =>
       api
         .put<ApiResponse<RoleStatusResult>>(`${RESOURCE}/${id}/status`, { is_active: isActive })
+        .then((r) => r.data),
+
+    // Admin console only, no special password (2026-12-19): which Cash
+    // Management buttons the role's users get. Answers with the saved role.
+    setCashActions: (id: number, cashActions: CashActionKey[]) =>
+      api
+        .put<ApiResponse<Role>>(`${RESOURCE}/${id}/cash-actions`, { cash_actions: cashActions })
         .then((r) => r.data),
   }
 }

@@ -23,6 +23,8 @@ class CashTxnHistoryResource extends JsonResource
             'remainder' => $this->remainder,
             'remainder_at' => $this->remainder_at ? \Carbon\Carbon::parse($this->remainder_at)->toDateString() : null,
             'is_hide' => (bool) $this->is_hide,
+            // false = Pay with "Amount Transfer From Head" No: recorded, no balance moved (2026-12-19).
+            'amnt_transfer_from_head' => $this->amnt_transfer_from_head !== false,
             'added_at' => $this->created_at ? $this->created_at->toDateString() : null,
             
             // Nested relations with constrained data

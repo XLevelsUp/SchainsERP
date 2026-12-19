@@ -16,8 +16,16 @@ import { useTableColumns } from '@/lib/useTableColumns'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/date'
 import { createRolesApi, isRoleActive } from '@/lib/rolesApi'
+import {
+  CASH_ACTION_GROUPS,
+  CASH_ACTION_LABELS,
+  cashActionsSummary,
+  roleCashActions,
+  sameCashActions,
+  sortCashActions,
+} from '@/lib/cashActions'
 import { useToastStore } from '@/stores/toast'
-import type { DataTableColumn, Role } from '@/types'
+import type { CashActionKey, DataTableColumn, Role } from '@/types'
 import SpecialPasswordDialog from '../components/SpecialPasswordDialog.vue'
 import { adminApiWithSpecialPassword } from '../lib/adminApi'
 import { rolesApi } from '../lib/resources'
@@ -207,6 +215,54 @@ async function handleStatusChange(specialPassword: string) {
 // ---- view -----------------------------------------------------------------
 const viewing = ref<Role | null>(null)
 
+// The role's Cash Management buttons (2026-12-19): ticked here, saved with
+// Save, no special password (audited). A role never set shows its starting
+// values (SALARY: PAY and RECEIVE; every other role: all seven).
+const cashDraft = ref<CashActionKey[]>([])
+const cashError = ref('')
+const isSavingCash = ref(false)
+
+function openView(role: Role) {
+  viewing.value = role
+  cashDraft.value = roleCashActions(role)
+  cashError.value = ''
+}
+
+function closeView() {
+  if (isSavingCash.value) return
+  viewing.value = null
+}
+
+const cashChanged = computed(
+  () => viewing.value !== null && !sameCashActions(cashDraft.value, roleCashActions(viewing.value)),
+)
+
+function toggleCashAction(action: CashActionKey, on: boolean) {
+  const others = cashDraft.value.filter((a) => a !== action)
+  cashDraft.value = sortCashActions(on ? [...others, action] : others)
+}
+
+async function saveCashActions() {
+  const role = viewing.value
+  if (!role || isSavingCash.value || !cashChanged.value) return
+  isSavingCash.value = true
+  cashError.value = ''
+  try {
+    const saved = await rolesApi.setCashActions(role.id, sortCashActions(cashDraft.value))
+    roles.value = roles.value.map((r) => (r.id === saved.id ? { ...r, ...saved } : r))
+    viewing.value = { ...role, ...saved }
+    cashDraft.value = roleCashActions(saved)
+    toast.show(`Cash Management buttons for ${saved.role} saved: ${cashActionsSummary(cashDraft.value)}.`, 'success')
+  } catch (err) {
+    cashError.value =
+      err instanceof ApiError
+        ? (Object.values(err.errors ?? {})[0]?.[0] ?? err.message)
+        : 'Failed to save the Cash Management buttons.'
+  } finally {
+    isSavingCash.value = false
+  }
+}
+
 // Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
 useCompactPage()
 </script>
@@ -340,7 +396,7 @@ useCompactPage()
             type="button"
             class="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             :aria-label="`View ${row.role}`"
-            @click="viewing = row"
+            @click="openView(row)"
           >
             <Eye class="h-4 w-4" />
           </button>
@@ -349,7 +405,7 @@ useCompactPage()
     </DataTable>
     </LoadingOverlay>
 
-    <BaseModal v-if="viewing" :title="viewing.role" max-width="max-w-md" @close="viewing = null">
+    <BaseModal v-if="viewing" :title="viewing.role" max-width="max-w-md" @close="closeView">
       <dl class="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-3 text-sm">
         <dt class="text-slate-500">Role</dt>
         <dd class="font-medium text-slate-900">{{ viewing.role }}</dd>
@@ -367,8 +423,42 @@ useCompactPage()
         <dt class="text-slate-500">ID</dt>
         <dd class="text-slate-900 tabular-nums">{{ viewing.id }}</dd>
       </dl>
-      <div class="flex justify-end border-t border-slate-200 pt-4">
-        <BaseButton variant="secondary" @click="viewing = null">Close</BaseButton>
+
+      <section
+        class="border-t border-slate-200 pt-4"
+        aria-labelledby="role-cash-actions-heading"
+        data-testid="role-cash-actions"
+      >
+        <h3 id="role-cash-actions-heading" class="text-sm font-semibold text-slate-900">
+          Cash Management buttons
+        </h3>
+        <p class="mt-0.5 text-xs text-slate-500">
+          The buttons shown for a {{ viewing.role }} user in Cash Management. Unticked ones are hidden there and
+          refused from every screen.
+          <template v-if="viewing.cash_actions == null">Never changed: these are the starting values.</template>
+        </p>
+        <div class="mt-3 grid grid-cols-2 gap-4">
+          <fieldset v-for="group in CASH_ACTION_GROUPS" :key="group.key">
+            <legend class="mb-1.5 text-xs font-medium text-slate-500">{{ group.label }}</legend>
+            <div class="space-y-1.5">
+              <BaseCheckbox
+                v-for="action in group.actions"
+                :id="`cash_action_${action}`"
+                :key="action"
+                :model-value="cashDraft.includes(action)"
+                :label="CASH_ACTION_LABELS[action]"
+                :disabled="isSavingCash"
+                @update:model-value="(on: boolean) => toggleCashAction(action, on)"
+              />
+            </div>
+          </fieldset>
+        </div>
+        <p v-if="cashError" class="mt-2 text-sm text-red-600" role="alert">{{ cashError }}</p>
+      </section>
+
+      <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
+        <BaseButton variant="secondary" :disabled="isSavingCash" @click="closeView">Close</BaseButton>
+        <BaseButton :disabled="!cashChanged" :loading="isSavingCash" @click="saveCashActions">Save</BaseButton>
       </div>
     </BaseModal>
 

@@ -42,7 +42,7 @@ function buildHistoryQuery(params: CashTxnHistoryQuery): string {
   return s ? `?${s}` : ''
 }
 
-function toPayload(form: CashTxnPostFormValues) {
+export function toCashTxnPayload(form: CashTxnPostFormValues) {
   const payload: Record<string, unknown> = {
     sender_id: form.sender_id,
     recipient_id: form.recipient_id,
@@ -57,6 +57,19 @@ function toPayload(form: CashTxnPostFormValues) {
   // send null rather than omit for CASH_ON_HAND so it always overwrites.
   payload.bank_account_id = form.payment_method === 'BANK' ? form.bank_account_id : null
 
+  // Pay's "Amount Transfer From Head" and Remainder fields (2026-12-19):
+  // sent only when set, so Receive's request is unchanged.
+  if (form.amnt_transfer_from_head !== undefined) {
+    payload.amnt_transfer_from_head = form.amnt_transfer_from_head
+    if (!form.amnt_transfer_from_head) {
+      // Record only: no source.
+      payload.payment_method = 'CASH_ON_HAND'
+      payload.bank_account_id = null
+    }
+  }
+  if (form.remainder?.trim()) payload.remainder = form.remainder.trim()
+  if (form.remainder_at) payload.remainder_at = form.remainder_at
+
   return payload
 }
 
@@ -70,14 +83,14 @@ export const cashTxnDetailsApi = {
   // multipart since PR #16 made images real file uploads on this endpoint.
   postIncome: (form: CashTxnPostFormValues, actingUserId: number) =>
     api
-      .postForm<ApiResponse<CashTxnPostResult>>(`${RESOURCE}/in`, buildMultipartForm(toPayload(form)), {
+      .postForm<ApiResponse<CashTxnPostResult>>(`${RESOURCE}/in`, buildMultipartForm(toCashTxnPayload(form)), {
         'X-User-ID': String(actingUserId),
       })
       .then((r) => r.data),
 
   postExpense: (form: CashTxnPostFormValues, actingUserId: number) =>
     api
-      .postForm<ApiResponse<CashTxnPostResult>>(`${RESOURCE}/out`, buildMultipartForm(toPayload(form)), {
+      .postForm<ApiResponse<CashTxnPostResult>>(`${RESOURCE}/out`, buildMultipartForm(toCashTxnPayload(form)), {
         'X-User-ID': String(actingUserId),
       })
       .then((r) => r.data),

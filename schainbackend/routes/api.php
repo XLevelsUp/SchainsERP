@@ -166,14 +166,24 @@ Route::prefix('v1')->group(function () {
 
         // Entering cash and gold values: heads, or users with the "can act as
         // head" permission (EnsureCanActAsHead).
+        //
+        // cash.action (2026-12-19): each also refuses an action the other
+        // party's role doesn't allow (App\Support\CashActions).
         Route::middleware('act.as.head')->group(function () {
-            Route::post('purchase-gold', [PurchaseGoldController::class, 'store']);
-            Route::post('sale-gold', [SaleGoldController::class, 'store']);
-            Route::post('cash-txn-details/in', [CashTxnDetailController::class, 'postIncome']);
-            Route::post('cash-txn-details/out', [CashTxnDetailController::class, 'postExpense']);
-            Route::post('cash-txn-details/auto-entry', [CashTxnDetailController::class, 'autoEntry']);
-            Route::post('cash-to-gold', [CashToGoldController::class, 'store']);
-            Route::post('gold-to-cash', [GoldToCashController::class, 'store']);
+            Route::post('purchase-gold', [PurchaseGoldController::class, 'store'])
+                ->middleware('cash.action:PURCHASE_GOLD,customer_id');
+            Route::post('sale-gold', [SaleGoldController::class, 'store'])
+                ->middleware('cash.action:SALE_GOLD,customer_id');
+            Route::post('cash-txn-details/in', [CashTxnDetailController::class, 'postIncome'])
+                ->middleware('cash.action:RECEIVE,sender_id|given_by');
+            Route::post('cash-txn-details/out', [CashTxnDetailController::class, 'postExpense'])
+                ->middleware('cash.action:PAY,recipient_id|given_to');
+            Route::post('cash-txn-details/auto-entry', [CashTxnDetailController::class, 'autoEntry'])
+                ->middleware('cash.action:AUTO_ENTRY,cash_user_id');
+            Route::post('cash-to-gold', [CashToGoldController::class, 'store'])
+                ->middleware('cash.action:CASH_TO_GOLD,customer_id');
+            Route::post('gold-to-cash', [GoldToCashController::class, 'store'])
+                ->middleware('cash.action:GOLD_TO_CASH,customer_id');
         });
         
         // System Settings: read by everyone (the stock screens read
@@ -213,8 +223,9 @@ Route::prefix('v1/stock')->middleware(['auth:api', 'app.session'])->group(functi
         Route::post('auto-entry', [StockDetailsController::class, 'postAutoEntry']);
         Route::post('hide', [StockDetailsController::class, 'postHide']);
         Route::post('unhide', [StockDetailsController::class, 'postUnhide']);
+        // A Pay to given_to: refused when given_to's role doesn't allow PAY (2026-12-19).
         Route::post('cash-out', [StockDetailsController::class, 'postCash'])
-            ->middleware('user.permission:is_cash_mngmt_need_to_shown');
+            ->middleware(['user.permission:is_cash_mngmt_need_to_shown', 'cash.action:PAY,given_to']);
     });
 
     Route::get('reports/items-obcb/export', [StockDetailsController::class, 'exportHistoryItemsObcb']);

@@ -100,7 +100,7 @@ function typeBadge(type: CashTxnHistoryType) {
 }
 
 function methodLabel(row: CashTxnHistoryRow) {
-  return cashMethodLabel(row.payment_method, row.bank?.bank_name)
+  return cashMethodLabel(row.payment_method, row.bank?.bank_name, row.amnt_transfer_from_head)
 }
 
 const rangeLabel = computed(() => {

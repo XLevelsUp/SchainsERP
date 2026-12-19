@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
-import { Upload, X } from 'lucide-vue-next'
+import { FolderOpen, Upload, X } from 'lucide-vue-next'
 
 const props = withDefaults(
   defineProps<{
@@ -16,6 +16,11 @@ const props = withDefaults(
     // false = single-file slot (e.g. a user's proof image): picking or
     // dropping replaces the current file instead of appending.
     multiple?: boolean
+    // The legacy Photos field (2026-12-19): a tall drop zone plus a
+    // "Select files… | Browse …" bar under it. Opt-in; dropText replaces
+    // the drop zone's wording.
+    browseBar?: boolean
+    dropText?: string
   }>(),
   {
     label: undefined,
@@ -24,6 +29,8 @@ const props = withDefaults(
     accept: 'image/jpeg,image/png,image/webp',
     compact: false,
     multiple: true,
+    browseBar: false,
+    dropText: undefined,
   },
 )
 
@@ -169,8 +176,11 @@ function formatSize(bytes: number) {
 
     <label
       :for="id"
-      class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-4 text-sm text-slate-500 transition-colors hover:border-brand-400 hover:text-brand-600"
-      :class="isDragging ? 'border-brand-500 bg-brand-50 text-brand-600' : 'border-slate-300'"
+      class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 text-sm text-slate-500 transition-colors hover:border-brand-400 hover:text-brand-600"
+      :class="[
+        isDragging ? 'border-brand-500 bg-brand-50 text-brand-600' : 'border-slate-300',
+        browseBar ? 'py-12' : 'py-4',
+      ]"
       @dragover.prevent="isDragging = true"
       @dragleave.prevent="isDragging = false"
       @drop.prevent="onDrop"
@@ -179,12 +189,33 @@ function formatSize(bytes: number) {
       {{
         isDragging
           ? 'Drop to add'
-          : multiple
-            ? 'Add receipt images, or drag and drop'
-            : 'Add an image, or drag and drop'
+          : dropText
+            ? dropText
+            : multiple
+              ? 'Add receipt images, or drag and drop'
+              : 'Add an image, or drag and drop'
       }}
       <input :id="id" type="file" :accept="accept" :multiple="multiple" class="hidden" @change="onFileChange" />
     </label>
+    <div v-if="browseBar" class="flex">
+      <span
+        class="flex h-9 min-w-0 flex-1 items-center truncate rounded-l-md border border-r-0 border-slate-300 px-3 text-sm text-slate-500"
+        data-testid="file-input-selected"
+      >
+        {{
+          modelValue.length === 0
+            ? 'Select files…'
+            : `${modelValue.length} file${modelValue.length === 1 ? '' : 's'} selected`
+        }}
+      </span>
+      <label
+        :for="id"
+        class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-r-md bg-sky-700 px-3 text-sm font-medium text-white hover:bg-sky-800"
+      >
+        <FolderOpen class="h-4 w-4" aria-hidden="true" />
+        Browse …
+      </label>
+    </div>
     <p v-if="hint" class="text-xs text-slate-500">{{ hint }}</p>
 
     <ul v-if="modelValue.length" class="flex flex-col gap-1">

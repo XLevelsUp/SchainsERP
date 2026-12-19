@@ -1,4 +1,5 @@
 import type { OpeningBalanceInput } from './openingBalance'
+import type { CashActionKey } from './role'
 
 export type CategoryName = 'GRAMS' | 'PURITY' | 'BOTH'
 
@@ -41,6 +42,9 @@ export interface UserDetailListItem {
   hand_cash?: string
   rtgs_cash?: string
   last_cash_txn_date?: string | null
+  // module=cash (2026-12-19): the Cash Management buttons this user's role
+  // allows (lib/cashActions.ts). Missing = all seven.
+  cash_actions?: CashActionKey[]
 }
 
 // A user record as returned by the backend (password_hash/otp/report_password are hidden by the model).

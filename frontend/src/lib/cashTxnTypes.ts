@@ -34,8 +34,19 @@ export function cashTypeBadge(type: string): CashTypeBadge {
   return CASH_TYPE_BADGES[type] ?? { label: type, class: 'bg-slate-100 text-slate-600' }
 }
 
-/** "Cash on hand", or the bank's name for a bank (RTGS) entry. */
-export function cashMethodLabel(paymentMethod: string | null | undefined, bankName?: string | null): string {
+/**
+ * "Cash on hand", or the bank's name for a bank (RTGS) entry. A Pay saved
+ * with "Amount Transfer From Head" No (`amnt_transfer_from_head` false,
+ * 2026-12-19) has no source: "Recorded only".
+ */
+export function cashMethodLabel(
+  paymentMethod: string | null | undefined,
+  bankName?: string | null,
+  amntTransferFromHead?: boolean,
+): string {
+  if (amntTransferFromHead === false) return RECORDED_ONLY_LABEL
   if (paymentMethod === 'BANK') return bankName || 'Bank'
   return 'Cash on hand'
 }
+
+export const RECORDED_ONLY_LABEL = 'Recorded only'
