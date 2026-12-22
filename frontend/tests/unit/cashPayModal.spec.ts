@@ -126,9 +126,11 @@ describe('Pay dialog (legacy "Add Expense")', () => {
     const wrapper = await mountEntry('out')
     await wrapper.find('#amount').setValue('500')
     const cells = wrapper.findAll('tbody tr').map((tr) => tr.findAll('td').map((td) => td.text()))
-    // Head CB: 4013 − 500 = 3513; user CB: 0 + 500.
-    expect(cells[1]).toEqual(['CB', '3,513', '0', '3,513'])
-    expect(cells[3]).toEqual(['CB', '500', '0', '500'])
+    // Head CB: 4013 − 500 = 3513; user CB: 0 + 500. The change row shows the sum.
+    expect(cells[1]).toEqual(['Txn', '−500', '0', '−500'])
+    expect(cells[2]).toEqual(['CB', '3,513', '0', '3,513'])
+    expect(cells[4]).toEqual(['Txn', '+500', '0', '+500'])
+    expect(cells[5]).toEqual(['CB', '500', '0', '500'])
 
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -146,8 +148,11 @@ describe('Pay dialog (legacy "Add Expense")', () => {
     expect(fieldLabels(wrapper)).not.toContain('Source Type')
     expect(wrapper.find('[data-testid="pay-record-only"]').exists()).toBe(true)
     const cells = wrapper.findAll('tbody tr').map((tr) => tr.findAll('td').map((td) => td.text()))
-    expect(cells[1]).toEqual(['CB', '4,013', '0', '4,013'])
-    expect(cells[3]).toEqual(['CB', '0', '0', '0'])
+    // Record only: nothing moves, so the change row reads 0.
+    expect(cells[1]).toEqual(['Txn', '0', '0', '0'])
+    expect(cells[2]).toEqual(['CB', '4,013', '0', '4,013'])
+    expect(cells[4]).toEqual(['Txn', '0', '0', '0'])
+    expect(cells[5]).toEqual(['CB', '0', '0', '0'])
 
     await wrapper.find('form').trigger('submit')
     await flushPromises()

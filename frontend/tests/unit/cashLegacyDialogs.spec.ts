@@ -198,10 +198,22 @@ describe('Add Auto Entry dialog (legacy layout)', () => {
     expect(wrapper.find('[data-testid="ae-head"]').text()).toBe('NIHAA(MITHUN) : 4,013')
     const balance = wrapper.find('[data-testid="ae-balance"]')
     expect(balance.findAll('th').map((th) => th.text())).toEqual(['NIHAA(MITHUN)', 'Total'])
-    expect(balance.findAll('tbody tr').map((tr) => tr.findAll('td').map((td) => td.text()).join(' '))).toEqual(['OB 4,013', 'CB —'])
+    const rowTexts = () =>
+      wrapper.find('[data-testid="ae-balance"]').findAll('tbody tr').map((tr) => tr.findAll('td').map((td) => td.text()).join(' '))
+    expect(rowTexts()).toEqual(['OB 4,013', 'Txn —', 'CB —'])
 
     await wrapper.find('#amount_0').setValue('500')
-    expect(wrapper.find('[data-testid="ae-balance"]').findAll('tbody tr').at(1)!.findAll('td').map((td) => td.text()).join(' ')).toBe('CB 3,513')
+    expect(rowTexts()).toEqual(['OB 4,013', 'Txn −500', 'CB 3,513'])
+  })
+
+  it('adds every row into the change row as they are typed', async () => {
+    const wrapper = await mountAutoEntry()
+    await wrapper.find('#amount_0').setValue('100')
+    await wrapper.find('[aria-label="Add a row after row 1"]').trigger('click')
+    await wrapper.find('#amount_1').setValue('250.5')
+    const change = wrapper.find('[data-testid="ae-balance-change"]')
+    expect(change.findAll('td').map((td) => td.text())).toEqual(['Txn', '−350.5'])
+    expect(change.findAll('td').at(1)!.classes()).toContain('text-red-600')
   })
 
   it('has a NEW EXPENSE line of Date-Time, Category, Amount, Remarks and Photos', async () => {
@@ -274,5 +286,43 @@ describe('balance tables', () => {
     const legacy = mount(PartyBalanceCards, { props: { ...props, cashLabel: 'Cash', rtgsLabel: 'RTGS' } })
     expect(legacy.findAll('th').map((th) => th.text())).toEqual(['HEAD', 'Cash', 'RTGS', 'Total'])
     expect(legacy.findAll('tbody tr').at(0)!.findAll('td').map((td) => td.text())).toEqual(['OB', '1', '2', '3'])
+  })
+
+  const cells = (w: ReturnType<typeof mount>, testId: string) =>
+    w.find(`[data-testid="${testId}"]`).findAll('td').map((td) => td.text())
+
+  it('show the change between OB and CB for each party, "—" until CB can be worked out', async () => {
+    const props = {
+      leftLabel: 'HEAD', leftObCash: 100000, leftObRtgs: 20000, leftCbCash: null as number | null, leftCbRtgs: null as number | null,
+      rightLabel: 'USER', rightObCash: 0, rightObRtgs: 500, rightCbCash: null as number | null, rightCbRtgs: null as number | null,
+    }
+    const table = mount(PartyBalanceCards, { props })
+    expect(table.findAll('tbody').at(0)!.findAll('tr').map((tr) => tr.find('td').text())).toEqual(['OB', 'Txn', 'CB'])
+    expect(cells(table, 'balance-change-left')).toEqual(['Txn', '—', '—', '—'])
+
+    // The parent's CB moves as the amount is typed; the row follows.
+    await table.setProps({ leftCbCash: 95000, leftCbRtgs: 20000, rightCbCash: 5000, rightCbRtgs: 500 })
+    expect(cells(table, 'balance-change-left')).toEqual(['Txn', '−5,000', '0', '−5,000'])
+    expect(cells(table, 'balance-change-right')).toEqual(['Txn', '+5,000', '0', '+5,000'])
+    const left = table.find('[data-testid="balance-change-left"]').findAll('td')
+    expect(left.at(1)!.classes()).toContain('text-red-600')
+    expect(left.at(2)!.classes()).toContain('text-slate-500')
+    expect(table.find('[data-testid="balance-change-right"]').findAll('td').at(1)!.classes()).toContain('text-emerald-700')
+  })
+
+  it('show the gold change too, 0 for the measure a party is not kept in', () => {
+    const table = mount(PartyBalanceCards, {
+      props: {
+        leftLabel: 'CUSTOMER', leftObCash: 0, leftObRtgs: 0, leftCbCash: 0, leftCbRtgs: 0,
+        leftObGrams: 10, leftObPurity: 9.2, leftCbGrams: 12.5, leftCbPurity: 11.5,
+        leftCategory: 'PURITY',
+        rightLabel: 'HEAD', rightObCash: 1000, rightObRtgs: 0, rightCbCash: 1000, rightCbRtgs: 0,
+        rightObGrams: 100.1, rightObPurity: 50.2, rightCbGrams: 97.6, rightCbPurity: 47.9,
+      },
+    })
+    // PURITY customer: grams read 0 above and below, so they don't move.
+    expect(cells(table, 'balance-change-left')).toEqual(['Txn', '0', '0', '0', '0', '+2.3'])
+    // Float noise (50.2 − 47.9) is rounded away.
+    expect(cells(table, 'balance-change-right')).toEqual(['Txn', '0', '0', '0', '−2.5', '−2.3'])
   })
 })

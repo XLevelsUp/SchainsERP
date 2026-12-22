@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CHANGE_TONE_CLASS, balanceChange, changeTone, formatChange } from '@/lib/balanceChange'
 import { categoryShowsGrams, categoryShowsPurity } from '@/lib/userCategory'
 import type { CategoryName } from '@/types'
 
@@ -83,9 +84,42 @@ const rightShowsPurity = computed(() => categoryShowsPurity(props.rightCategory)
 
 // Display only — the parent's OB/CB maths is untouched. A CB that cannot be
 // computed yet stays "—" rather than reading 0.
-function fmtGold(value: number | null | undefined, shown: boolean) {
-  return fmt(shown || value === null || value === undefined ? value : 0)
+function goldValue(value: number | null | undefined, shown: boolean) {
+  return shown || value === null || value === undefined ? value : 0
 }
+function fmtGold(value: number | null | undefined, shown: boolean) {
+  return fmt(goldValue(value, shown))
+}
+
+function sum(a: number | null | undefined, b: number | null | undefined) {
+  return a === null || a === undefined || b === null || b === undefined ? null : a + b
+}
+
+// The change row (lib/balanceChange.ts): CB − OB of the figures shown above
+// and below it, so it updates as the form is typed in, like CB.
+interface ChangeCell {
+  text: string
+  tone: string
+}
+function cell(ob: number | null | undefined, cb: number | null | undefined): ChangeCell {
+  const change = balanceChange(ob, cb)
+  return { text: formatChange(change), tone: CHANGE_TONE_CLASS[changeTone(change)] }
+}
+
+const leftChange = computed(() => ({
+  cash: cell(props.leftObCash, props.leftCbCash),
+  rtgs: cell(props.leftObRtgs, props.leftCbRtgs),
+  total: cell(sum(props.leftObCash, props.leftObRtgs), sum(props.leftCbCash, props.leftCbRtgs)),
+  grams: cell(goldValue(props.leftObGrams, leftShowsGrams.value), goldValue(props.leftCbGrams, leftShowsGrams.value)),
+  purity: cell(goldValue(props.leftObPurity, leftShowsPurity.value), goldValue(props.leftCbPurity, leftShowsPurity.value)),
+}))
+const rightChange = computed(() => ({
+  cash: cell(props.rightObCash, props.rightCbCash),
+  rtgs: cell(props.rightObRtgs, props.rightCbRtgs),
+  total: cell(sum(props.rightObCash, props.rightObRtgs), sum(props.rightCbCash, props.rightCbRtgs)),
+  grams: cell(goldValue(props.rightObGrams, rightShowsGrams.value), goldValue(props.rightCbGrams, rightShowsGrams.value)),
+  purity: cell(goldValue(props.rightObPurity, rightShowsPurity.value), goldValue(props.rightCbPurity, rightShowsPurity.value)),
+}))
 </script>
 
 <template>
@@ -96,6 +130,7 @@ function fmtGold(value: number | null | undefined, shown: boolean) {
       class="animate-pulse overflow-hidden rounded-lg border border-slate-200"
     >
       <div class="h-8 bg-slate-100" />
+      <div class="h-8 border-t border-slate-100 bg-slate-50" />
       <div class="h-8 border-t border-slate-100 bg-slate-50" />
       <div class="h-8 border-t border-slate-100 bg-slate-50" />
     </div>
@@ -139,6 +174,16 @@ function fmtGold(value: number | null | undefined, shown: boolean) {
           <template v-if="showGold">
             <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ fmtGold(leftObGrams, leftShowsGrams) }}</td>
             <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ fmtGold(leftObPurity, leftShowsPurity) }}</td>
+          </template>
+        </tr>
+        <tr data-testid="balance-change-left">
+          <td class="px-3 py-2 font-medium text-slate-500">Txn</td>
+          <td class="px-3 py-2 text-right tabular-nums" :class="leftChange.cash.tone">{{ leftChange.cash.text }}</td>
+          <td class="px-3 py-2 text-right tabular-nums" :class="leftChange.rtgs.tone">{{ leftChange.rtgs.text }}</td>
+          <td class="px-3 py-2 text-right font-semibold tabular-nums" :class="leftChange.total.tone">{{ leftChange.total.text }}</td>
+          <template v-if="showGold">
+            <td class="px-3 py-2 text-right tabular-nums" :class="leftChange.grams.tone">{{ leftChange.grams.text }}</td>
+            <td class="px-3 py-2 text-right tabular-nums" :class="leftChange.purity.tone">{{ leftChange.purity.text }}</td>
           </template>
         </tr>
         <tr class="bg-rose-50/50">
@@ -204,6 +249,16 @@ function fmtGold(value: number | null | undefined, shown: boolean) {
           <template v-if="showGold">
             <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ fmtGold(rightObGrams, rightShowsGrams) }}</td>
             <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ fmtGold(rightObPurity, rightShowsPurity) }}</td>
+          </template>
+        </tr>
+        <tr data-testid="balance-change-right">
+          <td class="px-3 py-2 font-medium text-slate-500">Txn</td>
+          <td class="px-3 py-2 text-right tabular-nums" :class="rightChange.cash.tone">{{ rightChange.cash.text }}</td>
+          <td class="px-3 py-2 text-right tabular-nums" :class="rightChange.rtgs.tone">{{ rightChange.rtgs.text }}</td>
+          <td class="px-3 py-2 text-right font-semibold tabular-nums" :class="rightChange.total.tone">{{ rightChange.total.text }}</td>
+          <template v-if="showGold">
+            <td class="px-3 py-2 text-right tabular-nums" :class="rightChange.grams.tone">{{ rightChange.grams.text }}</td>
+            <td class="px-3 py-2 text-right tabular-nums" :class="rightChange.purity.tone">{{ rightChange.purity.text }}</td>
           </template>
         </tr>
         <tr class="bg-emerald-50/50">

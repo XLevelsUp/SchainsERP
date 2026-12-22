@@ -11,6 +11,7 @@ import { cashCategoriesApi } from '@/lib/cashCategoriesApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
 import { nowDateTimeInputValue, toBackendDateTime } from '@/lib/date'
 import { ApiError } from '@/lib/api'
+import { CHANGE_TONE_CLASS, balanceChange, changeTone, formatChange } from '@/lib/balanceChange'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import type { CashAutoEntryTransactionInput, CashCategory } from '@/types'
@@ -129,6 +130,12 @@ const headCbTotal = computed(() =>
   headObTotal.value === null || total.value <= 0 ? null : headObTotal.value - total.value,
 )
 
+// The change row between OB and CB (lib/balanceChange.ts), live as rows are typed.
+const headChange = computed(() => {
+  const change = balanceChange(headObTotal.value, headCbTotal.value)
+  return { text: formatChange(change), tone: CHANGE_TONE_CLASS[changeTone(change)] }
+})
+
 function fmt(value: number | null | undefined) {
   return value === null || value === undefined || !Number.isFinite(value) ? '—' : value.toLocaleString()
 }
@@ -233,6 +240,10 @@ async function handleSubmit() {
         <tr>
           <td class="px-3 py-2 font-medium text-slate-500">OB</td>
           <td class="px-3 py-2 text-right tabular-nums text-slate-700">{{ fmt(headObTotal) }}</td>
+        </tr>
+        <tr data-testid="ae-balance-change">
+          <td class="px-3 py-2 font-medium text-slate-500">Txn</td>
+          <td class="px-3 py-2 text-right font-semibold tabular-nums" :class="headChange.tone">{{ headChange.text }}</td>
         </tr>
         <tr class="bg-rose-50/50">
           <td class="px-3 py-2 font-medium text-slate-500">CB</td>

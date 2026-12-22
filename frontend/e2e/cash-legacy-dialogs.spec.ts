@@ -29,6 +29,8 @@ test.describe('app', () => {
     }
     await page.locator('#user').click()
     const firstUser = page.getByRole('option').first()
+    // The head's users load after the head is picked: give them time.
+    await firstUser.waitFor({ timeout: 15_000 }).catch(() => {})
     if (!(await firstUser.count())) return null
     await firstUser.click()
     return (await page.locator('#head').innerText()).trim()
@@ -85,5 +87,41 @@ test.describe('app', () => {
     await shot(page, testInfo, 'app-auto-entry-legacy')
     await dialog.getByRole('button', { name: 'Close' }).last().click()
     await expect(dialog).toHaveCount(0)
+  })
+
+  // The change row (2026-12-21): between OB and CB, live as the amount is typed.
+  // Typed only, never saved.
+  test('the balance tables show the change as the amount is typed', async ({ page }, testInfo) => {
+    const head = await openWithUser(page)
+    test.skip(head === null, 'The signed-in user has no head or user to pick')
+
+    const pay = page.getByRole('button', { name: 'PAY', exact: true })
+    if (await pay.count()) {
+      await pay.click()
+      const dialog = page.getByRole('dialog')
+      const left = dialog.getByTestId('balance-change-left')
+      await expect(left.locator('td').first()).toHaveText('Txn')
+      await expect(left.locator('td').nth(3)).toHaveText('—')
+      await dialog.locator('#amount').fill('500')
+      // A non-head may not see the head's balance: then it stays "—".
+      await expect(left.locator('td').nth(3)).toHaveText(/^(−500|—)$/)
+      await expect(dialog.getByTestId('balance-change-right').locator('td').nth(3)).toHaveText(/^(\+500|—)$/)
+      await shot(page, testInfo, 'app-pay-balance-change')
+      await dialog.getByRole('button', { name: 'Close' }).last().click()
+      await expect(dialog).toHaveCount(0)
+    }
+
+    const auto = page.getByRole('button', { name: 'Auto Entry', exact: true })
+    if (await auto.count()) {
+      await auto.click()
+      const dialog = page.getByRole('dialog', { name: 'Add Auto Entry' })
+      const change = dialog.getByTestId('ae-balance-change').locator('td').nth(1)
+      await expect(change).toHaveText('—')
+      await dialog.locator('#amount_0').fill('250')
+      await expect(change).toHaveText(/^(−250|—)$/)
+      await shot(page, testInfo, 'app-auto-entry-balance-change')
+      await dialog.getByRole('button', { name: 'Close' }).last().click()
+      await expect(dialog).toHaveCount(0)
+    }
   })
 })
