@@ -113,7 +113,7 @@ export function buildNavItems(companyName: string): NavItem[] {
     { type: 'link', label: 'Dashboard', to: '/', icon: LayoutDashboard },
     { type: 'link', label: 'Stocks', to: '/stock', icon: Package },
     { type: 'link', label: 'Cash Management', to: '/cash-management', icon: ArrowLeftRight },
-    { type: 'link', label: 'Consolidated Report', to: '/consolidated-report', icon: ChartBar },
+    { type: 'link', label: 'Consolidated Reports', to: '/consolidated-report', icon: ChartBar },
     { type: 'link', label: 'Items OB CB', to: '/items-obcb-report', icon: ChartBar },
     { type: 'link', label: 'One Day Action Report', to: '/one-day-action', icon: CalendarClock },
     // 2026-11-25: the Stocks page's Item Conversion / Item Change history,

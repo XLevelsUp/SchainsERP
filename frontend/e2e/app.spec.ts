@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { appCredentials, expectCustomerFitemPage, openCompanyGroup, expectItemHistoryPage, expectOneDayActionPage, expectCompletedHistoryPage, expectClosingStockPage, expectCustomersPage, expectEmployeesPage, expectWastagePage, expectRolesHistoryPage, shot } from './support'
+import { appCredentials, expectConsolidatedPage, expectItemsObcbPage, expectCustomerFitemPage, openCompanyGroup, expectItemHistoryPage, expectOneDayActionPage, expectCompletedHistoryPage, expectClosingStockPage, expectCustomersPage, expectEmployeesPage, expectWastagePage, expectRolesHistoryPage, shot } from './support'
 
 // The operational app: its sign-in, and that pages need a session and the
 // right permission. Read-only.
@@ -36,7 +36,7 @@ test.describe('signed in', () => {
       'Dashboard',
       'Stocks',
       'Cash Management',
-      'Consolidated Report',
+      'Consolidated Reports',
       'Items OB CB',
       'One Day Action Report',
       ...(isHead ? ['NIHAA JEWELS'] : []),
@@ -61,6 +61,18 @@ test.describe('signed in', () => {
     await expect(sidebar.getByRole('link', { name: 'Clients', exact: true })).toBeVisible()
     await expect(sidebar.getByRole('link', { name: 'Dashboard', exact: true })).toHaveCount(1)
     await shot(page, testInfo, 'app-signed-in')
+  })
+
+  // Items OB & CB, as the legacy screen (2026-12-22). Read-only.
+  test('Items OB & CB has the legacy filters, columns, totals and print', async ({ page }, testInfo) => {
+    test.slow()
+    await page.goto('/login')
+    await page.locator('#app_user_name').fill(appCredentials.user)
+    await page.locator('#app_password').fill(appCredentials.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).not.toHaveURL(/\/login/)
+    await page.getByRole('navigation').first().getByRole('link', { name: 'Items OB CB' }).click()
+    await expectItemsObcbPage(page, testInfo, 'app')
   })
 
   // The Dashboard (2026-12-16): the home page and first menu item. Read-only:
@@ -337,6 +349,17 @@ test.describe('signed in', () => {
       await expect(head).toContainText('Select a head…')
     }
     await shot(page, testInfo, 'app-cash-management-head')
+  })
+
+  // Consolidated Reports (2026-12-22): the legacy fields and four buttons.
+  test('Consolidated Reports has the legacy fields, reports, Print and Export', async ({ page }, testInfo) => {
+    await page.goto('/login')
+    await page.locator('#app_user_name').fill(appCredentials.user)
+    await page.locator('#app_password').fill(appCredentials.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).not.toHaveURL(/\/login/)
+    await page.getByRole('navigation').first().getByRole('link', { name: 'Consolidated Reports' }).click()
+    await expectConsolidatedPage(page, testInfo, 'app')
   })
 
   // Closing Stock (2026-12-02): everyone's balances, heads only.

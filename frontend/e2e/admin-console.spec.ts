@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import {
   adminCredentials,
   answerCompanyPrompt,
+  expectItemsObcbPage,
   badgeCount,
   expectItemHistoryPage,
   expectOneDayActionPage,
@@ -9,6 +10,7 @@ import {
   expectCustomerFitemPage,
   expectEmployeesPage,
   expectWastagePage,
+  expectConsolidatedPage,
   expectCompletedHistoryPage,
   expectClosingStockPage,
   expectRolesHistoryPage,
@@ -365,7 +367,7 @@ test.describe('signed in', () => {
     const top = (await sidebar.locator(':scope > a, :scope > div > button').allInnerTexts()).map((t) => t.trim())
     expect(top).toEqual([
       'Dashboard', 'Roles', 'Phone Book', 'Users', 'ID Wise', 'One Day Action Report', 'Item Conversion Group History',
-      'Item Change History', 'Consolidated Report', 'Items OB CB', 'Wastage Report', 'Gold Wastage Report',
+      'Item Change History', 'Consolidated Reports', 'Items OB CB', 'Wastage Report', 'Gold Wastage Report',
       'NIHAA JEWELS', 'Customer Touch', 'Items', 'Salary', 'Head Employee Mappings', 'My account',
     ])
 
@@ -448,21 +450,22 @@ test.describe('signed in', () => {
 
   // Read-only: the reports are searched, nothing is saved.
   test('the reports cover every head: grouped sections, one feed with a Head filter, any stock ID', async ({ page }, testInfo) => {
+    test.slow()
     await signInToAdminConsole(page)
     const sidebar = page.getByRole('navigation').first()
 
     await sidebar.getByRole('link', { name: 'Items OB CB' }).click()
-    await expect(page.getByRole('heading', { name: 'Items OB & CB' })).toBeVisible()
+    await expectItemsObcbPage(page, testInfo, 'admin')
     await expect(page.locator('#report_head')).toBeVisible()
-    // One section per head, each with its own export.
-    await expect(page.getByRole('button', { name: 'Export CSV' }).first()).toBeVisible()
-    expect(await page.getByRole('button', { name: 'Export CSV' }).count()).toBeGreaterThan(1)
-    await expect(page.getByText(/Showing \d+ of \d+ movements/).first()).toBeVisible()
-    await shot(page, testInfo, 'admin-items-obcb')
+    // One section per head, each with its own export (legacy layout 2026-12-22).
+    await expect(page.getByRole('button', { name: 'Export', exact: true }).first()).toBeVisible()
+    expect(await page.getByRole('button', { name: 'Export', exact: true }).count()).toBeGreaterThan(1)
+    await expect(page.getByTestId('items-obcb-count').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeVisible()
 
-    await sidebar.getByRole('link', { name: 'Consolidated Report' }).click()
-    await expect(page.getByRole('heading', { name: 'Consolidated Report' })).toBeVisible()
-    await expect(page.getByText('Outward movements').first()).toBeVisible()
+    await sidebar.getByRole('link', { name: 'Consolidated Reports' }).click()
+    await expect(page.getByRole('heading', { name: 'Consolidated Reports' })).toBeVisible()
+    await expectConsolidatedPage(page, testInfo, 'admin')
     await shot(page, testInfo, 'admin-consolidated')
 
     // The Wastage Reports (2026-12-03): every entry with wastage.
@@ -578,8 +581,8 @@ test.describe('signed in', () => {
     // An item dropdown elsewhere lists the items in the same order.
     await sidebar.getByRole('link', { name: 'Items OB CB' }).click()
     // The items list loads with the page: wait until the field has them.
-    await expect(page.getByText(/Showing \d+ of \d+ movements/).first()).toBeVisible()
-    await page.getByRole('button', { name: /All items/ }).click()
+    await expect(page.getByTestId('items-obcb-count').first()).toBeVisible()
+    await page.getByRole('button', { name: /Select Item/ }).click()
     await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
     const options = (await page.getByRole('listbox').getByRole('option').allInnerTexts()).map((t) => t.trim())
     expect(options.slice(0, 3)).toEqual(names.slice(0, 3).map((n) => n.trim()))

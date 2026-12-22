@@ -20,6 +20,9 @@ export interface ItemsObcbRow {
   // the acting head via HEADTOHEAD/EMPTOHEAD is reported as IN.
   stock_type: string
   entry_type: string
+  // The entry's `type` (NORMAL, ITEMCHANGE, ITEMCONVERSION, …); the service
+  // has always sent it.
+  type: string
   item_name: string
   // Only set for conversions (ITEMCHANGE / ITEMCONVERSION / auto-entry).
   to_item_name: string | null

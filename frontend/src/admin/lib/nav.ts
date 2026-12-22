@@ -47,7 +47,7 @@ export function buildAdminNavItems(companyName: string): NavItem[] {
       icon: Shuffle,
     },
     { type: 'link', label: 'Item Change History', to: '/admin/item-change-history', icon: Repeat },
-    { type: 'link', label: 'Consolidated Report', to: '/admin/consolidated-report', icon: ChartBar },
+    { type: 'link', label: 'Consolidated Reports', to: '/admin/consolidated-report', icon: ChartBar },
     { type: 'link', label: 'Items OB CB', to: '/admin/items-obcb-report', icon: ChartBar },
     // 2026-12-03: every entry with wastage (Closing Stock's two wastage lines).
     { type: 'link', label: 'Wastage Report', to: '/admin/wastage-report', icon: Droplets },

@@ -1,39 +1,51 @@
 <script setup lang="ts">
 import { useCompactPage } from '@/lib/density'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import ItemsObcbResults from '@/components/reports/ItemsObcbResults.vue'
+import ItemsObcbPrint, { type ItemsObcbPrintSection } from '@/components/reports/ItemsObcbPrint.vue'
 import { stockReportsApi } from '@/lib/stockReportsApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
 import { itemsApi } from '@/lib/itemsApi'
-import { userOptionLabel } from '@/lib/userLabel'
+import { api, ApiError } from '@/lib/api'
+import { useCompanyName } from '@/lib/companyName'
+import { nowTimestamp } from '@/lib/date'
 import { keepIfOffered } from '@/lib/headUsers'
 import { useHeadAssignedUsers } from '@/lib/useHeadAssignedUsers'
+import { useTableColumns } from '@/lib/useTableColumns'
+import {
+  fetchAllItemsObcb,
+  ITEMS_OBCB_COLUMNS,
+  ITEMS_OBCB_TABLE_KEY,
+  itemsObcbUserLabel,
+  type ItemsObcbFilters,
+} from '@/lib/itemsObcb'
 import type { ItemsObcbSource, ReportHead } from '@/lib/reportSources'
-import type { Item, ItemsObcbQuery, UserDetailListItem } from '@/types'
+import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
+import type { Item, UserDetailListItem } from '@/types'
 
 /*
 |--------------------------------------------------------------------------
-| Items OB & CB — GET /stock/reports/items-obcb (PR #31)
+| Items OB & CB — GET /stock/reports/items-obcb (legacy layout 2026-12-22)
 |--------------------------------------------------------------------------
 | Running opening/closing balance ledger per stock movement, from one
-| head's side.
+| head's side (or the picked user's), newest first. The legacy screen,
+| field for field (lib/itemsObcb.ts): User, Item, From Date, To Date, and
+| the table reloads as any of them changes (no Search; the legacy hidden
+| times, Party role and Flow are gone, agreed).
 |
 |  - App: the head is the signed-in user (no head picker).
 |  - Admin console (2026-11-24): `heads` is passed, and the report runs once
 |    per head into its own section ("grouped by head"), each with its own
-|    paging and CSV export; the Head filter narrows it to one head. Same
-|    filters, same figures as the head sees.
+|    paging and export; the Head filter narrows it to one head.
 |
-| Party role (Employee/Retailer) is a real toggle, not cosmetic. The
-| endpoint takes a single `employee_id` string and parses a bare number as
-| a USER id, so targeting a retailer requires the "retailer_" prefix.
-|
-| Load-more paging and the server-side CSV export live in ItemsObcbResults.
+| Print covers every matching row (browser print dialog); Export is the
+| server CSV of every matching row (per head section in the console).
 |--------------------------------------------------------------------------
 */
 
@@ -53,98 +65,127 @@ const source = computed<ItemsObcbSource>(
     },
 )
 const grouped = computed(() => props.heads !== undefined)
-
-type PartyRole = 'user' | 'retailer'
-
-const roleOptions: { value: PartyRole; label: string }[] = [
-  { value: 'user', label: 'Employee' },
-  { value: 'retailer', label: 'Retailer' },
-]
-
-const flowOptions: { value: 'IN' | 'OUT'; label: string }[] = [
-  { value: 'IN', label: 'IN' },
-  { value: 'OUT', label: 'OUT' },
-]
+const companyName = useCompanyName(props.source?.companyApi ?? api)
+const auth = useAuthStore()
+const toast = useToastStore()
 
 const filters = reactive({
   head_id: null as number | null,
-  party_role: 'user' as PartyRole,
-  party_id: null as number | null,
+  user_id: null as number | null,
   item_id: null as number | null,
   from_date: '',
-  from_time: '',
   to_date: '',
-  to_time: '',
-  type: null as 'IN' | 'OUT' | null,
 })
 
 const users = ref<UserDetailListItem[]>([])
 const items = ref<Item[]>([])
 
-// The console's Head filter (2026-12-11): once a head is picked, the user
-// filters offer only that head and its assigned users (Head lists); a pick
-// no longer offered is cleared.
+// The console's Head filter (2026-12-11): once a head is picked, User offers
+// only that head and its assigned users (Head lists); a pick no longer
+// offered is cleared.
 const { choices: userChoices, refresh: refreshUserChoices } = useHeadAssignedUsers({
   allUsers: users,
   headId: () => (source.value.loadUsersOfHead ? filters.head_id : null),
   loadAssigned: (headId) => source.value.loadUsersOfHead?.(headId) ?? Promise.resolve(users.value),
   includeHead: true,
 })
-const userOptions = computed(() => userChoices.value.map((u) => ({ value: u.id, label: userOptionLabel(u) })))
+const userOptions = computed(() => userChoices.value.map((u) => ({ value: u.id, label: itemsObcbUserLabel(u) })))
 watch(userChoices, (list) => {
-  filters.party_id = keepIfOffered(filters.party_id, list)
+  filters.user_id = keepIfOffered(filters.user_id, list)
 })
 const itemOptions = computed(() => items.value.map((i) => ({ value: i.item_id, label: i.item_name })))
 const headOptions = computed(() => (props.heads ?? []).map((h) => ({ value: h.id, label: h.name })))
+const pickedUser = computed(() => users.value.find((u) => u.id === filters.user_id) ?? null)
+const pickedItem = computed(() => items.value.find((i) => i.item_id === filters.item_id)?.item_name ?? null)
 
-// employee_id is only sent once a party is picked; omitting it reports from
-// the head's own perspective, which is the endpoint's default branch.
-// Filters only, no paging — shared by the paged search and the CSV export.
-function filterQuery(): Omit<ItemsObcbQuery, 'page_no' | 'page_size'> {
-  return {
-    employee_id: filters.party_id !== null ? `${filters.party_role}_${filters.party_id}` : undefined,
-    item_id: filters.item_id ?? undefined,
-    from_date: filters.from_date || undefined,
-    // The service only applies a time when its own date is present
-    // ("$fromDate $fromTime"), so a lone time would silently do nothing.
-    from_time: filters.from_date ? filters.from_time || undefined : undefined,
-    to_date: filters.to_date || undefined,
-    to_time: filters.to_date ? filters.to_time || undefined : undefined,
-    type: filters.type ?? undefined,
-  }
-}
-
-// What the last Search applied, and a counter the result sections watch.
-const appliedQuery = ref(filterQuery())
-const appliedHeadId = ref<number | null>(null)
+// employee_id is only sent once a user is picked; omitting it reports from
+// the head's own perspective, the endpoint's default branch.
+const query = computed<ItemsObcbFilters>(() => ({
+  employee_id: filters.user_id !== null ? `user_${filters.user_id}` : undefined,
+  item_id: filters.item_id ?? undefined,
+  from_date: filters.from_date || undefined,
+  to_date: filters.to_date || undefined,
+}))
+// Any filter change reloads (dates too: the legacy screen missed those).
 const runKey = ref(0)
+watch(query, () => runKey.value++)
+
 const loadingCount = ref(0)
 const isLoading = computed(() => loadingCount.value > 0)
-
 function onSectionLoading(loading: boolean) {
   loadingCount.value = Math.max(0, loadingCount.value + (loading ? 1 : -1))
 }
 
 // One section in the app; in the console one per head (or the one picked).
 const sections = computed(() => {
-  if (!grouped.value) return [{ key: 'self', title: undefined, headId: undefined as number | undefined }]
+  if (!grouped.value) return [{ key: 'self', title: undefined as string | undefined, headId: undefined as number | undefined }]
   return (props.heads ?? [])
-    .filter((h) => appliedHeadId.value === null || h.id === appliedHeadId.value)
-    .map((h) => ({ key: `head-${h.id}`, title: h.name, headId: h.id as number | undefined }))
+    .filter((h) => filters.head_id === null || h.id === filters.head_id)
+    .map((h) => ({ key: `head-${h.id}`, title: h.name as string | undefined, headId: h.id as number | undefined }))
 })
 
-function runSearch() {
-  if (isLoading.value) return
-  appliedQuery.value = filterQuery()
-  appliedHeadId.value = filters.head_id
-  runKey.value++
+/** Whose ledger a section shows: the picked user, else that head (the signed-in one in the app). */
+function whoOf(sectionTitle: string | undefined): string | null {
+  return pickedUser.value?.name ?? sectionTitle ?? auth.user?.name ?? null
 }
 
-// The app's Export button (the console exports per head section).
+const tableColumns = useTableColumns(ITEMS_OBCB_TABLE_KEY, ITEMS_OBCB_COLUMNS)
+
+// ---- Export (the app's; the console exports per head section) --------------
+
 const results = ref<InstanceType<typeof ItemsObcbResults>[]>([])
 const isExporting = computed(() => results.value.some((r) => r?.isExporting))
 function exportCsv() {
   void results.value[0]?.exportCsv()
+}
+
+// ---- Print: every matching row, through the browser's print dialog ---------
+
+const PRINT_BODY_CLASS = 'printing-items-obcb'
+interface PrintData {
+  sections: ItemsObcbPrintSection[]
+  itemName: string | null
+  fromDate: string
+  toDate: string
+  printedAt: string
+}
+const printData = ref<PrintData | null>(null)
+const isPrinting = ref(false)
+
+async function print() {
+  if (isPrinting.value) return
+  isPrinting.value = true
+  // As picked now: a filter changed while loading must not relabel the print.
+  const picked = { query: query.value, sections: sections.value, itemName: pickedItem.value, fromDate: filters.from_date, toDate: filters.to_date }
+  try {
+    const data = await Promise.all(
+      picked.sections.map(async (section) => ({
+        headName: section.title ?? null,
+        who: whoOf(section.title),
+        rows: await fetchAllItemsObcb(source.value.fetch, { ...picked.query, head_id: section.headId }),
+      })),
+    )
+    printData.value = { sections: data, itemName: picked.itemName, fromDate: picked.fromDate, toDate: picked.toDate, printedAt: nowTimestamp() }
+    await nextTick()
+    const pageTitle = document.title
+    document.title = 'Items OB CB Report'
+    document.body.classList.add(PRINT_BODY_CLASS)
+    // afterprint, not right after the call: Safari returns from print() at once.
+    window.addEventListener(
+      'afterprint',
+      () => {
+        document.body.classList.remove(PRINT_BODY_CLASS)
+        document.title = pageTitle
+        printData.value = null
+      },
+      { once: true },
+    )
+    window.print()
+  } catch (err) {
+    toast.show(err instanceof ApiError ? err.message : 'Failed to load the report.', 'error')
+  } finally {
+    isPrinting.value = false
+  }
 }
 
 async function loadLookups() {
@@ -163,19 +204,6 @@ async function reloadUsers() {
 }
 async function reloadItems() {
   items.value = await source.value.loadItems()
-}
-
-function clearFilters() {
-  filters.head_id = null
-  filters.party_role = 'user'
-  filters.party_id = null
-  filters.item_id = null
-  filters.from_date = ''
-  filters.from_time = ''
-  filters.to_date = ''
-  filters.to_time = ''
-  filters.type = null
-  runSearch()
 }
 
 onMounted(loadLookups)
@@ -206,48 +234,32 @@ useCompactPage()
           placeholder="All heads…"
           :options="headOptions"
         />
-        <BaseSelect v-model="filters.party_role" label="Party role" size="sm" :options="roleOptions" />
         <BaseSelect
-          v-model="filters.party_id"
-          label="Party"
+          id="items_obcb_user"
+          v-model="filters.user_id"
+          label="User"
           size="sm"
-          placeholder="All (head view)…"
+          placeholder="Select User ..."
           :options="userOptions"
           :reload="reloadUsers"
         />
         <BaseSelect
+          id="items_obcb_item"
           v-model="filters.item_id"
           label="Item"
           size="sm"
-          placeholder="All items…"
+          placeholder="Select Item ..."
           :options="itemOptions"
           :reload="reloadItems"
         />
-        <BaseSelect v-model="filters.type" label="Flow" size="sm" placeholder="IN and OUT…" :options="flowOptions" />
-        <BaseInput v-model="filters.from_date" label="From date" type="date" size="sm" clearable />
-        <BaseInput
-          v-model="filters.from_time"
-          label="From time"
-          type="time"
-          step="1"
-          size="sm"
-          :disabled="!filters.from_date"
-          clearable
-        />
-        <BaseInput v-model="filters.to_date" label="To date" type="date" size="sm" clearable />
-        <BaseInput
-          v-model="filters.to_time"
-          label="To time"
-          type="time"
-          step="1"
-          size="sm"
-          :disabled="!filters.to_date"
-          clearable
-        />
+        <BaseInput v-model="filters.from_date" label="From Date" type="date" size="sm" clearable />
+        <BaseInput v-model="filters.to_date" label="To Date" type="date" size="sm" clearable />
 
         <!-- Compact: the buttons take the last free cells of the filter grid. -->
         <div class="flex flex-wrap items-end justify-end gap-2 sm:col-span-full xl:col-[span_2/-1] xl:self-end">
-          <BaseButton variant="secondary" type="button" :disabled="isLoading" @click="clearFilters">Clear</BaseButton>
+          <BaseButton variant="secondary" type="button" :loading="isPrinting" :disabled="isPrinting || isLoading" @click="print">
+            Print
+          </BaseButton>
           <BaseButton
             v-if="!grouped"
             variant="secondary"
@@ -255,16 +267,10 @@ useCompactPage()
             :disabled="isExporting || isLoading"
             @click="exportCsv"
           >
-            {{ isExporting ? 'Exporting…' : 'Export CSV' }}
-          </BaseButton>
-          <BaseButton type="button" :disabled="isLoading" @click="runSearch">
-            {{ isLoading ? 'Loading…' : 'Search' }}
+            {{ isExporting ? 'Exporting…' : 'Export' }}
           </BaseButton>
         </div>
       </div>
-      <p class="mt-2 text-xs text-slate-500">
-        Times narrow their own date — set a date first. Without a time, the range runs from 00:00:00 to 23:59:59.
-      </p>
     </BaseCard>
 
     <p v-if="grouped && !sections.length" class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">
@@ -279,10 +285,24 @@ useCompactPage()
         :title="section.title"
         :fetch="source.fetch"
         :export-csv="source.exportCsv"
-        :query="{ ...appliedQuery, head_id: section.headId }"
+        :query="{ ...query, head_id: section.headId }"
         :run-key="runKey"
+        :table="tableColumns"
+        :who="whoOf(section.title)"
+        :item-name="pickedItem"
         @loading="onSectionLoading"
       />
     </div>
+
+    <ItemsObcbPrint
+      v-if="printData"
+      :company-name="companyName"
+      :item-name="printData.itemName"
+      :from-date="printData.fromDate"
+      :to-date="printData.toDate"
+      :printed-at="printData.printedAt"
+      :sections="printData.sections"
+      :columns="tableColumns.columns"
+    />
   </div>
 </template>

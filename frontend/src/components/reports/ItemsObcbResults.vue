@@ -2,34 +2,51 @@
 import { computed, ref, watch } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
-import DataTable from '@/components/ui/DataTable.vue'
+import DirectionTag from '@/components/ui/DirectionTag.vue'
+import LoadingOverlay from '@/components/ui/LoadingOverlay.vue'
 import StockIdCell from '@/components/stock/StockIdCell.vue'
-import { recordFields } from '@/lib/columnPrefs'
-import { useTableColumns } from '@/lib/useTableColumns'
+import { recordFields, totalRow } from '@/lib/columnPrefs'
+import type { TableColumnsOf } from '@/lib/useTableColumns'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/date'
-import type { ItemsObcbQuery, ItemsObcbResult, ItemsObcbRow } from '@/types'
-import type { DataTableColumn } from '@/types/table'
+import {
+  ITEMS_OBCB_TOTAL_KEYS,
+  itemText,
+  movesItem,
+  numbered,
+  obcbFigure,
+  obcbTotals,
+  reportHeading,
+  rowTone,
+  startsGroup,
+  type ItemsObcbFilters,
+  type ItemsObcbListRow,
+} from '@/lib/itemsObcb'
+import type { DataTableColumn, ItemsObcbQuery, ItemsObcbResult, ItemsObcbRow } from '@/types'
 
 /*
-| One Items OB & CB result: the table, "load more" paging and the CSV
-| export, for one query (2026-11-24, moved out of ItemsObcbReportView).
-| The app shows one (the signed-in head); the admin console shows one per
-| head, titled with the head's name, all driven by the same filters.
+| One Items OB & CB result (lib/itemsObcb.ts, legacy layout 2026-12-22): the
+| "Report: …" heading with the Total count, the table with a Total row
+| (Grams, Purity of the LOADED rows, as the legacy screen) above and below,
+| Load More, and the server CSV export of every matching row. The app shows
+| one (the signed-in head); the console one per head, titled with its name.
 |
-| Runs again whenever `runKey` changes (the screen's Search).
+| Runs again whenever `runKey` changes (a filter changed).
 */
 
 const PAGE_SIZE = 50
 
-type FilterQuery = Omit<ItemsObcbQuery, 'page_no' | 'page_size'>
-
 const props = defineProps<{
   fetch: (query: ItemsObcbQuery) => Promise<ItemsObcbResult>
-  exportCsv: (query: FilterQuery) => Promise<void>
-  // The filters applied at the last Search (head_id included in the console).
-  query: FilterQuery
+  exportCsv: (query: ItemsObcbFilters & { columns?: string }) => Promise<void>
+  // The filters (head_id included in the console).
+  query: ItemsObcbFilters
   runKey: number
+  // The shared column setup (the page owns it, for the print).
+  table: TableColumnsOf<DataTableColumn<ItemsObcbListRow>>
+  // Whose ledger and which item, for the heading.
+  who: string | null
+  itemName: string | null
   // The head's name, in the console; shows a heading with its own Export.
   title?: string
 }>()
@@ -46,66 +63,66 @@ const isExporting = ref(false)
 const loadError = ref('')
 
 const hasMore = computed(() => rows.value.length < totalCount.value)
+const listRows = computed(() => numbered(rows.value))
+const totals = computed(() => obcbTotals(rows.value))
+const columns = computed(() => props.table.columns)
+const totalCells = computed(() => totalRow(columns.value, [...ITEMS_OBCB_TOTAL_KEYS]))
+const heading = computed(() => reportHeading(props.who, props.itemName))
 
-const columns: DataTableColumn<ItemsObcbRow>[] = [
-  { key: 'stock_id', label: 'ID', locked: true },
-  { key: 'added_at', label: 'Date' },
-  { key: 'item_name', label: 'Item' },
-  { key: 'stock_type', label: 'Flow' },
-  { key: 'entry_type', label: 'Entry' },
-  { key: 'given_by_name', label: 'Given By / Given To' },
-  { key: 'grams', label: 'Grams' },
-  { key: 'touch', label: 'Touch' },
-  { key: 'purity', label: 'Purity' },
-  { key: 'ob_grams', label: 'OB Gm' },
-  { key: 'cb_grams', label: 'CB Gm' },
-  { key: 'ob_purity', label: 'OB Pur' },
-  { key: 'cb_purity', label: 'CB Pur' },
-  { key: 'remarks', label: 'Remarks' },
-]
-const tableColumns = useTableColumns('items-obcb', columns)
-
-function formatNumber(value: number | string) {
-  const n = Number(value)
-  return Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : String(value)
+function totalOf(key: string): string {
+  return key === 'grams' || key === 'purity' ? obcbFigure(totals.value[key]) : ''
 }
 
-// Same IN/OUT palette the stock history and cash tables already use.
-function flowClass(type: string): string {
-  if (type === 'IN') return 'bg-emerald-50 text-emerald-700'
-  if (type === 'OUT') return 'bg-red-50 text-red-700'
-  return 'bg-slate-100 text-slate-600'
+// Grams and the balances stand out, as on the legacy screen.
+const STRONG = new Set(['grams', 'ob_grams', 'cb_grams', 'ob_purity', 'cb_purity'])
+
+function rowClass(row: ItemsObcbRow, index: number): string[] {
+  const tone = rowTone(row)
+  return [
+    tone === 'out' ? 'bg-outflow-50' : tone === 'in' ? 'bg-inflow-50' : 'bg-white',
+    movesItem(row) ? 'italic' : '',
+    startsGroup(rows.value, index) && index > 0 ? 'border-t-2 border-t-slate-500' : '',
+  ]
 }
+
+// A request that comes back after a newer one started is dropped.
+let requestId = 0
 
 async function runSearch() {
+  const id = ++requestId
   isLoading.value = true
   emit('loading', true)
   loadError.value = ''
-  pageNo.value = 1
   try {
     const result = await props.fetch({ ...props.query, page_size: PAGE_SIZE, page_no: 1 })
+    if (id !== requestId) return
     rows.value = result.records
     totalCount.value = result.total_count
+    pageNo.value = 1
     hasSearched.value = true
   } catch (err) {
+    if (id !== requestId) return
     loadError.value = err instanceof ApiError ? err.message : 'Failed to load the report.'
   } finally {
-    isLoading.value = false
+    if (id === requestId) isLoading.value = false
     emit('loading', false)
   }
 }
 
 async function loadMore() {
-  if (!hasMore.value || isLoadingMore.value) return
+  if (!hasMore.value || isLoadingMore.value || isLoading.value) return
+  const id = requestId
   isLoadingMore.value = true
   loadError.value = ''
   try {
     const next = pageNo.value + 1
     const result = await props.fetch({ ...props.query, page_size: PAGE_SIZE, page_no: next })
+    if (id !== requestId) return
     rows.value = [...rows.value, ...result.records]
     totalCount.value = result.total_count
     pageNo.value = next
   } catch (err) {
+    if (id !== requestId) return
     loadError.value = err instanceof ApiError ? err.message : 'Failed to load more rows.'
   } finally {
     isLoadingMore.value = false
@@ -118,11 +135,11 @@ async function exportCsv() {
   isExporting.value = true
   loadError.value = ''
   try {
-    // Some screen columns carry two fields of the file.
-    const columns = recordFields(tableColumns.customKeys, {
-      given_by_name: ['given_by_name', 'given_to_name'],
-      item_name: ['item_name', 'to_item_name'],
-    })
+    // The Item column carries both item fields of the file; Sno. isn't one.
+    const columns = recordFields(
+      props.table.customKeys?.filter((key) => key !== 'sno'),
+      { item_name: ['item_name', 'to_item_name'] },
+    )
     await props.exportCsv({ ...props.query, columns })
   } catch (err) {
     loadError.value = err instanceof ApiError ? err.message : 'Failed to export the report.'
@@ -137,11 +154,11 @@ defineExpose({ exportCsv, isExporting })
 </script>
 
 <template>
-  <section :class="title ? 'rounded-lg border border-slate-200 bg-white p-3' : ''">
+  <section :class="title ? 'rounded-lg border border-slate-200 bg-white p-3' : ''" data-testid="items-obcb-section">
     <header v-if="title" class="mb-2 flex items-center justify-between gap-2">
       <h2 class="text-sm font-semibold text-slate-900">{{ title }}</h2>
       <BaseButton variant="secondary" type="button" :disabled="isExporting || isLoading" @click="exportCsv">
-        {{ isExporting ? 'Exporting…' : 'Export CSV' }}
+        {{ isExporting ? 'Exporting…' : 'Export' }}
       </BaseButton>
     </header>
 
@@ -149,71 +166,99 @@ defineExpose({ exportCsv, isExporting })
       {{ loadError }}
     </p>
 
-    <p v-if="hasSearched" class="mb-2 text-sm text-slate-500">
-      Showing <span class="font-medium text-slate-700">{{ rows.length }}</span> of
-      <span class="font-medium text-slate-700">{{ totalCount }}</span> movements
-    </p>
-
-    <div class="mb-2 flex justify-end">
-      <ColumnPicker :table="tableColumns" />
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <p class="flex flex-wrap items-center gap-2 text-sm">
+        <span class="font-semibold text-slate-800">{{ heading }}</span>
+        <span
+          v-if="hasSearched"
+          class="rounded bg-slate-100 px-2 py-0.5 font-figure text-xs font-semibold text-slate-700"
+          data-testid="items-obcb-count"
+        >Total: {{ totalCount }}</span>
+      </p>
+      <ColumnPicker :table="table" />
     </div>
-    <DataTable
-      :columns="tableColumns.columns"
-      :rows="rows"
-      :empty-message="isLoading ? 'Loading…' : 'No stock movements match these filters.'"
-    >
-      <template #stock_id="{ row }">
-        <StockIdCell :id="row.stock_id" :source="row.source" />
-      </template>
-      <template #added_at="{ row }">
-        <span class="whitespace-nowrap">{{ formatDateTime(row.added_at) }}</span>
-      </template>
-      <template #item_name="{ row }">
-        <span class="whitespace-nowrap">
-          {{ row.item_name }}
-          <span v-if="row.to_item_name" class="text-slate-400"> → {{ row.to_item_name }}</span>
-        </span>
-      </template>
-      <template #stock_type="{ row }">
-        <span class="inline-flex rounded px-1.5 py-0.5 text-xs font-semibold" :class="flowClass(row.stock_type)">
-          {{ row.stock_type }}
-        </span>
-      </template>
-      <template #entry_type="{ row }">
-        <span class="text-xs whitespace-nowrap text-slate-500">{{ row.entry_type }}</span>
-      </template>
-      <template #given_by_name="{ row }">
-        <span class="whitespace-nowrap">{{ row.given_by_name }} → {{ row.given_to_name }}</span>
-      </template>
-      <template #grams="{ row }">
-        <span class="block text-right tabular-nums">{{ formatNumber(row.grams) }}</span>
-      </template>
-      <template #touch="{ row }">
-        <span class="block text-right tabular-nums">{{ formatNumber(row.touch) }}</span>
-      </template>
-      <template #purity="{ row }">
-        <span class="block text-right tabular-nums">{{ formatNumber(row.purity) }}</span>
-      </template>
-      <template #ob_grams="{ row }">
-        <span class="block text-right tabular-nums text-slate-500">{{ formatNumber(row.ob_grams) }}</span>
-      </template>
-      <template #cb_grams="{ row }">
-        <span class="block text-right font-medium tabular-nums">{{ formatNumber(row.cb_grams) }}</span>
-      </template>
-      <template #ob_purity="{ row }">
-        <span class="block text-right tabular-nums text-slate-500">{{ formatNumber(row.ob_purity) }}</span>
-      </template>
-      <template #cb_purity="{ row }">
-        <span class="block text-right font-medium tabular-nums">{{ formatNumber(row.cb_purity) }}</span>
-      </template>
-      <template #remarks="{ row }">
-        <span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal text-slate-500" :title="row.remarks || undefined">{{ row.remarks || '—' }}</span>
-      </template>
-    </DataTable>
+
+    <LoadingOverlay :loading="isLoading && hasSearched">
+      <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <table class="min-w-full text-[13px]">
+          <thead class="bg-slate-50">
+            <tr class="border-b border-slate-200" data-testid="items-obcb-total">
+              <td
+                v-for="cell in totalCells"
+                :key="cell.key || 'label'"
+                :colspan="cell.span"
+                class="px-2 py-1.5 text-right font-figure font-semibold whitespace-nowrap text-slate-800"
+              >
+                <template v-if="cell.label">Total<template v-if="cell.key"> {{ totalOf(cell.key) }}</template></template>
+                <template v-else>{{ totalOf(cell.key) }}</template>
+              </td>
+            </tr>
+            <tr>
+              <th
+                v-for="column in columns"
+                :key="String(column.key)"
+                scope="col"
+                class="px-2 py-1.5 text-xs font-semibold tracking-wide whitespace-nowrap text-slate-500 uppercase"
+                :class="column.align === 'right' ? 'text-right' : 'text-left'"
+              >
+                {{ column.label }}
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            <tr v-if="listRows.length === 0">
+              <td :colspan="columns.length" class="px-2.5 py-4 text-center text-sm text-slate-500">
+                {{ isLoading ? 'Loading…' : 'No stock movements match these filters.' }}
+              </td>
+            </tr>
+            <tr v-for="(row, index) in listRows" :key="`${row.source}-${row.stock_id}`" :class="rowClass(row, index)">
+              <td
+                v-for="column in columns"
+                :key="String(column.key)"
+                class="px-2 py-1 text-slate-700"
+                :class="column.align === 'right' ? 'text-right font-figure tabular-nums whitespace-nowrap' : ''"
+              >
+                <StockIdCell v-if="column.key === 'stock_id'" :id="row.stock_id" :source="row.source" />
+                <span v-else-if="column.key === 'added_at'" class="whitespace-nowrap">{{ formatDateTime(row.added_at) }}</span>
+                <DirectionTag
+                  v-else-if="column.key === 'stock_type' && rowTone(row)"
+                  :direction="rowTone(row)!"
+                  variant="pill"
+                >{{ row.stock_type }}</DirectionTag>
+                <span v-else-if="column.key === 'entry_type'" class="text-xs whitespace-nowrap text-slate-600">{{ row.entry_type }}</span>
+                <span v-else-if="column.key === 'item_name'" class="whitespace-nowrap">{{ itemText(row) }}</span>
+                <span
+                  v-else-if="column.key === 'remarks'"
+                  class="block max-w-[18rem] truncate text-slate-500 print:max-w-none print:whitespace-normal"
+                  :title="row.remarks || undefined"
+                >{{ row.remarks || '—' }}</span>
+                <span v-else-if="column.align === 'right'" :class="STRONG.has(String(column.key)) ? 'font-semibold text-slate-900' : ''">
+                  {{ obcbFigure(row[column.key as keyof ItemsObcbRow] as number) }}
+                </span>
+                <span v-else class="whitespace-nowrap">{{ row[column.key] }}</span>
+              </td>
+            </tr>
+          </tbody>
+          <tfoot v-if="listRows.length > 10" class="border-t border-slate-200 bg-slate-50">
+            <tr>
+              <td
+                v-for="cell in totalCells"
+                :key="cell.key || 'label'"
+                :colspan="cell.span"
+                class="px-2 py-1.5 text-right font-figure font-semibold whitespace-nowrap text-slate-800"
+              >
+                <template v-if="cell.label">Total<template v-if="cell.key"> {{ totalOf(cell.key) }}</template></template>
+                <template v-else>{{ totalOf(cell.key) }}</template>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </LoadingOverlay>
 
     <div v-if="hasMore" class="mt-2 flex justify-center">
-      <BaseButton variant="secondary" type="button" :disabled="isLoadingMore" @click="loadMore">
-        {{ isLoadingMore ? 'Loading…' : 'Load more' }}
+      <BaseButton variant="secondary" type="button" :loading="isLoadingMore" :disabled="isLoadingMore || isLoading" @click="loadMore">
+        Load More
       </BaseButton>
     </div>
   </section>

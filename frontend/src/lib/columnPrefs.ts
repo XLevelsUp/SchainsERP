@@ -8,6 +8,9 @@
 |              'end' (the action buttons).
 |  - Only hidden columns are saved, so a column added to a screen later
 |    shows by default, next to the column it follows in the code.
+|  - `startsHidden` (2026-12-22): hidden by default. For such a column the
+|    saved `hidden` list records the opposite, that the user switched it
+|    ON, so the stored shape (and the backend) stays as it is.
 */
 
 export interface ColumnDef {
@@ -15,6 +18,7 @@ export interface ColumnDef {
   label: string
   locked?: boolean
   pinned?: 'start' | 'end'
+  startsHidden?: boolean
 }
 
 export interface ColumnPreference {
@@ -54,7 +58,9 @@ export function canHide(column: ColumnDef): boolean {
 }
 
 export function isShown(column: ColumnDef, preference: ColumnPreference): boolean {
-  return !canHide(column) || !preference.hidden.includes(keyOf(column))
+  if (!canHide(column)) return true
+  const listed = preference.hidden.includes(keyOf(column))
+  return column.startsHidden ? listed : !listed
 }
 
 export function visibleColumns<C extends ColumnDef>(columns: C[], preference: ColumnPreference): C[] {

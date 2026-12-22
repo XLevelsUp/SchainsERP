@@ -26,6 +26,8 @@ import type {
   WastageReportResult,
 } from '@/types'
 
+import type { ApiClient } from './api'
+
 // Where a report screen gets its data (2026-11-24). The app's screens use
 // their own defaults (the signed-in head); the admin console passes its own
 // source, built on /admin/reports, plus the heads to report on.
@@ -48,11 +50,14 @@ interface Lookups {
 export interface ItemsObcbSource extends Lookups {
   fetch: (query: ItemsObcbQuery) => Promise<ItemsObcbResult>
   exportCsv: (query: Omit<ItemsObcbQuery, 'page_no' | 'page_size'>) => Promise<void>
+  // Whose /settings/company_name the print reads; the app's by default.
+  companyApi?: ApiClient
 }
 
 export interface ConsolidatedSource extends Lookups {
   fetch: (query: ConsolidatedQuery) => Promise<ConsolidatedResult>
-  exportCsv: (query: Omit<ConsolidatedQuery, 'page_no_out' | 'page_no_in' | 'page_size'>) => Promise<void>
+  // Whose /settings/company_name the prints read; the app's by default.
+  companyApi?: ApiClient
 }
 
 export interface OneDayActionSource extends Lookups {

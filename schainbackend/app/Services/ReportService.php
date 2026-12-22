@@ -28,8 +28,9 @@ class ReportService
             $toTime = !empty($filters['closing_time']) ? $filters['closing_time'] : null;
         }
         $itemIds = $filters['item_id'] ?? null;
-        if ($itemIds && !is_array($itemIds)) {
-            $itemIds = [$itemIds];
+        if ($itemIds) {
+            // One id or several (item_id[]=, the Items multi-select, 2026-12-22).
+            $itemIds = array_map('intval', array_filter((array) $itemIds, 'is_numeric'));
         }
         
         $pageSize = $filters['page_size'] ?? 1000;
@@ -65,7 +66,7 @@ class ReportService
 
         // Both stock tables: Stock In / GMS In / Numeric Wastage In live in
         // stock_in_details (StockLedgerEntry, 2026-12-10).
-        $query = StockLedgerEntry::with(['item', 'givenTo', 'givenBy', 'toItem'])
+        $query = StockLedgerEntry::with(['item', 'givenTo', 'givenBy', 'toItem', 'bill'])
             ->where('is_hided', 0)
             ->where('is_freezed', 0);
 
@@ -293,63 +294,87 @@ class ReportService
                 'total_count' => $outTotalCount,
                 'page_no' => $pageNoOut,
                 'page_size' => $pageSize,
-                'records' => $outRecords->map(function ($record) {
-                    $itemName = $record->item ? $record->item->item_name : null;
-                    if (in_array($record->type, ['ITEMCHANGE', 'ITEMCONVERSION']) && $record->toItem) {
-                        $itemName = "{$itemName} => {$record->toItem->item_name}";
-                    }
-                    return [
-                        'stock_id' => $record->stock_id,
-                        'source' => $record->source,
-                        'entry_type' => $record->entry_type,
-                        'stock_type' => $record->stock_type,
-                        'type' => $record->type,
-                        'grams' => $record->grams,
-                        'touch' => $record->touch,
-                        'purity' => $record->purity,
-                        'waste_value' => $record->waste_value,
-                        'added_at' => $record->added_at,
-                        'remarks' => $record->remarks,
-                        'item_id' => $record->item_id,
-                        'item_name' => $itemName,
-                        'to_item_id' => $record->to_item_id,
-                        'to_item_name' => $record->toItem ? $record->toItem->item_name : null,
-                        'given_by_name' => $record->givenBy ? $record->givenBy->name : null,
-                        'given_to_name' => $record->givenTo ? $record->givenTo->name : null,
-                    ];
-                }),
+                'records' => $outRecords->map(fn ($record) => $this->consolidatedRow($record, '=>', $userId, $headId)),
             ],
             'in_details' => [
                 'total_count' => $inTotalCount,
                 'page_no' => $pageNoIn,
                 'page_size' => $pageSize,
-                'records' => $inRecords->map(function ($record) {
-                    $itemName = $record->item ? $record->item->item_name : null;
-                    if (in_array($record->type, ['ITEMCHANGE', 'ITEMCONVERSION']) && $record->toItem) {
-                        $itemName = "{$itemName} <= {$record->toItem->item_name}";
-                    }
-                    return [
-                        'stock_id' => $record->stock_id,
-                        'source' => $record->source,
-                        'entry_type' => $record->entry_type,
-                        'stock_type' => $record->stock_type,
-                        'type' => $record->type,
-                        'grams' => $record->grams,
-                        'touch' => $record->touch,
-                        'purity' => $record->purity,
-                        'waste_value' => $record->waste_value,
-                        'added_at' => $record->added_at,
-                        'remarks' => $record->remarks,
-                        'item_id' => $record->item_id,
-                        'item_name' => $itemName,
-                        'to_item_id' => $record->to_item_id,
-                        'to_item_name' => $record->toItem ? $record->toItem->item_name : null,
-                        'given_by_name' => $record->givenBy ? $record->givenBy->name : null,
-                        'given_to_name' => $record->givenTo ? $record->givenTo->name : null,
-                    ];
-                }),
+                'records' => $inRecords->map(fn ($record) => $this->consolidatedRow($record, '<=', $userId, $headId)),
             ]
         ];
+    }
+
+    /** One Consolidated row; $arrow points at the other item of an item change / conversion. */
+    private function consolidatedRow(StockLedgerEntry $record, string $arrow, ?int $userId, int $headId): array
+    {
+        $itemName = $record->item?->item_name;
+        if (in_array($record->type, ['ITEMCHANGE', 'ITEMCONVERSION']) && $record->toItem) {
+            $itemName = "{$itemName} {$arrow} {$record->toItem->item_name}";
+        }
+        [$obPurity, $cbPurity] = $this->consolidatedBalance($record, $userId, $headId);
+
+        return [
+            'stock_id' => $record->stock_id,
+            'source' => $record->source,
+            'entry_type' => $record->entry_type,
+            'stock_type' => $record->stock_type,
+            'type' => $record->type,
+            'grams' => $record->grams,
+            'touch' => $record->touch,
+            'purity' => $record->purity,
+            'waste_value' => $record->waste_value,
+            'added_at' => $record->added_at,
+            'remarks' => $record->remarks,
+            'item_id' => $record->item_id,
+            'item_name' => $itemName,
+            'to_item_id' => $record->to_item_id,
+            'to_item_name' => $record->toItem?->item_name,
+            'given_by_name' => $record->givenBy?->name,
+            'given_to_name' => $record->givenTo?->name,
+            // The legacy columns (2026-12-22).
+            'no_of_pcs' => $record->no_of_pcs,
+            'item_remarks' => $record->item_remarks,
+            'ob_purity' => $obPurity,
+            'cb_purity' => $cbPurity,
+        ];
+    }
+
+    /**
+     * Opening / Closing Balance on the Consolidated Reports (2026-12-22): the
+     * party's whole purity balance before and after the entry, as the legacy
+     * report shows it. The party is the chosen user, else whoever dealt with
+     * the head. With no user chosen, an entry from someone to themselves (an
+     * item change or conversion) reads 0 / 0.
+     *
+     * From the entry's own snapshot; the gold-cash entries have none, so
+     * theirs come from the bill. [null, null] when neither was saved.
+     *
+     * @return array{0: ?float, 1: ?float}
+     */
+    private function consolidatedBalance(StockLedgerEntry $record, ?int $userId, int $headId): array
+    {
+        $givenBy = (int) $record->given_by;
+        $givenTo = (int) $record->given_to;
+
+        if (!$userId && $givenBy === $givenTo) {
+            return [0.0, 0.0];
+        }
+        $partyId = $userId ?: ($givenBy === $headId ? $givenTo : $givenBy);
+
+        $side = $record->obcb_details[$givenBy === $partyId ? 'given_by_details' : 'given_to_details'] ?? null;
+        $ob = $side['ob']['user_details']['purity_grand_total'] ?? null;
+        $cb = $side['cb']['user_details']['purity_grand_total'] ?? null;
+
+        if (($ob === null || $cb === null) && $record->bill && $record->bill->cb_purity !== null) {
+            if ((int) $record->bill->user_id === $partyId) {
+                [$ob, $cb] = [$record->bill->ob_purity, $record->bill->cb_purity];
+            } elseif ((int) $record->bill->head_id === $partyId) {
+                [$ob, $cb] = [$record->bill->from_ob_purity, $record->bill->from_cb_purity];
+            }
+        }
+
+        return [$ob === null ? null : (float) $ob, $cb === null ? null : (float) $cb];
     }
 
     /**

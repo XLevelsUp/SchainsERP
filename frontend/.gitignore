@@ -34,3 +34,5 @@ dist-ssr
 /blob-report/
 /playwright/.cache/
 .env.e2e
+# Legacy site login for read-only analysis (never commit).
+.env.legacy

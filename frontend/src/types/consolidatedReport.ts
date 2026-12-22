@@ -37,6 +37,13 @@ export interface ConsolidatedRow {
   item_name: string | null
   given_by_name: string | null
   given_to_name: string | null
+  // The legacy columns (2026-12-22). The balances are the party's whole
+  // purity: the picked user's, else whoever dealt with the head. Null when
+  // the entry saved none.
+  no_of_pcs: string | number | null
+  item_remarks: string | null
+  ob_purity: number | null
+  cb_purity: number | null
 }
 
 export interface ConsolidatedSection {
@@ -59,17 +66,12 @@ export interface ConsolidatedResult {
 }
 
 export interface ConsolidatedQuery {
-  // Export only: the shown columns' fields, comma-separated (2026-12-08).
-  columns?: string
   // Admin console only (2026-11-24): the head the report is for. The app
   // takes the head from the signed-in user and never sends it.
   head_id?: number
-  // Send exactly one of these. Unlike items-obcb's single prefixed
-  // `employee_id`, this endpoint takes plain numeric ids and decides which
-  // party a bare value means from which key was present.
   user_id?: number
-  retailer_id?: number
-  item_id?: number
+  // One or several (the Items multi-select, 2026-12-22).
+  item_id?: number[]
   from_date?: string
   to_date?: string
   from_time?: string

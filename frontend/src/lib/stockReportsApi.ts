@@ -13,7 +13,9 @@ import type {
 function buildQuery<T extends object>(params: T): string {
   const qs = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '') qs.set(key, String(value))
+    // Several values go as key[]=1&key[]=2, which Laravel reads as an array.
+    if (Array.isArray(value)) value.forEach((one) => qs.append(`${key}[]`, String(one)))
+    else if (value !== undefined && value !== null && value !== '') qs.set(key, String(value))
   }
   const s = qs.toString()
   return s ? `?${s}` : ''
@@ -36,20 +38,16 @@ export function createStockReportsApi(api: ApiClient, resource: string, realm: D
     getConsolidated: (query: ConsolidatedQuery) =>
       api.get<ApiResponse<ConsolidatedResult>>(`${resource}/consolidated${buildQuery(query)}`).then((r) => r.data),
 
-    // CSV counterparts of the two reports above. Same query parameters, same
-    // filtering — the controllers set `is_export` themselves, which makes
+    // CSV counterpart of Items OB CB (Consolidated Reports builds its own
+    // file since 2026-12-22, lib/consolidated.ts). Same query parameters, same
+    // filtering — the controller sets `is_export` itself, which makes
     // ReportService skip pagination and return every matching row, so page_no
     // and page_size are pointless here and callers should omit them.
     //
-    // These do NOT go through `api`: the response is a streamed CSV, not a
+    // This does NOT go through `api`: the response is a streamed CSV, not a
     // JSON envelope. See lib/download.ts for why a plain link cannot work.
     exportItemsObcb: (query: Omit<ItemsObcbQuery, 'page_no' | 'page_size'>) =>
       downloadFile(`${resource}/items-obcb/export${buildQuery(query)}`, 'history_items_obcb.csv', realm),
-
-    // One file containing both sides; the controller writes the OUT rows then
-    // the IN rows into a single CSV.
-    exportConsolidated: (query: Omit<ConsolidatedQuery, 'page_no_out' | 'page_no_in' | 'page_size'>) =>
-      downloadFile(`${resource}/consolidated/export${buildQuery(query)}`, 'consolidated_report.csv', realm),
 
     // Lot lineage for one stock row: the parent lot it belongs to, every
     // child transaction drawn from that lot, and a received/consumed/balance

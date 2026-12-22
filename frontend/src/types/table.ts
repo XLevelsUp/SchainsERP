@@ -9,4 +9,6 @@ export interface DataTableColumn<T> {
   // `pinned` can't be hidden or moved.
   locked?: boolean
   pinned?: 'start' | 'end'
+  // Hidden until the user switches it on in Columns (lib/columnPrefs.ts).
+  startsHidden?: boolean
 }

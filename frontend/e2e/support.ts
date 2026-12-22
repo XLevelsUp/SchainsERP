@@ -60,7 +60,7 @@ export async function signInToAdminConsole(page: Page) {
   // The console's home is its Dashboard (2026-12-16), which asks for the
   // special password on opening; the tests start from Users.
   await expect(page).toHaveURL(/\/admin$/)
-  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true, level: 1 })).toBeVisible()
   await page.goto('/admin/users')
   await expect(page).toHaveURL(/\/admin\/users$/)
 
@@ -475,4 +475,104 @@ export async function expectCustomerFitemPage(page: Page) {
   await expect(page.getByTestId('cf-details')).toBeVisible()
   await page.getByTestId('cf-view-toggle').click()
   await expect(page.getByTestId('cf-out')).toBeVisible()
+}
+
+/**
+ * Consolidated Reports (2026-12-22): the legacy filters, several items at
+ * once, the three documents (kept as PDFs next to the screenshots) and the
+ * Export. The print dialog is stubbed, so nothing opens.
+ */
+export async function expectConsolidatedPage(page: Page, testInfo: TestInfo, realm: 'app' | 'admin') {
+  await expect(page.getByRole('heading', { name: 'Consolidated Reports', level: 1 })).toBeVisible()
+  const main = page.getByRole('main')
+  const labels = (await main.locator('label').allInnerTexts()).map((t) => t.trim())
+  expect(labels).toEqual([...(realm === 'admin' ? ['Head'] : []), 'Users :', 'Items', 'From Date', 'To Date'])
+  await expect(main.getByRole('button', { name: 'Search' })).toHaveCount(0)
+  // Nothing until a user or an item is chosen.
+  await expect(main.getByText('Choose a user or an item to see the report.')).toBeVisible()
+  await expect(main.getByTestId('consolidated-totals')).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Export', exact: true })).toBeDisabled()
+  await shot(page, testInfo, `${realm}-consolidated-empty`)
+
+  // Several items: both go to the server.
+  await page.locator('#consolidated_items').click()
+  const options = page.getByRole('option')
+  await options.nth(0).click()
+  const both = page.waitForResponse((r) => {
+    const url = new URL(r.url())
+    return url.pathname.endsWith('/reports/consolidated') && url.searchParams.getAll('item_id[]').length === 2
+  })
+  await options.nth(1).click()
+  expect((await both).status()).toBe(200)
+  await page.keyboard.press('Escape')
+  await expect(main.getByTestId('consolidated-totals').first()).toBeVisible()
+  await expect(main.getByTestId('consolidated-out').first()).toContainText('Out :')
+  await expect(main.getByTestId('consolidated-in').first()).toContainText('In :')
+
+  // The documents, for everything.
+  await page.evaluate(() => { window.print = () => {} })
+  for (const [button, kind] of [['Nihaa Customer Report', 'nihaa'], ['Customer Report', 'customer'], ['Print', 'screen']] as const) {
+    await main.getByRole('button', { name: button, exact: true }).click()
+    // Every head's entries, from a dev server that answers one request at a time.
+    await expect(page.locator(`.consolidated-print.crp-${kind}`)).toBeAttached({ timeout: 45_000 })
+    await expect(main.getByRole('button', { name: button, exact: true })).toBeEnabled()
+    await page.pdf({
+      path: join(testInfo.config.rootDir, '..', 'test-results', 'screens', `${realm}-consolidated-${kind}.pdf`),
+      preferCSSPageSize: true,
+    })
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+    await expect(page.locator('.consolidated-print')).toHaveCount(0)
+  }
+  const download = page.waitForEvent('download', { timeout: 45_000 })
+  await main.getByRole('button', { name: 'Export', exact: true }).click()
+  expect((await download).suggestedFilename()).toMatch(/^consolidated-.*\.csv$/)
+
+  await expect(main.getByTestId('loading-overlay')).toHaveCount(0)
+  await shot(page, testInfo, `${realm}-consolidated`)
+}
+
+/**
+ * Items OB & CB, as the legacy screen (2026-12-22): User, Item, From Date,
+ * To Date (plus Head in the console), no Search; the table loads at once with
+ * the "Report: …" heading, its count, the Total row and the legacy columns;
+ * Print covers every row. Read-only.
+ */
+export async function expectItemsObcbPage(page: Page, testInfo: TestInfo, realm: 'app' | 'admin') {
+  await expect(page.getByRole('heading', { name: 'Items OB & CB', level: 1 })).toBeVisible()
+  const main = page.getByRole('main')
+  const labels = (await main.locator('label').allInnerTexts()).map((t) => t.trim())
+  expect(labels).toEqual([...(realm === 'admin' ? ['Head'] : []), 'User', 'Item', 'From Date', 'To Date'])
+  await expect(main.getByRole('button', { name: 'Search' })).toHaveCount(0)
+
+  const section = main.getByTestId('items-obcb-section').first()
+  await expect(section.getByTestId('items-obcb-count')).toHaveText(/^Total: \d+$/, { timeout: 45_000 })
+  await expect(section.getByText(/^Report: .+ Items OB & CB$/)).toBeVisible()
+  await expect(section.getByTestId('items-obcb-total')).toContainText('Total')
+  const headings = (await section.locator('thead th').allInnerTexts()).map((t) => t.trim().toUpperCase())
+  expect(headings).toEqual([
+    'SNO.', 'ID', 'ADDED AT', 'GIVEN BY', 'GIVE TO', 'TYPE', 'ENTRY TYPE', 'ITEM',
+    'GRAMS', 'TOUCH', 'PURITY', 'OB GRAMS', 'CB GRAMS', 'OB PURITY', 'CB PURITY',
+  ])
+  await shot(page, testInfo, `${realm}-items-obcb`)
+
+  // Picking an item reloads at once and names it in the heading.
+  const reloaded = page.waitForResponse((r) => {
+    const url = new URL(r.url())
+    return url.pathname.endsWith('/reports/items-obcb') && url.searchParams.has('item_id')
+  }, { timeout: 45_000 })
+  await page.locator('#items_obcb_item').click()
+  await page.getByRole('option').first().click()
+  expect((await reloaded).status()).toBe(200)
+  await expect(section.getByText(/^Report: .+ ==> .+ Items OB & CB$/)).toBeVisible({ timeout: 45_000 })
+
+  // Print: every matching row, through the browser's print dialog.
+  await page.evaluate(() => { window.print = () => {} })
+  await main.getByRole('button', { name: 'Print', exact: true }).click()
+  await expect(page.locator('.items-obcb-print')).toBeAttached({ timeout: 60_000 })
+  await page.pdf({
+    path: join(testInfo.config.rootDir, '..', 'test-results', 'screens', `${realm}-items-obcb-print.pdf`),
+    preferCSSPageSize: true,
+  })
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await expect(page.locator('.items-obcb-print')).toHaveCount(0)
 }

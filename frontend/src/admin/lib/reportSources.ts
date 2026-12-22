@@ -37,12 +37,13 @@ const lookups = {
 export const adminItemsObcbSource: ItemsObcbSource = {
   fetch: adminStockReportsApi.getItemsObcb,
   exportCsv: adminStockReportsApi.exportItemsObcb,
+  companyApi: adminApi,
   ...lookups,
 }
 
 export const adminConsolidatedSource: ConsolidatedSource = {
   fetch: adminStockReportsApi.getConsolidated,
-  exportCsv: adminStockReportsApi.exportConsolidated,
+  companyApi: adminApi,
   ...lookups,
 }
 
