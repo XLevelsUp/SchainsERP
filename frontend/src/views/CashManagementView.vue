@@ -60,9 +60,10 @@ import type {
 | whole history section — and the Stock History panel below it — used to
 | stay gated behind picking both Head and User; `canShowHistory` now only
 | needs a Head. Coverage: out-history = EXPENSE, PURCHASE_GOLD,
-| GOLD_TO_CASH, OUT_CASH_CONVERTER; in-history = INCOME, AUTO_ENTRY,
-| CASH_TO_GOLD, SALE_GOLD, IN_CASH_CONVERTER (the two converter types were
-| added in backend commit 0a94a6cc).
+| GOLD_TO_CASH, OUT_CASH_CONVERTER, AUTO_ENTRY (the head's petty expense,
+| since 2026-12-22); in-history = INCOME, CASH_TO_GOLD, SALE_GOLD,
+| IN_CASH_CONVERTER, SALARY (the two converter types were added in backend
+| commit 0a94a6cc).
 | INTERNAL is the one gap left, and it's backend-side: no current endpoint
 | accepts it as a transaction type, and no service ever writes an
 | INTERNAL_TRANSFER row for the history filter to find. The quick-action

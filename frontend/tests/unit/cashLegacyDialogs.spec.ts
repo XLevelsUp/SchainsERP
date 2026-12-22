@@ -216,6 +216,17 @@ describe('Add Auto Entry dialog (legacy layout)', () => {
     expect(change.findAll('td').at(1)!.classes()).toContain('text-red-600')
   })
 
+  it('shows the change as rows are typed even when the head\'s balance is withheld', async () => {
+    // A non-head gets no balance fields for the head (BalanceVisibility).
+    vi.mocked(userDetailsApi.get).mockResolvedValue({ user: { user_id: 28 } } as never)
+    const wrapper = await mountAutoEntry()
+    const rowTexts = () =>
+      wrapper.find('[data-testid="ae-balance"]').findAll('tbody tr').map((tr) => tr.findAll('td').map((td) => td.text()).join(' '))
+    expect(rowTexts()).toEqual(['OB —', 'Txn —', 'CB —'])
+    await wrapper.find('#amount_0').setValue('100')
+    expect(rowTexts()).toEqual(['OB —', 'Txn −100', 'CB —'])
+  })
+
   it('has a NEW EXPENSE line of Date-Time, Category, Amount, Remarks and Photos', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 19, 0, 15, 19))

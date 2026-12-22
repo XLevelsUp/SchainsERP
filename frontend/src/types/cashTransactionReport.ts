@@ -19,6 +19,9 @@ export type CashTransactionReportType =
   | 'EXPENSE'
   | 'INCOME'
   | 'AUTO_ENTRY'
+  // Several types at once (the API takes a comma list): Closing Stock's
+  // Per Day Expense ⓘ.
+  | 'EXPENSE,AUTO_ENTRY'
   | 'PURCHASE_GOLD'
   | 'SALE_GOLD'
   | 'CASH_TO_GOLD'

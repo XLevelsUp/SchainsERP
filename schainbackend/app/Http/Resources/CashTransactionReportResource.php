@@ -56,13 +56,14 @@ class CashTransactionReportResource extends JsonResource
         $openingBalance = 0;
         $closingBalance = 0;
 
-        if (in_array($this->type, ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'AUTO_ENTRY'])) {
+        if (in_array($this->type, ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD'])) {
             // Money is coming IN to recipient
             $balanceOwnerId = $this->recipient_id;
             $openingBalance = $this->recipient_opening_cash + $this->recipient_opening_rtgs;
             $closingBalance = $this->recipient_closing_cash + $this->recipient_closing_rtgs;
         } else {
-            // Money is going OUT from sender (EXPENSE, PURCHASE_GOLD, GOLD_TO_CASH)
+            // Money is going OUT from sender (EXPENSE, PURCHASE_GOLD, GOLD_TO_CASH, and
+            // AUTO_ENTRY: the head's own petty expense, only its cash moves)
             $balanceOwnerId = $this->sender_id;
             $openingBalance = $this->sender_opening_cash + $this->sender_opening_rtgs;
             $closingBalance = $this->sender_closing_cash + $this->sender_closing_rtgs;

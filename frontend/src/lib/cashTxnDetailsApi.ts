@@ -95,7 +95,7 @@ export const cashTxnDetailsApi = {
       })
       .then((r) => r.data),
 
-  // type IN (INCOME, AUTO_ENTRY, CASH_TO_GOLD, SALE_GOLD, IN_CASH_CONVERTER) — see CashTxnHistoryType.
+  // type IN (INCOME, CASH_TO_GOLD, SALE_GOLD, IN_CASH_CONVERTER, SALARY) — see CashTxnHistoryType.
   getInHistory: (params: CashTxnHistoryQuery) =>
     api
       .get<ApiResponse<CashTxnHistoryPage>>(`${RESOURCE}/in-history${buildHistoryQuery(params)}`)

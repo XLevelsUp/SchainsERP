@@ -1197,8 +1197,8 @@ class ReportService
     }
 
     /** Cash types that bring cash to the head (Receive group); the rest send it out. */
-    private const CASH_IN_TYPES = ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'AUTO_ENTRY', 'IN_CASH_CONVERTER'];
-    private const CASH_OUT_TYPES = ['EXPENSE', 'PURCHASE_GOLD', 'GOLD_TO_CASH', 'OUT_CASH_CONVERTER'];
+    private const CASH_IN_TYPES = ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'IN_CASH_CONVERTER'];
+    private const CASH_OUT_TYPES = ['EXPENSE', 'PURCHASE_GOLD', 'GOLD_TO_CASH', 'OUT_CASH_CONVERTER', 'AUTO_ENTRY'];
 
     private function oneDayStockQuery(array $filters, ?int $headId, string $fromDate, string $toDate): Builder
     {

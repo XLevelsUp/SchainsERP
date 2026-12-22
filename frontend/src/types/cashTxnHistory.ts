@@ -4,9 +4,11 @@
 // record — see CashTxnHistoryResource::toArray(). No images relation, so
 // receipts don't show up here.
 //
-// in-history filters type IN (INCOME, SALE_GOLD, CASH_TO_GOLD, AUTO_ENTRY,
+// in-history filters type IN (INCOME, SALE_GOLD, CASH_TO_GOLD,
 // IN_CASH_CONVERTER). out-history filters type IN (EXPENSE, PURCHASE_GOLD,
-// GOLD_TO_CASH, OUT_CASH_CONVERTER). The two converter types (Purchase/Sale
+// GOLD_TO_CASH, OUT_CASH_CONVERTER, AUTO_ENTRY). AUTO_ENTRY moved to the out
+// side on 2026-12-22: it's the head's own petty expense (head -> user, only
+// the head's cash moves), and before that it matched neither history. The two converter types (Purchase/Sale
 // Gold's alternate Type) were added in backend commit 0a94a6cc.
 // INTERNAL_TRANSFER stays in the union for older rows, but no service
 // writes it and neither filter includes it (matches the hidden INTERNAL

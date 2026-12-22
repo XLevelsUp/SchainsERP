@@ -215,6 +215,16 @@ class ClosingStockReportTest extends TestCase
         );
     }
 
+    public function test_per_day_expense_counts_auto_entry_the_heads_petty_expense(): void
+    {
+        $this->setRate('13000');
+        $this->cash('AUTO_ENTRY', 40, self::DAY . ' 12:00:00');
+        $this->signInAs($this->ramesh);
+
+        // 100 (Pay) + 40 (Auto Entry); the INCOME of the day still counts nowhere.
+        $this->assertSame('140.00', $this->report()->assertOk()->json('data.closing.per_day_expense'));
+    }
+
     public function test_without_a_per_gram_price_the_rupee_figures_are_blank(): void
     {
         $this->signInAs($this->ramesh);

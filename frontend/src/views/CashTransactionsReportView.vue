@@ -59,6 +59,7 @@ const typeOptions: { value: CashTransactionReportType; label: string }[] = [
   { value: 'EXPENSE', label: 'Expense' },
   { value: 'INCOME', label: 'Income' },
   { value: 'AUTO_ENTRY', label: 'Auto Entry' },
+  { value: 'EXPENSE,AUTO_ENTRY', label: 'Expense + Auto Entry' },
   { value: 'PURCHASE_GOLD', label: 'Purchase Gold' },
   { value: 'SALE_GOLD', label: 'Sale Gold' },
   { value: 'CASH_TO_GOLD', label: 'Cash To Gold' },
@@ -67,8 +68,9 @@ const typeOptions: { value: CashTransactionReportType; label: string }[] = [
   { value: 'IN_CASH_CONVERTER', label: 'In Cash Converter' },
 ]
 
-// Closing Stock's Per Day Expense ⓘ opens this page on EXPENSE and one day
-// (?type=EXPENSE&from_date=&to_date=, 2026-12-02).
+// Closing Stock's Per Day Expense ⓘ opens this page on Expense + Auto Entry
+// (what that line totals since 2026-12-22) and one day
+// (?type=EXPENSE,AUTO_ENTRY&from_date=&to_date=, 2026-12-02).
 const route = useRoute()
 
 const filters = reactive({
@@ -135,7 +137,7 @@ function typeBadgeClass(label: string): string {
   const IN = 'bg-inflow-50 text-inflow-700'
   if (label.includes('INCOME')) return IN
   if (label.includes('EXPENSE')) return OUT
-  if (label.includes('AUTO_ENTRY')) return IN
+  if (label.includes('AUTO_ENTRY')) return OUT
   if (label.includes('SALE GOLD') || label === 'SALE_GOLD') return IN
   if (label.includes('PURCHASE GOLD') || label === 'PURCHASE_GOLD') return OUT
   if (label.includes('CASH_TO_GOLD')) return IN

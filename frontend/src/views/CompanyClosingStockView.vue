@@ -166,7 +166,7 @@ function saveItems() {
 // The ⓘ links: each line's report page, on the day. Null = its page isn't built yet.
 function expenseLink(day: string): RouteLocationRaw | null {
   // The console has no cash transactions page.
-  return isConsole.value ? null : { path: '/cash-transactions-report', query: { type: 'EXPENSE', from_date: day, to_date: day } }
+  return isConsole.value ? null : { path: '/cash-transactions-report', query: { type: 'EXPENSE,AUTO_ENTRY', from_date: day, to_date: day } }
 }
 // The Wastage Report / Gold Wastage Report on the day (2026-12-03).
 function wastageLink(kind: WastageKind, day: string): RouteLocationRaw {

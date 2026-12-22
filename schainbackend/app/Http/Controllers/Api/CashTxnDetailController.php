@@ -57,7 +57,9 @@ class CashTxnDetailController extends Controller
                     'category:category_id,category_name', 
                     'bank:bank_id,account_name'
                 ])
-                    ->whereIn('type', ['EXPENSE', 'PURCHASE_GOLD', 'GOLD_TO_CASH', 'OUT_CASH_CONVERTER']);
+                    // AUTO_ENTRY: the head's own petty expense, head -> user, only the
+                    // head's cash moves (2026-12-22; it used to match neither history).
+                    ->whereIn('type', ['EXPENSE', 'PURCHASE_GOLD', 'GOLD_TO_CASH', 'OUT_CASH_CONVERTER', 'AUTO_ENTRY']);
 
                 if ($headId) {
                     $query->where(function($q) use ($headId, $cashUserId) {
@@ -132,7 +134,7 @@ class CashTxnDetailController extends Controller
                     'bank:bank_id,account_name'
                 ])
                     // SALARY: a saved salary period, the salary person -> the head (2026-12-17).
-                    ->whereIn('type', ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'AUTO_ENTRY', 'IN_CASH_CONVERTER', \App\Support\SalaryCashLink::TYPE]);
+                    ->whereIn('type', ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'IN_CASH_CONVERTER', \App\Support\SalaryCashLink::TYPE]);
 
                 if ($headId) {
                     $query->where(function($q) use ($headId, $cashUserId) {

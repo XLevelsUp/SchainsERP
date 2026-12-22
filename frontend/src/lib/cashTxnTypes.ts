@@ -17,7 +17,8 @@ const IN_BADGE = 'bg-inflow-50 text-inflow-700'
 const CASH_TYPE_BADGES: Record<string, CashTypeBadge> = {
   EXPENSE: { label: 'Pay', class: OUT_BADGE },
   INCOME: { label: 'Receive', class: IN_BADGE },
-  AUTO_ENTRY: { label: 'Auto Entry', class: IN_BADGE },
+  // The head's own petty expense: only the head's cash moves, out (2026-12-22).
+  AUTO_ENTRY: { label: 'Auto Entry', class: OUT_BADGE },
   PURCHASE_GOLD: { label: 'Purchase Gold', class: OUT_BADGE },
   SALE_GOLD: { label: 'Sale Gold', class: IN_BADGE },
   CASH_TO_GOLD: { label: 'Cash To Gold', class: IN_BADGE },

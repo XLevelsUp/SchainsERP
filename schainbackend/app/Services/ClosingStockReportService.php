@@ -54,6 +54,9 @@ class ClosingStockReportService
 
     private const SCALE = 8;
 
+    /** Per Day Expense: Pay (EXPENSE) and Auto Entry, the head's petty expense. */
+    public const EXPENSE_TYPES = ['EXPENSE', 'AUTO_ENTRY'];
+
     /** Roles listed first, as on the legacy screen; the rest follow by id. */
     private const ROLE_ORDER = ['HEAD', 'EMPLOYEE', 'CUSTOMER'];
 
@@ -100,8 +103,9 @@ class ClosingStockReportService
     {
         $pending = ['purity' => '0.000', 'grams' => '0.000', 'pending' => true];
 
+        // Pay entries plus Auto Entry, the head's own petty expense (2026-12-22).
         $expense = $this->decimal(DB::table('cash_txn_details')
-            ->where('type', 'EXPENSE')
+            ->whereIn('type', self::EXPENSE_TYPES)
             ->where('created_at', '>=', $from)->where('created_at', '<', $to)
             ->sum('amount'));
 

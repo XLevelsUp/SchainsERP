@@ -130,9 +130,11 @@ const headCbTotal = computed(() =>
   headObTotal.value === null || total.value <= 0 ? null : headObTotal.value - total.value,
 )
 
-// The change row between OB and CB (lib/balanceChange.ts), live as rows are typed.
+// The change row between OB and CB (lib/balanceChange.ts), live as rows are
+// typed. It is minus the rows' total whatever the OB, so it shows even when
+// the head's balance is withheld or didn't load (OB and CB then stay "—").
 const headChange = computed(() => {
-  const change = balanceChange(headObTotal.value, headCbTotal.value)
+  const change = total.value > 0 ? balanceChange(0, -total.value) : null
   return { text: formatChange(change), tone: CHANGE_TONE_CLASS[changeTone(change)] }
 })
 
