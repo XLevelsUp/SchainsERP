@@ -26,6 +26,12 @@ use Illuminate\Support\Facades\DB;
  * OUT is sorted by grams, highest first; IN by grams, lowest (most owed)
  * first. A blank counts as 0. Ties: purity the same way, then name.
  *
+ * Who is listed (the legacy screen, agreed 2026-12-23): **active users
+ * only**, and in the app only the signed-in head's mapped users (Head
+ * Employee Mappings, head_employee_mappings.head_id = the head); the head
+ * itself isn't listed unless mapped to itself. The console (the legacy
+ * ADMIN) sees every active user.
+ *
  * Admin accounts' role (ADMIN) and deleted users are left out. Read-only:
  * nothing here changes a balance. Who may see it is the routes' business
  * (heads in the app, every admin in the console), since it lists everyone's
@@ -44,15 +50,25 @@ class RolesHistoryReportService
 {
     private const SCALE = 6;
 
-    /** Roles History: every role but ADMIN, or the one picked. */
-    public function report(?int $roleId): array
+    /**
+     * Roles History: every role but ADMIN, or the one picked; active users
+     * only. With a head (the app), only that head's mapped users.
+     */
+    public function report(?int $roleId, ?int $headId = null): array
     {
         $roles = $this->roles(fn ($q) => $q->whereRaw('upper(role) <> ?', ['ADMIN'])
             ->when($roleId !== null, fn ($q) => $q->where('id', $roleId)));
 
         return [
             'role' => $roleId === null ? null : DB::table('roles')->where('id', $roleId)->select('id', 'role')->first(),
-            ...$this->sheet($roles, false),
+            ...$this->sheet($roles, false, 3, false, function ($query) use ($headId) {
+                $query->where('is_active', true);
+                if ($headId !== null) {
+                    $query->whereIn('user_id', DB::table('head_employee_mappings')
+                        ->where('head_id', $headId)
+                        ->select('employee_id'));
+                }
+            }),
         ];
     }
 
@@ -104,11 +120,12 @@ class RolesHistoryReportService
     }
 
     /** The OUT / IN tables and the totals for these roles' users. */
-    private function sheet($roles, bool $withOrders, int $places = 3, bool $retail = false): array
+    private function sheet($roles, bool $withOrders, int $places = 3, bool $retail = false, ?callable $scope = null): array
     {
         $users = $roles->isEmpty() ? collect() : DB::table('user_details')
             ->where('is_delete', false)
             ->whereIn('role_id', $roles->keys()->all())
+            ->when($scope !== null, fn ($query) => $scope($query))
             ->get([
                 'user_id', 'name', 'user_name', 'category_name', 'role_id',
                 'grams_grand_total', 'purity_grand_total', 'last_txn_date', 'is_outside_vendor',

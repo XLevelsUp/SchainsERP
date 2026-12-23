@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { specialPasswordRequired } from '@/lib/specialPasswordSwitch'
 import { ShieldAlert } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
@@ -13,9 +14,15 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 |
 | The parent runs the change on `confirm` and passes back `error` (e.g. the
 | 422 on special_password) to keep the dialog open, or closes it.
+|
+| While the special password is switched off (SPECIAL_PASSWORD_ENABLED=false,
+| lib/specialPasswordSwitch.ts) a `special` prompt confirms itself as it opens,
+| with an empty password, and shows nothing; it appears only if the server
+| still refuses. A `login` prompt always shows.
 */
 const props = withDefaults(
   defineProps<{
+    kind?: 'special' | 'login'
     title: string
     message: string
     confirmLabel?: string
@@ -27,6 +34,7 @@ const props = withDefaults(
     emptyMessage?: string
   }>(),
   {
+    kind: 'special',
     confirmLabel: 'Confirm',
     destructive: false,
     submitting: false,
@@ -41,6 +49,12 @@ const emit = defineEmits<{ confirm: [specialPassword: string]; cancel: [] }>()
 
 const password = ref('')
 const localError = ref('')
+
+// Switched off: confirm at once instead of asking (see above).
+const skipped = computed(() => props.kind === 'special' && !specialPasswordRequired.value)
+onMounted(() => {
+  if (skipped.value) emit('confirm', '')
+})
 
 // A new error from the parent means the password was rejected: clear the
 // field for the next try.
@@ -68,7 +82,7 @@ function cancel() {
 </script>
 
 <template>
-  <BaseModal :title="title" max-width="max-w-md" @close="cancel">
+  <BaseModal v-if="!skipped || error" :title="title" max-width="max-w-md" @close="cancel">
     <form class="flex flex-col gap-4" @submit.prevent="submit">
       <div class="flex items-start gap-3">
         <ShieldAlert class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />

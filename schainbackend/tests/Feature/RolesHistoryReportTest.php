@@ -12,7 +12,8 @@ use Tests\Concerns\CreatesAdmins;
 use Tests\TestCase;
 
 /**
- * Roles History (2026-12-01): every user's balance, split OUT (0 or more) /
+ * Roles History (2026-12-01): every active user's balance (in the app only
+ * the head's mapped users, 2026-12-23), split OUT (0 or more) /
  * IN (negative) by the purity sign, with TOTAL = OUT + IN, optionally for
  * one role. Heads only in the app; every admin in the console.
  */
@@ -59,6 +60,18 @@ class RolesHistoryReportTest extends TestCase
         // Left out: ADMIN role and deleted users.
         $this->makeUser('rh_admin', $adminRole->id, 'BOTH', 1000, 1000);
         $this->makeUser('rh_deleted', $this->employeeRole->id, 'BOTH', 1000, 1000, ['is_delete' => true]);
+
+        // The app lists only the head's mapped users (2026-12-23): map every
+        // user above to the head (not the head itself).
+        $this->mapToHead(UserDetail::where('user_id', '<>', $this->head->user_id)->pluck('user_id')->all());
+    }
+
+    /** Head Employee Mappings rows: these users under the head. */
+    private function mapToHead(array $userIds): void
+    {
+        foreach ($userIds as $id) {
+            DB::table('head_employee_mappings')->insert(['head_id' => $this->head->user_id, 'employee_id' => $id]);
+        }
     }
 
     private function makeUser(string $userName, int $roleId, string $category, float $grams, float $purity, array $extra = []): UserDetail
@@ -89,7 +102,7 @@ class RolesHistoryReportTest extends TestCase
         return array_column($section['rows'], 'name');
     }
 
-    public function test_a_head_sees_every_users_balance_split_out_and_in(): void
+    public function test_a_head_sees_its_mapped_users_balance_split_out_and_in(): void
     {
         $this->signInAs($this->head);
 
@@ -97,7 +110,8 @@ class RolesHistoryReportTest extends TestCase
 
         $this->assertNull($data['role']);
         // OUT: grams highest first, a blank counting as 0; ties by purity.
-        $this->assertSame(['RH_HEAD', 'RH_POLISH', 'RH_FILING', 'RH_RETAILER', 'RH_DAYAL', 'RH_ZERO'], $this->names($data['out']));
+        // The head itself isn't mapped to itself, so it isn't listed.
+        $this->assertSame(['RH_POLISH', 'RH_FILING', 'RH_RETAILER', 'RH_DAYAL', 'RH_ZERO'], $this->names($data['out']));
         // IN: grams lowest first.
         $this->assertSame(['RH_BAPI', 'RH_RAJU', 'RH_GOPI', 'RH_CASTING'], $this->names($data['in']));
 
@@ -118,13 +132,13 @@ class RolesHistoryReportTest extends TestCase
         $this->assertSame('EMPLOYEE', $rows['RH_POLISH']['role_name']);
 
         // Totals leave the blanks out; TOTAL = OUT + IN.
-        $this->assertSame('753.9370', $data['out']['grams']);
-        $this->assertSame('380.2170', $data['out']['purity']);
+        $this->assertSame('339.2150', $data['out']['grams']);
+        $this->assertSame('281.5250', $data['out']['purity']);
         $this->assertSame('-21.1010', $data['in']['grams']);
         $this->assertSame('-16.6940', $data['in']['purity']);
-        $this->assertSame('732.8360', $data['total']['grams']);
-        $this->assertSame('363.5230', $data['total']['purity']);
-        $this->assertSame(6, $data['out']['count']);
+        $this->assertSame('318.1140', $data['total']['grams']);
+        $this->assertSame('264.8310', $data['total']['purity']);
+        $this->assertSame(5, $data['out']['count']);
         $this->assertArrayNotHasKey('grams_raw', $data['out']);
     }
 
@@ -139,6 +153,39 @@ class RolesHistoryReportTest extends TestCase
         $this->assertSame(['RH_BAPI', 'RH_RAJU', 'RH_CASTING'], $this->names($data['in']));
         $this->assertSame('339.2150', $data['out']['grams']);
         $this->assertSame('-21.1010', $data['in']['grams']);
+    }
+
+    public function test_the_app_lists_only_the_heads_mapped_active_users(): void
+    {
+        // Another head's user, and a mapped user switched off.
+        $otherHead = $this->makeUser('rh_head2', $this->headRole->id, 'BOTH', 10, 9);
+        $other = $this->makeUser('rh_others', $this->employeeRole->id, 'BOTH', 50, 40);
+        DB::table('head_employee_mappings')->insert(['head_id' => $otherHead->user_id, 'employee_id' => $other->user_id]);
+        $off = $this->makeUser('rh_off', $this->employeeRole->id, 'BOTH', 60, 50, ['is_active' => false]);
+        $this->mapToHead([$off->user_id]);
+
+        $this->signInAs($this->head);
+        $data = $this->getJson('/api/v1/stock/reports/roles-history', $this->withSpecialPassword())->assertOk()->json('data');
+        $names = array_merge($this->names($data['out']), $this->names($data['in']));
+        $this->assertNotContains('RH_OTHERS', $names);
+        $this->assertNotContains('RH_HEAD2', $names);
+        $this->assertNotContains('RH_OFF', $names);
+        $this->assertContains('RH_POLISH', $names);
+
+        // The other head sees only its own user.
+        $this->signInAs($otherHead);
+        $theirs = $this->getJson('/api/v1/stock/reports/roles-history', $this->withSpecialPassword())->assertOk()->json('data');
+        $this->assertSame(['RH_OTHERS'], $this->names($theirs['out']));
+        $this->assertSame([], $theirs['in']['rows']);
+
+        // The console sees every active user, mapped or not, but not the switched-off one.
+        $this->signInToAdminConsoleAs($this->admin);
+        $all = $this->getJson('/api/v1/admin/reports/roles-history', $this->withSpecialPassword())->assertOk()->json('data');
+        $allNames = array_merge($this->names($all['out']), $this->names($all['in']));
+        $this->assertContains('RH_OTHERS', $allNames);
+        $this->assertContains('RH_HEAD2', $allNames);
+        $this->assertContains('RH_HEAD', $allNames);
+        $this->assertNotContains('RH_OFF', $allNames);
     }
 
     public function test_bad_role_is_a_validation_error(): void
@@ -156,7 +203,7 @@ class RolesHistoryReportTest extends TestCase
         $this->getJson('/api/v1/stock/reports/roles-history', $this->withSpecialPassword())->assertForbidden();
     }
 
-    public function test_the_console_sees_every_user_and_filters_by_role(): void
+    public function test_the_console_sees_every_active_user_and_filters_by_role(): void
     {
         $this->signInToAdminConsoleAs($this->admin);
 

@@ -18,7 +18,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // A production server never runs in debug mode (2026-12-23).
+        \App\Support\ProductionSafety::apply($this->app);
+
+        // A frontend on another origin may read the special password switch
+        // (App\Support\SpecialPassword) off the API's responses.
+        config(['cors.exposed_headers' => array_values(array_unique([
+            ...(array) config('cors.exposed_headers', []),
+            \App\Support\SpecialPassword::REQUIRED_HEADER,
+        ]))]);
     }
 
     public function boot(): void

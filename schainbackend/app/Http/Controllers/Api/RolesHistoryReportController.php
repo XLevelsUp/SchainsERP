@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Roles History (2026-12-01): every user's gold balance, OUT / IN / TOTAL,
- * optionally for one role. The app route is for heads only (head.only),
+ * Roles History (2026-12-01): every active user's gold balance, OUT / IN /
+ * TOTAL, optionally for one role; in the app only the head's mapped users
+ * (2026-12-23). The app route is for heads only (head.only),
  * because it lists everyone's balances (BalanceVisibility); the console's
  * is AdminReportController::rolesHistory. Both use this respond(). The
  * Customers and Employees pages (2026-12-02) are the same sheet for the
@@ -19,9 +20,10 @@ use Illuminate\Support\Facades\Validator;
  */
 class RolesHistoryReportController extends Controller
 {
+    /** The app: only the signed-in head's mapped, active users (the legacy screen, 2026-12-23). */
     public function index(Request $request, RolesHistoryReportService $reports): JsonResponse
     {
-        return self::respond($request, $reports);
+        return self::respond($request, $reports, (int) $request->user()->user_id);
     }
 
     /** The company group's Customers page (2026-12-02): the CUSTOMER role, with order totals. */
@@ -68,7 +70,8 @@ class RolesHistoryReportController extends Controller
         }
     }
 
-    public static function respond(Request $request, RolesHistoryReportService $reports): JsonResponse
+    /** $headId: the app's signed-in head; null in the console (every active user). */
+    public static function respond(Request $request, RolesHistoryReportService $reports, ?int $headId = null): JsonResponse
     {
         $validator = Validator::make($request->all(), [
             'role_id' => 'nullable|integer|exists:roles,id',
@@ -81,7 +84,7 @@ class RolesHistoryReportController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Roles history fetched successfully.',
-                'data' => $reports->report($request->filled('role_id') ? $request->integer('role_id') : null),
+                'data' => $reports->report($request->filled('role_id') ? $request->integer('role_id') : null, $headId),
             ], 200);
         } catch (\Throwable $e) {
             Log::error('RolesHistoryReportController failed', ['path' => $request->path(), 'error' => $e->getMessage()]);

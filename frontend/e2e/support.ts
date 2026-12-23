@@ -437,7 +437,8 @@ export async function badgeCount(page: Page, label: string): Promise<number> {
  * heads (2026-12-10), so others have no group: returns whether it's there.
  */
 export async function openCompanyGroup(sidebar: Locator): Promise<boolean> {
-  const group = sidebar.getByRole('button', { name: 'NIHAA JEWELS' })
+  // Labelled with the company_name setting (NIHAA JEWELS), or 'Company' while it isn't set.
+  const group = sidebar.getByRole('button', { name: /^(NIHAA JEWELS|Company)$/ })
   if (!(await group.count())) return false
   if ((await group.getAttribute('aria-expanded')) !== 'true') await group.click()
   await expect(sidebar.getByRole('link', { name: 'Customer FITEM', exact: true })).toBeVisible()

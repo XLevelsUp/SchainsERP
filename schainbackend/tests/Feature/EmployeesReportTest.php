@@ -116,6 +116,11 @@ class EmployeesReportTest extends TestCase
         $this->assertSame('0.000', $rows['EM_CASTING']['percent']);
 
         // Roles History follows the same rule.
+        // (The app's Roles History lists only the head's mapped users, 2026-12-23.)
+        \Illuminate\Support\Facades\DB::table('head_employee_mappings')->insert([
+            'head_id' => $this->head->user_id,
+            'employee_id' => \App\Models\UserDetail::where('name', 'EM_RAJU')->value('user_id'),
+        ]);
         $rh = $this->rows($this->getJson('/api/v1/stock/reports/roles-history', $this->withSpecialPassword())->json('data'));
         $this->assertSame('0.000', $rh['EM_RAJU']['percent']);
         $this->assertSame('-0.000', $rh['EM_RAJU']['purity']);

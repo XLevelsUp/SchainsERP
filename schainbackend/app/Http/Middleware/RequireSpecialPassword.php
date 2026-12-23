@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Support\AdminAccess;
 use App\Support\AdminPasswordPolicy;
+use App\Support\SpecialPassword;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -33,6 +34,11 @@ class RequireSpecialPassword
 
     public function handle(Request $request, Closure $next, string ...$whenSent): Response
     {
+        // Switched off for development (SPECIAL_PASSWORD_ENABLED=false).
+        if (!SpecialPassword::enabled()) {
+            return $next($request);
+        }
+
         if ($whenSent !== [] && !collect($whenSent)->contains(fn (string $field) => $request->exists($field))) {
             return $next($request);
         }

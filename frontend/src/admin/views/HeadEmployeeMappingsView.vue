@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useCompactPage } from '@/lib/density'
+import { specialPasswordRequired } from '@/lib/specialPasswordSwitch'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -187,7 +188,7 @@ async function saveForm() {
     return
   }
   specialPasswordError.value = ''
-  if (!specialPassword.value) {
+  if (specialPasswordRequired.value && !specialPassword.value) {
     specialPasswordError.value = 'Enter your special password to assign heads.'
     return
   }
@@ -350,6 +351,7 @@ useCompactPage()
         </div>
 
         <BaseInput
+          v-if="specialPasswordRequired"
           id="head_mapping_special_password"
           v-model="specialPassword"
           label="Special password"

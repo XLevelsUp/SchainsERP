@@ -29,8 +29,10 @@ import type { Role, RolesHistoryResult } from '@/types'
 | Roles History — GET /stock/reports/roles-history (app, heads only),
 | /admin/reports/roles-history (console), 2026-12-01
 |--------------------------------------------------------------------------
-| Every user's gold balance, optionally for one role, as the legacy screen
-| lays it out (components/company/BalanceSheet.vue):
+| Every active user's gold balance, optionally for one role, as the legacy
+| screen lays it out; in the app only the signed-in head's mapped users
+| (Head Employee Mappings, 2026-12-23), in the console every active user
+| (components/company/BalanceSheet.vue):
 |  - OUT (left): balance 0 or more, they hold our gold. Grams high → low.
 |  - IN (right): a negative balance, we owe them. Grams low → high.
 |  - TOTAL = OUT + IN, above and below the tables.
@@ -125,8 +127,8 @@ useCompactPage()
       title="Roles History"
       :description="
         props.source
-          ? 'Every user\'s gold balance, for all roles or the one you pick.'
-          : 'Every user\'s gold balance: who holds our gold (OUT) and whom we owe (IN).'
+          ? 'Every active user\'s gold balance, for all roles or the one you pick.'
+          : 'Your mapped users\' gold balance: who holds our gold (OUT) and whom we owe (IN). Active users only.'
       "
     >
       <template #actions>

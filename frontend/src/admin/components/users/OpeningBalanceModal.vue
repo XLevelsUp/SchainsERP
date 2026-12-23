@@ -5,6 +5,7 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import { addDecimal, isValidOpeningValue, unitOf } from '@/lib/openingBalance'
+import { specialPasswordRequired } from '@/lib/specialPasswordSwitch'
 import type { OpeningBalanceField } from '@/types'
 
 /*
@@ -41,6 +42,9 @@ const valueError = ref('')
 const passwordError = ref('')
 const remarksError = ref('')
 
+// Not asked while the special password is switched off (lib/specialPasswordSwitch.ts).
+const asksPassword = computed(() => props.requiresPassword && specialPasswordRequired.value)
+
 const unit = computed(() => unitOf(props.field))
 const closing = computed(() => addDecimal(props.previous, isValidOpeningValue(value.value) ? value.value.trim() : '0'))
 
@@ -65,7 +69,7 @@ function handleSave() {
   valueError.value = isValidOpeningValue(value.value)
     ? ''
     : 'Enter a value other than 0, with up to 4 decimals (negative to reduce).'
-  passwordError.value = props.requiresPassword && !specialPassword.value ? 'Enter your special password.' : ''
+  passwordError.value = asksPassword.value && !specialPassword.value ? 'Enter your special password.' : ''
   remarksError.value = remarks.value.trim().length > 500 ? 'Remarks must be 500 characters or fewer.' : ''
   if (valueError.value || passwordError.value || remarksError.value) return
   emit('save', { value: value.value.trim(), remarks: remarks.value, specialPassword: specialPassword.value })
@@ -108,7 +112,7 @@ function handleSave() {
         </div>
       </div>
 
-      <div v-if="requiresPassword">
+      <div v-if="asksPassword">
         <BaseInput
           id="ob_special_password"
           v-model="specialPassword"
@@ -119,7 +123,7 @@ function handleSave() {
         />
         <p class="mt-1 text-xs text-slate-500">This changes the balance straight away and is recorded.</p>
       </div>
-      <p v-else class="text-xs text-slate-500">
+      <p v-else-if="!requiresPassword" class="text-xs text-slate-500">
         Saved with the new user; you'll enter your special password once, with the save.
       </p>
 

@@ -1,4 +1,5 @@
 import { appSession, type AuthSessionStore } from './authSession'
+import { noteSpecialPasswordSwitch } from './specialPasswordSwitch'
 
 // Shared API envelope returned by the Laravel backend: { success, message, data }
 export interface ApiResponse<T> {
@@ -81,6 +82,9 @@ async function request<T>(
   } catch {
     throw new ApiError('Could not reach the server. Is the backend running?', 0)
   }
+
+  // Whether the special password is asked for (lib/specialPasswordSwitch.ts).
+  noteSpecialPasswordSwitch(response.headers)
 
   // 204 No Content or empty body
   const text = await response.text()

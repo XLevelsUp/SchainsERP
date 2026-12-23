@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Admin;
 use App\Support\AdminAccess;
 use App\Support\AdminPasswordPolicy;
+use App\Support\SpecialPassword;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -29,6 +30,11 @@ class EnsureCompanyPassword
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Switched off for development (SPECIAL_PASSWORD_ENABLED=false).
+        if (!SpecialPassword::enabled()) {
+            return $next($request);
+        }
+
         $key = 'company-password:user:' . $request->user()->getAuthIdentifier();
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {

@@ -9,6 +9,8 @@ import { ApiError } from './api'
 
 /** SpecialPasswordDialog's wording when it asks for the login password. */
 export const LOGIN_PASSWORD_PROMPT = {
+  // Not the special password, so the development switch never skips it.
+  kind: 'login' as const,
   label: 'Your login password',
   inputId: 'login_password_confirm',
   emptyMessage: 'Enter your login password.',

@@ -41,6 +41,16 @@ return [
 
     'debug' => (bool) env('APP_DEBUG', false),
 
+    // The Swagger pages on a production server (App\Http\Middleware\ApiDocsAccess):
+    // off unless set (2026-12-23). A production server also never runs in debug
+    // mode (App\Support\ProductionSafety).
+    'api_docs_public' => (bool) env('API_DOCS_PUBLIC', false),
+
+    // The special password, for development (App\Support\SpecialPassword):
+    // false = no screen asks for it and no endpoint checks it, in both logins.
+    // A production server always asks, whatever this says.
+    'special_password_enabled' => (bool) env('SPECIAL_PASSWORD_ENABLED', true),
+
     /*
     |--------------------------------------------------------------------------
     | Seeded Account Password

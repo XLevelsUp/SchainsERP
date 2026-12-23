@@ -24,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Every API response says whether the special password is asked for
+        // (App\Support\SpecialPassword), so the frontend follows .env.
+        $middleware->appendToGroup('api', \App\Http\Middleware\AnnounceSpecialPassword::class);
+
         $middleware->alias([
             'act.as.head' => \App\Http\Middleware\EnsureCanActAsHead::class,
             'head.only' => \App\Http\Middleware\EnsureHead::class,

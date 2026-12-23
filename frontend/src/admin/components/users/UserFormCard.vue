@@ -10,6 +10,7 @@ import BaseMultiSelect from '@/components/ui/BaseMultiSelect.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import { ApiError } from '@/lib/api'
+import { specialPasswordRequired } from '@/lib/specialPasswordSwitch'
 import { isRoleActive } from '@/lib/rolesApi'
 import { userCategoryOptions } from '@/lib/userCategory'
 import { createUserDetailsApi } from '@/lib/userDetailsApi'
@@ -294,6 +295,9 @@ const sendsHeads = computed(
 const needsSpecialPassword = computed(
   () => sendsHeads.value || (!isEditing.value && (form.opening_balances?.length ?? 0) > 0),
 )
+// The field shows (and is required) only while the special password is
+// switched on (lib/specialPasswordSwitch.ts).
+const asksSpecialPassword = computed(() => needsSpecialPassword.value && specialPasswordRequired.value)
 
 const salaryOptions = [
   { value: true, label: 'Yes' },
@@ -633,7 +637,7 @@ function validate(): boolean {
     fieldErrors.report_password = 'Report password must be at least 4 characters.'
   }
 
-  if (needsSpecialPassword.value && !specialPassword.value) {
+  if (asksSpecialPassword.value && !specialPassword.value) {
     fieldErrors.special_password = sendsHeads.value
       ? 'Enter your special password to assign heads.'
       : 'Enter your special password to save the opening balances.'
@@ -1322,7 +1326,7 @@ const errorFor = (prefix: string) =>
         </section>
 
         <!-- Special password, when heads or opening balances go out -->
-        <section v-if="needsSpecialPassword" class="border-t border-slate-200 pt-5">
+        <section v-if="asksSpecialPassword" class="border-t border-slate-200 pt-5">
           <div class="max-w-sm">
             <BaseInput
               id="user_special_password"
