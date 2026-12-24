@@ -17,13 +17,25 @@ class StockInService extends BaseStockService
 {
     /**
      * 1. Process returns/inward gold (New In) - supports dynamic arrays
+     *
+     * Purity = (grams + wastage) × touch ÷ 100, the legacy Stocks screen's
+     * rule for IN as for OUT (agreed 2026-12-24; it was grams × touch ÷ 100
+     * + wastage).
+     *
+     * $type 'FITEM' is the Stocks page's Fitem IN pop-up (2026-12-24, the
+     * legacy "Create new Fitem Entry", same form as Fitem OUT): each row
+     * carries an MTouch, purity = grams × touch ÷ 100, wastage = grams ×
+     * (touch − MTouch) ÷ 100, and a fitem_histories row (fitem_stock_in_id)
+     * is kept beside it. No availability check: an IN takes nothing from
+     * the head, and the legacy IN has none.
      */
-    public function createStockIn(array $data, int $addedBy): array
+    public function createStockIn(array $data, int $addedBy, string $type = 'NORMAL'): array
     {
-        return DB::transaction(function () use ($data, $addedBy) {
+        return DB::transaction(function () use ($data, $addedBy, $type) {
             $givenBy = UserDetail::where('user_id', $data['given_by'])->lockForUpdate()->firstOrFail(); // worker
             $givenTo = UserDetail::where('user_id', $data['given_to'])->lockForUpdate()->firstOrFail(); // head admin
             $addedAt = isset($data['added_at']) ? \Illuminate\Support\Carbon::parse($data['added_at']) : now();
+            $isFitem = $type === 'FITEM';
 
             $createdStocks = [];
 
@@ -59,12 +71,22 @@ class StockInService extends BaseStockService
                 $wasteId = $itemData['waste_id'] ?? null;
                 $wasteTotal = $itemData['waste_total'] ?? 0;
                 $itemAddedAt = isset($itemData['added_at']) ? \Illuminate\Support\Carbon::parse($itemData['added_at']) : $addedAt;
+                $mtouch = null;
 
-                // waste_value = grams * waste_total / 100
-                $wasteValue = $itemData['waste_value'] ?? $itemData['wValue'] ?? $this->div($this->mul($grams, $wasteTotal), '100');
+                if ($isFitem) {
+                    // Legacy Fitem pop-up, always worked out here.
+                    $mtouch = $this->num($itemData['mtouch'] ?? 0);
+                    $wasteTotal = 0;
+                    $wasteId = null;
+                    $wasteValue = $this->div($this->mul($grams, $this->sub($touch, $mtouch)), '100');
+                    $purity = $this->div($this->mul($grams, $touch), '100');
+                } else {
+                    // waste_value = grams * waste_total / 100
+                    $wasteValue = $itemData['waste_value'] ?? $itemData['wValue'] ?? $this->div($this->mul($grams, $wasteTotal), '100');
 
-                // purity = (grams * touch / 100) + waste_value
-                $purity = $itemData['purity'] ?? $this->add($this->div($this->mul($grams, $touch), '100'), $wasteValue);
+                    // purity = (grams + waste_value) * touch / 100 (legacy, 2026-12-24)
+                    $purity = $itemData['purity'] ?? $this->div($this->mul($this->add($grams, $wasteValue), $touch), '100');
+                }
 
                 // calculate grams changes based on roles (head does not add wastage to their balance)
                 $givenbygrams = $giventograms = $grams;
@@ -92,19 +114,20 @@ class StockInService extends BaseStockService
                     'item_id' => $itemId,
                     'given_by' => $givenBy->user_id,
                     'given_to' => $givenTo->user_id,
-                    'type' => 'NORMAL',
+                    'type' => $isFitem ? 'FITEM' : 'NORMAL',
                     'entry_type' => 'NORMAL',
                     'stock_type' => 'IN',
                     'grams' => $grams,
                     'no_of_pcs' => $noOfPcs,
                     'touch' => $touch,
+                    'mtouch' => $mtouch,
                     'purity' => $purity,
                     'remarks' => $remarks,
                     'item_remarks' => $itemRemarks,
                     'waste_id' => $wasteId,
                     'waste_total' => $wasteTotal,
                     'waste_value' => $wasteValue,
-                    'bill_id' => $billingEntry->id, // OverAllBill id
+                    'bill_id' => $billingEntry->bill_id, // BillingEntry's key is bill_id (->id was always null, fixed 2026-12-24)
                     'balance' => $grams,
                     'stock_in_id' => $itemData['stock_in_id'] ?? null,
                     'added_by' => $addedBy,
@@ -150,6 +173,23 @@ class StockInService extends BaseStockService
                 $stock->given_to_item_purity_cb = $cbSnapshot['given_to_details']['cb']['item_details']['cb_purity'] ?? 0;
                 $stock->saveQuietly();
 
+                if ($isFitem) {
+                    DB::table('fitem_histories')->insert([
+                        'grams' => $grams,
+                        'touch' => $touch,
+                        'purity' => $purity,
+                        'mtouch' => $mtouch,
+                        'wastage' => $wasteValue,
+                        'total' => $purity,
+                        'fitem_type' => 'IN',
+                        'fitem_stock_out_id' => null,
+                        'fitem_stock_in_id' => $stock->stock_in_detail_id,
+                        'box_id' => $itemData['box_id'] ?? null,
+                        'created_at' => $itemAddedAt,
+                        'updated_at' => $itemAddedAt,
+                    ]);
+                }
+
                 $createdStocks[] = $stock;
             }
 
@@ -158,11 +198,11 @@ class StockInService extends BaseStockService
 
             SystemLogService::log(
                 'STOCK',
-                'STOCK_IN',
+                $isFitem ? 'FITEM_IN' : 'STOCK_IN',
                 $addedBy,
                 count($createdStocks) > 0 ? $createdStocks[0]->stock_in_detail_id : null,
                 'stock_in_details',
-                "Stock IN registered with " . count($createdStocks) . " items from User #{$givenBy->user_id} to User #{$givenTo->user_id}",
+                ($isFitem ? 'Fitem' : 'Stock') . " IN registered with " . count($createdStocks) . " items from User #{$givenBy->user_id} to User #{$givenTo->user_id}",
                 $data,
                 ['items_count' => count($createdStocks), 'given_by' => $givenBy->user_id, 'given_to' => $givenTo->user_id]
             );

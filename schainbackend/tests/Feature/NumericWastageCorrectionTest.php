@@ -50,6 +50,11 @@ class NumericWastageCorrectionTest extends TestCase
             'is_barcode' => false,
             'is_no_barcode' => true,
         ]);
+
+        // The head holds the Metal it gives out: a Numeric Wastage OUT is refused
+        // above that ("Stock Not Available", the legacy dialog, 2026-12-24).
+        UsersItemsMapping::create(['user_id' => $this->head->user_id, 'item_id' => $this->item->item_id,
+            'item_grams_total' => 100, 'item_purity_total' => 92, 'is_primary' => 0]);
     }
 
     private function makeUser(string $userName, int $roleId, string $phone, float $cash, float $purity): UserDetail

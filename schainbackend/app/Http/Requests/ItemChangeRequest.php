@@ -25,7 +25,9 @@ class ItemChangeRequest extends FormRequest
             'items.*.to_item_id' => 'required|integer|exists:items,item_id|different:items.*.from_item_id',
             'items.*.grams' => 'required|numeric|gt:0',
             'items.*.from_touch' => 'required|numeric|between:0,100',
-            'items.*.req_touch' => 'required|numeric|between:0,100',
+            // One touch since 2026-12-24 (legacy): req_touch is taken from
+            // from_touch; older clients may still send it.
+            'items.*.req_touch' => 'nullable|numeric|between:0,100',
             'items.*.remarks' => 'nullable|string',
             'items.*.item_remarks' => 'nullable|string',
             'items.*.added_at' => 'nullable|date',

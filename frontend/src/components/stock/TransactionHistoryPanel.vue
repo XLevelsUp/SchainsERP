@@ -3,8 +3,7 @@ import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
 import { arrangeFields, totalRow } from '@/lib/columnPrefs'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, Printer, Eye, EyeOff } from 'lucide-vue-next'
-import BaseCard from '@/components/ui/BaseCard.vue'
+import { Printer, Eye, EyeOff, RefreshCw } from 'lucide-vue-next'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -78,11 +77,12 @@ const props = withDefaults(
     employeeId?: number | null
     users?: UserDetailListItem[]
     reloadItems?: () => unknown
-    /** Fill the parent's height and scroll the rows inside (Stocks page, 2026-12-11). */
-    fill?: boolean
+    /** The page is reloading (spins the Refresh icon). */
+    refreshing?: boolean
   }>(),
-  { employeeId: null, users: () => [], fill: false },
+  { employeeId: null, users: () => [], refreshing: false },
 )
+const emit = defineEmits<{ refresh: [] }>()
 
 const auth = useAuthStore()
 const toast = useToastStore()
@@ -120,21 +120,18 @@ function formatNumber(value: number) {
   return Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 3 }) : '0'
 }
 
-const rangeLabel = computed(() => {
-  if (total.value === 0) return '0 of 0'
-  const from = (page.value - 1) * PER_PAGE + 1
-  const to = Math.min(page.value * PER_PAGE, total.value)
-  return `${from}–${to} of ${total.value}`
-})
+// Load More (legacy, 2026-12-24): each press appends the next 10.
+const hasMore = computed(() => page.value < lastPage.value)
 
-async function load() {
+async function load(append = false) {
   if (!auth.user) return
+  if (!append) page.value = 1
   isLoading.value = true
   loadError.value = ''
-  // A selection only ever refers to rows currently on screen. Dropping it on
-  // every load stops a filter or page change from carrying hidden-away ids
-  // into the next Hide.
-  selectedIds.value = new Set()
+  // A selection only ever refers to rows on screen. A fresh load drops it,
+  // so a filter change can't carry hidden-away ids into the next Hide;
+  // Load More keeps it (the rows stay).
+  if (!append) selectedIds.value = new Set()
   try {
     const result = await stockHistoryApi.list({
       // Scope the list to the picked user when one is selected, else the
@@ -152,29 +149,25 @@ async function load() {
       page: page.value,
       hidden: showHidden.value || undefined,
     })
-    rows.value = result.transactions.data
+    rows.value = append ? [...rows.value, ...result.transactions.data] : result.transactions.data
     lastPage.value = result.transactions.last_page
     total.value = result.transactions.total
     totals.value = result.totals
   } catch (err) {
+    if (append) page.value -= 1
     loadError.value = err instanceof ApiError ? err.message : 'Failed to load transaction history.'
   } finally {
     isLoading.value = false
   }
 }
 
-onMounted(load)
-watch([typeFilter, itemFilter, fromDate, toDate, showHidden, () => props.employeeId], () => {
-  page.value = 1
-  load()
-})
-watch(page, load)
+onMounted(() => load())
+watch([typeFilter, itemFilter, fromDate, toDate, showHidden, () => props.employeeId], () => load())
 
-function prevPage() {
-  if (page.value > 1) page.value -= 1
-}
-function nextPage() {
-  if (page.value < lastPage.value) page.value += 1
+function loadMore() {
+  if (isLoading.value || !hasMore.value) return
+  page.value += 1
+  load(true)
 }
 /*
 | Hide / Unhide selection. Keyed by stockRowKey(source, id) rather than row
@@ -311,15 +304,15 @@ function printTable() {
 /* The user's columns (2026-12-08), on screen and on the printed page. */
 const tableColumns = useTableColumns('transaction-history', [
   { key: 'select', label: 'Select', pinned: 'start' as const },
-  { key: 'sno', label: 'Sno', pinned: 'start' as const },
+  { key: 'sno', label: 'Sno.', pinned: 'start' as const },
   { key: 'id', label: 'ID', locked: true },
   { key: 'item_name', label: 'Item' },
-  { key: 'stock_type', label: 'Type' },
+  { key: 'stock_type', label: 'Stock Type' },
   { key: 'grams', label: 'Grams' },
   { key: 'pcs', label: 'Pcs' },
-  { key: 'touch', label: 'Touch %' },
+  { key: 'touch', label: 'Touch' },
   { key: 'wastage', label: 'Wastage' },
-  { key: 'purity', label: 'Purity g' },
+  { key: 'purity', label: 'Purity' },
   { key: 'user', label: 'User' },
   { key: 'remarks', label: 'Remarks' },
   { key: 'print', label: 'Print', pinned: 'end' as const },
@@ -331,8 +324,7 @@ const totalOf = (key: string) => (key === 'grams' || key === 'pcs' || key === 'p
 
 function headerClass(key: string): string {
   const side = NUMERIC.includes(key) ? 'text-right' : key === 'print' ? 'text-center' : 'text-left'
-  const pad = ['sno', 'purity', 'remarks', 'print'].includes(key) ? 'px-3' : 'px-2'
-  return `${side} ${pad}${key === 'select' ? ' w-8' : ''}`
+  return `${side} px-[4px]${key === 'select' ? ' w-8' : ''}`
 }
 
 // The printed page report has no ID column unless the columns were changed.
@@ -358,62 +350,77 @@ const printTotalCells = computed(() =>
   ),
 )
 
-defineExpose({ refresh: load })
+defineExpose({ refresh: () => load() })
 </script>
 
 <template>
-  <BaseCard :padded="false" :class="fill ? 'flex h-full min-h-0 flex-col' : ''">
-    <div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-3 py-1.5">
-      <h2 class="flex min-w-0 items-baseline gap-2 text-sm font-semibold text-slate-900">
-        Transaction History
-        <!-- Whose ledger this is — the picked user, or the signed-in head. -->
-        <span class="truncate text-xs font-normal text-slate-500">{{ headName }}</span>
-      </h2>
-      <div class="flex shrink-0 items-center gap-2">
-        <ColumnPicker :table="tableColumns" />
+  <!--
+    The legacy layout (2026-12-24, 1366 × 768): "Transaction History :" in
+    bold, our extras as small icons at the end of that line (Columns, Show
+    hidden, Print, Refresh), the four filters at the legacy widths, then a
+    160px box that scrolls: Total above and below the rows, and a Load More
+    button under them (10 at a time, appended) in place of the pager.
+  -->
+  <div class="w-full">
+    <div class="flex h-[20px] items-center gap-[6px]">
+      <h2 class="text-[14px] font-bold text-slate-900" :title="`Whose ledger: ${headName}`">Transaction History :</h2>
+      <span v-if="showHidden" class="rounded-[3px] bg-slate-200 px-1.5 text-[11px] text-slate-700">Hidden only</span>
+      <div class="ml-auto flex items-center gap-[4px]">
         <button
           v-if="selectedCount > 0 && !showHidden"
           type="button"
-          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-outflow-700 hover:bg-outflow-50"
+          class="flex h-[22px] items-center gap-1 rounded-[3px] px-[6px] text-[12px] font-medium text-outflow-700 hover:bg-outflow-50"
           @click="confirmingHide = true"
         >
-          <EyeOff class="h-3.5 w-3.5" /> Hide {{ selectedCount }} selected
+          <EyeOff class="h-3 w-3" /> Hide {{ selectedCount }}
         </button>
         <button
           v-if="selectedCount > 0 && showHidden"
           type="button"
-          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-40"
+          class="flex h-[22px] items-center gap-1 rounded-[3px] px-[6px] text-[12px] font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-40"
           :disabled="isHiding"
           @click="unhideSelected"
         >
-          <Eye class="h-3.5 w-3.5" /> {{ isHiding ? 'Unhiding…' : `Unhide ${selectedCount} selected` }}
+          <Eye class="h-3 w-3" /> {{ isHiding ? 'Unhiding…' : `Unhide ${selectedCount}` }}
         </button>
+        <ColumnPicker :table="tableColumns" icon-only />
         <button
           type="button"
-          class="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:bg-slate-100"
-          :class="showHidden ? 'bg-slate-100 text-ink-900' : 'text-slate-500'"
+          class="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] hover:bg-slate-100"
+          :class="showHidden ? 'bg-slate-200 text-ink-900' : 'text-slate-500'"
           :aria-pressed="showHidden"
-          title="List only the hidden transactions, to unhide them"
+          aria-label="Show hidden"
+          title="Show hidden: list only the hidden transactions, to unhide them"
           @click="toggleShowHidden"
         >
-          <component :is="showHidden ? Eye : EyeOff" class="h-3.5 w-3.5" /> {{ showHidden ? 'Showing hidden' : 'Show hidden' }}
+          <component :is="showHidden ? Eye : EyeOff" class="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
-          class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-40"
+          class="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-slate-500 hover:bg-slate-100 hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-40"
           aria-label="Print transaction history"
-          title="Print this page of the history"
+          title="Print the loaded rows of the history"
           :disabled="rows.length === 0"
           @click="printTable"
         >
-          <Printer class="h-4 w-4" />
+          <Printer class="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          class="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-slate-500 hover:bg-slate-100 hover:text-ink-900 disabled:cursor-not-allowed"
+          aria-label="Refresh"
+          title="Refresh the page's lists and this history"
+          :disabled="refreshing"
+          @click="emit('refresh')"
+        >
+          <RefreshCw class="h-3.5 w-3.5" :class="refreshing ? 'animate-spin' : ''" />
         </button>
       </div>
     </div>
 
     <div
       v-if="confirmingHide"
-      class="shrink-0 border-b border-outflow-100 bg-outflow-50 px-4 py-3 text-xs text-outflow-700"
+      class="mt-1 border border-outflow-100 bg-outflow-50 px-3 py-2 text-xs text-outflow-700"
       role="alertdialog"
       aria-labelledby="hide-confirm-title"
     >
@@ -424,209 +431,175 @@ defineExpose({ refresh: load })
         too. <strong class="text-outflow-700">Show hidden</strong> lists them again, to unhide.
       </p>
       <div class="mt-2 flex items-center gap-2">
-        <BaseButton variant="secondary" :disabled="isHiding" @click="confirmingHide = false">
+        <BaseButton variant="secondary" size="xs-tall" :disabled="isHiding" @click="confirmingHide = false">
           Cancel
         </BaseButton>
-        <BaseButton variant="outflow" :disabled="isHiding" @click="confirmHide">
+        <BaseButton variant="outflow" size="xs-tall" :disabled="isHiding" @click="confirmHide">
           {{ isHiding ? 'Hiding…' : 'Hide them' }}
         </BaseButton>
       </div>
     </div>
 
-    <div class="grid shrink-0 gap-2 border-b border-slate-200 bg-slate-50/60 px-3 py-1.5 sm:grid-cols-4">
-      <BaseSelect
-        v-model="typeFilter"
-        :options="typeOptions"
-        placeholder="Select Type…"
-        size="sm"
-      />
-      <BaseSelect
-        v-model="itemFilter"
-        :options="itemOptions"
-        :reload="reloadItems"
-        placeholder="Select Item…"
-        size="sm"
-      />
-      <BaseInput v-model="fromDate" type="date" size="sm" placeholder="From date" clearable />
-      <BaseInput v-model="toDate" type="date" size="sm" placeholder="To date" clearable />
+    <!-- The legacy widths 92 / 153 / 152 / 214, 30 apart, as shares of the line (exact at 701px); two per line on a phone. -->
+    <div class="mt-[3px] grid grid-cols-2 gap-2 sm:grid-cols-[92fr_153fr_152fr_214fr] sm:gap-x-[30px] sm:gap-y-0">
+      <div class="legacy-h34 min-w-0">
+        <BaseSelect v-model="typeFilter" :options="typeOptions" placeholder="Type" aria-label="Type" />
+      </div>
+      <div class="legacy-h34 min-w-0">
+        <BaseSelect v-model="itemFilter" :options="itemOptions" :reload="reloadItems" placeholder="Item" aria-label="Item" />
+      </div>
+      <div class="legacy-h34 min-w-0">
+        <BaseInput v-model="fromDate" type="date" aria-label="From date" title="From date" clearable />
+      </div>
+      <div class="legacy-h34 min-w-0">
+        <BaseInput v-model="toDate" type="date" aria-label="To date" title="To date" clearable />
+      </div>
     </div>
 
-    <p v-if="loadError" class="px-4 py-3 text-sm text-red-700">{{ loadError }}</p>
+    <p v-if="loadError" class="mt-2 text-sm text-red-700">{{ loadError }}</p>
 
-    <div v-else-if="isLoading" class="px-4 py-8 text-center text-sm text-slate-500">
-      Loading transactions…
-    </div>
-
-    <template v-else>
-      <!--
-        With `fill` (the Stocks page, 2026-12-11) the panel is exactly as tall
-        as the column beside it (Users, Retailer / customer, Head Stocks) and
-        the rows scroll in here. Without it, max-height lets a full page (10
-        compact rows) show before scrolling.
-
-        Without fill, max-height rather than a fixed height: a page with one or two rows stays
-        short instead of leaving dead space. The value is in rem rather than a
-        row count because rows wrap to different heights (a "Gold Chain =>
-        Gold Ring" item cell is two lines, a plain "Metal" is one), so "ten
-        rows" is approximate by nature.
-
-        The header is sticky so Total and the column labels stay put while the
-        rows move under them — the totals are for the whole filtered set, not
-        the visible slice, so scrolling them out of view would be worse than
-        the scrolling itself.
-
-        Printing is unaffected: it renders .txn-print-root, a separate subtree,
-        never this table.
-      -->
-      <div class="overflow-y-auto overflow-x-auto" :class="fill ? 'min-h-0 flex-1' : 'max-h-[27rem]'">
-        <table class="min-w-full text-sm">
-          <thead class="sticky top-0 z-10 bg-white">
-            <tr class="border-b border-slate-200 bg-gold-50/60 font-semibold text-ink-900">
-              <td
-                v-for="cell in totalCells"
-                :key="cell.key"
-                :colspan="cell.span"
-                class="px-2 py-1.5"
-                :class="[totalOf(cell.key) ? 'text-right font-figure tabular-nums' : '', cell.key === 'purity' ? 'text-gold-700' : '']"
-              >
-                <span v-if="cell.label" class="mr-1 text-xs">Total <span class="font-normal text-slate-500">· all pages</span></span>
-                {{ totalOf(cell.key) }}
-              </td>
-            </tr>
-            <!--
-              Bottom border lives here, not on <thead>: tbody's divide-y gives
-              no top border to its first row, so without this the rows would
-              slide right up against the sticky header with no edge between.
-            -->
-            <tr
-              class="border-b border-slate-200 font-figure text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-slate-500 uppercase"
+    <div
+      v-else
+      class="relative mt-[8px] h-[160px] overflow-auto border border-slate-200 bg-white"
+      :class="isLoading && rows.length > 0 ? 'opacity-60' : ''"
+    >
+      <div v-if="isLoading && rows.length === 0" class="py-6 text-center text-sm text-slate-500">
+        Loading transactions…
+      </div>
+      <table v-else class="min-w-full text-[13px] leading-[18px]">
+        <thead class="sticky top-0 z-10 bg-white">
+          <tr class="bg-gold-50 font-semibold text-ink-900">
+            <td
+              v-for="cell in totalCells"
+              :key="cell.key"
+              :colspan="cell.span"
+              class="px-[4px] py-[3px]"
+              :class="totalOf(cell.key) ? 'text-right font-figure tabular-nums' : ''"
             >
-              <th
-                v-for="column in tableColumns.columns"
-                :key="column.key"
-                scope="col"
-                class="py-1.5"
-                :class="headerClass(column.key)"
-              >
+              <span v-if="cell.label">Total</span>
+              {{ totalOf(cell.key) }}
+            </td>
+          </tr>
+          <tr class="border-b border-slate-300 whitespace-nowrap text-slate-900">
+            <th
+              v-for="column in tableColumns.columns"
+              :key="column.key"
+              scope="col"
+              class="py-[3px] font-semibold"
+              :class="headerClass(column.key)"
+            >
+              <input
+                v-if="column.key === 'select'"
+                type="checkbox"
+                class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
+                aria-label="Select all loaded rows"
+                :checked="allOnPageSelected"
+                :disabled="rows.length === 0"
+                @change="toggleAllOnPage"
+              />
+              <template v-else>{{ column.label }}</template>
+            </th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr v-if="rows.length === 0">
+            <td :colspan="tableColumns.columns.length" class="px-4 py-6 text-center text-slate-500">
+              {{
+                showHidden
+                  ? 'No hidden transactions.'
+                  : hasFilters
+                    ? 'No transactions match these filters.'
+                    : 'No transactions recorded yet.'
+              }}
+            </td>
+          </tr>
+          <tr
+            v-for="(row, index) in rows"
+            :key="rowKey(row)"
+            :class="selectedIds.has(rowKey(row)) ? 'bg-gold-50' : 'hover:bg-slate-50'"
+          >
+            <template v-for="column in tableColumns.columns" :key="column.key">
+              <td v-if="column.key === 'select'" class="px-[4px] py-[3px]">
                 <input
-                  v-if="column.key === 'select'"
                   type="checkbox"
                   class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
-                  aria-label="Select all on this page"
-                  :checked="allOnPageSelected"
-                  :disabled="rows.length === 0"
-                  @change="toggleAllOnPage"
+                  :aria-label="`Select transaction ${row.id}`"
+                  :checked="selectedIds.has(rowKey(row))"
+                  @change="toggleRow(rowKey(row))"
                 />
-                <template v-else>{{ column.label }}</template>
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-if="rows.length === 0">
-              <td :colspan="tableColumns.columns.length" class="px-4 py-8 text-center text-slate-500">
-                {{
-                  showHidden
-                    ? 'No hidden transactions.'
-                    : hasFilters
-                      ? 'No transactions match these filters.'
-                      : 'No transactions recorded yet.'
-                }}
               </td>
-            </tr>
-            <tr
-              v-for="(row, index) in rows"
-              :key="rowKey(row)"
-              :class="selectedIds.has(rowKey(row)) ? 'bg-gold-50' : 'hover:bg-slate-50'"
-            >
-              <template v-for="column in tableColumns.columns" :key="column.key">
-                <td v-if="column.key === 'select'" class="px-2 py-1">
-                  <input
-                    type="checkbox"
-                    class="h-3.5 w-3.5 rounded border-slate-300 accent-ink-900"
-                    :aria-label="`Select transaction ${row.id}`"
-                    :checked="selectedIds.has(rowKey(row))"
-                    @change="toggleRow(rowKey(row))"
-                  />
-                </td>
-                <td v-else-if="column.key === 'sno'" class="px-3 py-1 font-figure tabular-nums text-slate-400">
-                  {{ (page - 1) * PER_PAGE + index + 1 }}
-                </td>
-                <td v-else-if="column.key === 'id'" class="px-2 py-1 whitespace-nowrap font-figure tabular-nums text-slate-500">
-                  {{ row.id }}
-                  <span v-if="row.source === 'stock_in'" class="font-sans text-[11px] text-slate-400" title="A Stock In / GMS In / Numeric Wastage In entry (its own numbering)">{{ STOCK_IN_TAG }}</span>
-                </td>
-                <td v-else-if="column.key === 'item_name'" class="px-2 py-1 whitespace-nowrap text-slate-800">
-                  {{ row.item_name || '—' }}
-                </td>
-                <td v-else-if="column.key === 'stock_type'" class="px-2 py-1">
-                  <DirectionTag :direction="row.stock_type === 'IN' ? 'in' : 'out'" variant="pill" />
-                </td>
-                <td v-else-if="column.key === 'grams'" class="px-2 py-1 text-right font-figure tabular-nums text-slate-900">
-                  {{ formatNumber(row.grams) }}
-                </td>
-                <td v-else-if="column.key === 'pcs'" class="px-2 py-1 text-right font-figure tabular-nums text-slate-600">
-                  {{ formatNumber(row.pcs) }}
-                </td>
-                <td v-else-if="column.key === 'touch'" class="px-2 py-1 text-right font-figure tabular-nums text-slate-600">
-                  {{ formatNumber(row.touch) }}
-                </td>
-                <td v-else-if="column.key === 'wastage'" class="px-2 py-1 text-right font-figure tabular-nums text-slate-600">
-                  {{ formatNumber(row.wastage) }}
-                </td>
-                <td v-else-if="column.key === 'purity'" class="px-3 py-1 text-right font-figure font-semibold tabular-nums text-gold-700">
-                  {{ formatNumber(row.purity) }}
-                </td>
-                <td v-else-if="column.key === 'user'" class="px-2 py-1 whitespace-nowrap text-slate-700">{{ row.user || '—' }}</td>
-                <td
-                  v-else-if="column.key === 'remarks'"
-                  class="max-w-[12rem] truncate px-3 py-1 text-slate-500"
-                  :title="row.remarks || undefined"
+              <td v-else-if="column.key === 'sno'" class="px-[4px] py-[3px] font-figure tabular-nums text-slate-500">
+                {{ index + 1 }}
+              </td>
+              <td v-else-if="column.key === 'id'" class="px-[4px] py-[3px] whitespace-nowrap font-figure tabular-nums text-slate-700">
+                {{ row.id }}
+                <span v-if="row.source === 'stock_in'" class="font-sans text-[11px] text-slate-400" title="A Stock In / GMS In / Numeric Wastage In entry (its own numbering)">{{ STOCK_IN_TAG }}</span>
+              </td>
+              <td v-else-if="column.key === 'item_name'" class="px-[4px] py-[3px] text-slate-800">
+                {{ row.item_name || '—' }}
+              </td>
+              <td v-else-if="column.key === 'stock_type'" class="px-[4px] py-[3px]">
+                <DirectionTag :direction="row.stock_type === 'IN' ? 'in' : 'out'" variant="pill" />
+              </td>
+              <td v-else-if="column.key === 'grams'" class="px-[4px] py-[3px] text-right font-figure tabular-nums text-slate-900">
+                {{ formatNumber(row.grams) }}
+              </td>
+              <td v-else-if="column.key === 'pcs'" class="px-[4px] py-[3px] text-right font-figure tabular-nums text-slate-600">
+                {{ formatNumber(row.pcs) }}
+              </td>
+              <td v-else-if="column.key === 'touch'" class="px-[4px] py-[3px] text-right font-figure tabular-nums text-slate-600">
+                {{ formatNumber(row.touch) }}
+              </td>
+              <td v-else-if="column.key === 'wastage'" class="px-[4px] py-[3px] text-right font-figure tabular-nums text-slate-600">
+                {{ formatNumber(row.wastage) }}
+              </td>
+              <td v-else-if="column.key === 'purity'" class="px-[4px] py-[3px] text-right font-figure tabular-nums text-slate-900">
+                {{ formatNumber(row.purity) }}
+              </td>
+              <td v-else-if="column.key === 'user'" class="px-[4px] py-[3px] whitespace-nowrap text-slate-700">{{ row.user || '—' }}</td>
+              <td
+                v-else-if="column.key === 'remarks'"
+                class="max-w-[12rem] truncate px-[4px] py-[3px] text-slate-600"
+                :title="row.remarks || undefined"
+              >
+                {{ row.remarks || '—' }}
+              </td>
+              <td v-else-if="column.key === 'print'" class="px-[4px] py-[3px] text-center">
+                <button
+                  type="button"
+                  class="inline-flex h-[22px] w-[23px] items-center justify-center rounded-[3px] bg-outflow-600 text-white hover:bg-outflow-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  :aria-label="`Print transaction ${row.id}`"
+                  :disabled="printingId !== null"
+                  @click="printRow(row)"
                 >
-                  {{ row.remarks || '—' }}
-                </td>
-                <td v-else-if="column.key === 'print'" class="px-3 py-1 text-center">
-                  <button
-                    type="button"
-                    class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-ink-900 disabled:cursor-not-allowed disabled:opacity-40"
-                    :aria-label="`Print transaction ${row.id}`"
-                    :disabled="printingId !== null"
-                    @click="printRow(row)"
-                  >
-                    <Printer class="h-4 w-4" :class="printingId === rowKey(row) ? 'animate-pulse' : ''" />
-                  </button>
-                </td>
-              </template>
-            </tr>
-          </tbody>
-        </table>
+                  <Printer class="h-3 w-3" :class="printingId === rowKey(row) ? 'animate-pulse' : ''" />
+                </button>
+              </td>
+            </template>
+          </tr>
+        </tbody>
+        <tfoot v-if="rows.length > 0">
+          <tr class="border-t border-slate-300 bg-gold-50 font-semibold text-ink-900">
+            <td
+              v-for="cell in totalCells"
+              :key="cell.key"
+              :colspan="cell.span"
+              class="px-[4px] py-[3px]"
+              :class="totalOf(cell.key) ? 'text-right font-figure tabular-nums' : ''"
+            >
+              <span v-if="cell.label">Total</span>
+              {{ totalOf(cell.key) }}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      <div v-if="hasMore" class="px-[6px] py-[6px]">
+        <BaseButton variant="outflow" size="legacy" class="w-[93px]" :disabled="isLoading" @click="loadMore">
+          Load More
+        </BaseButton>
       </div>
-
-      <div v-if="total > 0" class="flex shrink-0 items-center justify-between border-t border-slate-200 px-3 py-1 text-xs text-slate-500">
-        <span class="font-figure tabular-nums">{{ rangeLabel }}</span>
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            class="rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="page === 1"
-            aria-label="Previous page"
-            @click="prevPage"
-          >
-            <ChevronLeft class="h-4 w-4" />
-          </button>
-          <span>Page {{ page }} of {{ lastPage }}</span>
-          <button
-            type="button"
-            class="rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="page === lastPage"
-            aria-label="Next page"
-            @click="nextPage"
-          >
-            <ChevronRight class="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-    </template>
-  </BaseCard>
+    </div>
+  </div>
 
   <StockReceiptSlip v-if="receipt" :receipt="receipt" />
 

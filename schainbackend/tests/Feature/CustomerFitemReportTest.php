@@ -17,7 +17,8 @@ use Tests\TestCase;
  * Customer FITEM (2026-12-10), a company group page. Out = the OUT entries
  * of the FITEM items given to people with "Customer f-item calculation
  * (out)" on; In = the IN entries given by people with "(in)" on. Totals per
- * person, sorted by grams; TOTAL = OUT - IN. Heads only in the app; the
+ * person, sorted by grams; TOTAL = OUT - IN; in the app only the signed-in
+ * head's own entries (2026-12-23). Heads only in the app; the
  * special password on every load.
  */
 class CustomerFitemReportTest extends TestCase
@@ -149,7 +150,9 @@ class CustomerFitemReportTest extends TestCase
         ], $this->rows($data['in']));
         $this->assertSame(['50.000', '45.000', '0.500'], [$data['in']['grams'], $data['in']['purity'], $data['in']['wastage']]);
 
-        $this->assertSame(['grams' => '300.000', 'purity' => '239.500', 'wastage' => '3.300'], $data['total']);
+        $this->assertSame(['grams' => '300.000', 'purity' => '239.500', 'wastage' => '3.300', 'grams_with_wastage' => '303.300'], $data['total']);
+        // The boxes' grams include the wastage, as the legacy screen (agreed 2026-12-23).
+        $this->assertSame(['353.800', '50.500'], [$data['out']['grams_with_wastage'], $data['in']['grams_with_wastage']]);
         $this->assertSame(2, $data['out']['rows'][1]['entries']);
     }
 
@@ -183,9 +186,14 @@ class CustomerFitemReportTest extends TestCase
         $this->assertSame(['CF_SAKTHI'], array_column($one['out']['rows'], 'name'));
         $this->assertSame(['CF_SAKTHI'], array_column($one['in']['rows'], 'name'));
 
-        $item = $this->report('?item_id=' . $this->items['FITEM(75%)']->item_id . $day)->json('data');
+        $item = $this->report('?item_ids[]=' . $this->items['FITEM(75%)']->item_id . $day)->json('data');
         $this->assertSame(['CF_SAKTHI'], array_column($item['out']['rows'], 'name'));
         $this->assertSame(0, $item['in']['count']);
+        $this->assertSame([$this->items['FITEM(75%)']->item_id], $item['item_ids']);
+
+        // Several items at once (2026-12-23).
+        $both = $this->report('?item_ids[]=' . $this->items['FITEM']->item_id . '&item_ids[]=' . $this->items['FITEM(75%)']->item_id . $day)->json('data');
+        $this->assertSame(['CF_SAKTHI', 'CF_LK'], array_column($both['out']['rows'], 'name'));
 
         // An empty From Date starts from the first entry: the day before counts.
         $all = $this->report('?to_date=' . self::DAY)->json('data');
@@ -193,9 +201,36 @@ class CustomerFitemReportTest extends TestCase
         $this->assertSame('155.000', collect($all['out']['rows'])->firstWhere('name', 'CF_LK')['grams']);
     }
 
+    public function test_a_head_sees_only_its_own_entries_and_the_console_every_heads(): void
+    {
+        $other = $this->makeUser('cf_head2', (int) $this->head->role_id);
+        $at = self::DAY . ' 12:00:00';
+        $this->stock('FITEM', 'OUT', $other, $this->lk, 40, 90, 36, $at);
+        $this->stock('FITEM', 'IN', $this->manoj, $other, 7, 90, 6.3, $at);
+        $day = '?from_date=' . self::DAY . '&to_date=' . self::DAY;
+
+        // Picking the user doesn't bring the other head's entries in.
+        foreach ([$day, $day . '&user_ids[]=' . $this->lk->user_id] as $query) {
+            $mine = $this->report($query)->assertOk()->json('data');
+            $this->assertSame('150.000', collect($mine['out']['rows'])->firstWhere('name', 'CF_LK')['grams']);
+        }
+
+        Passport::actingAs(AuthUser::findOrFail($other->user_id));
+        $theirs = $this->getJson('/api/v1/stock/reports/customer-fitem' . $day, $this->withSpecialPassword())->assertOk()->json('data');
+        $this->assertSame([['CF_LK', '40.000', '36.000', '0.000']], $this->rows($theirs['out']));
+        $this->assertSame([['CF_MANOJ', '7.000', '6.300', '0.000']], $this->rows($theirs['in']));
+        $this->assertCount(2, $theirs['entries']);
+
+        $this->signInToAdminConsoleAs($this->admin);
+        $all = $this->getJson('/api/v1/admin/reports/customer-fitem' . $day, $this->withSpecialPassword())->assertOk()->json('data');
+        $this->assertSame('190.000', collect($all['out']['rows'])->firstWhere('name', 'CF_LK')['grams']);
+        $this->assertSame('57.000', $all['in']['grams']);
+    }
+
     public function test_bad_filters_are_validation_errors(): void
     {
-        $this->report('?item_id=' . $this->items['GOLD']->item_id)->assertStatus(422)->assertJsonValidationErrors('item_id');
+        $this->report('?item_ids[]=' . $this->items['GOLD']->item_id)->assertStatus(422)->assertJsonValidationErrors('item_ids');
+        $this->report('?item_ids[]=999999')->assertStatus(422)->assertJsonValidationErrors('item_ids.0');
         $this->report('?from_date=2026-12-02&to_date=2026-12-01')->assertStatus(422)->assertJsonValidationErrors('to_date');
         $this->report('?from_date=02-12-2026')->assertStatus(422)->assertJsonValidationErrors('from_date');
         $this->report('?user_ids[]=abc')->assertStatus(422)->assertJsonValidationErrors('user_ids.0');
@@ -218,7 +253,7 @@ class CustomerFitemReportTest extends TestCase
         $this->getJson('/api/v1/admin/reports/customer-fitem')->assertStatus(422);
         $data = $this->getJson('/api/v1/admin/reports/customer-fitem?from_date=' . self::DAY . '&to_date=' . self::DAY, $this->withSpecialPassword())
             ->assertOk()->json('data');
-        $this->assertSame(['grams' => '300.000', 'purity' => '239.500', 'wastage' => '3.300'], $data['total']);
+        $this->assertSame(['grams' => '300.000', 'purity' => '239.500', 'wastage' => '3.300', 'grams_with_wastage' => '303.300'], $data['total']);
     }
 
     public function test_the_wastage_report_is_unchanged(): void

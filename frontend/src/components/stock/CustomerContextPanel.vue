@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import BaseCard from '@/components/ui/BaseCard.vue'
+
 import BaseSelect from '@/components/ui/BaseSelect.vue'
-import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import CustomerDeliveryModal from '@/components/stock/CustomerDeliveryModal.vue'
 import { userDetailsApi } from '@/lib/userDetailsApi'
@@ -199,17 +198,19 @@ onMounted(loadTouchOptions)
 </script>
 
 <template>
-  <BaseCard :padded="false">
+  <div>
     <div v-if="loadError" class="p-4 text-sm text-red-700">{{ loadError }}</div>
 
     <!--
-      Compact (2026-12-11 Stocks trial): photo thumbnail | touch + deliver
-      actions side by side, comments full width underneath.
+      The legacy layout (2026-12-24, 1366 × 768), one row from the party
+      row's top: the 150px photo 35px down, Customer Comments (165 × 75)
+      43px to its right, then the deliver buttons 20px down. Customer Touch
+      sits under the deliver buttons.
     -->
-    <div v-else class="space-y-2 p-2.5">
-      <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5">
+    <div v-else class="flex flex-wrap items-start gap-x-4 sm:gap-x-0">
+      <div class="mt-[35px] w-[150px] shrink-0">
         <div
-          class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50"
+          class="flex h-[150px] w-[150px] items-center justify-center overflow-hidden border border-slate-200 bg-slate-50"
         >
           <img
             v-if="profileImageUrl"
@@ -219,16 +220,38 @@ onMounted(loadTouchOptions)
           />
           <span v-else class="text-[11px] text-slate-400">No photo</span>
         </div>
-        <div class="space-y-1.5">
-          <BaseSelect
-            v-if="showTouch"
-            v-model="selectedTouchId"
-            size="sm"
-            label="Customer Touch"
-            placeholder="Select Customer Touch…"
-            :options="touchOptions.map((t) => ({ value: t.item_id, label: t.item_name }))"
-            :reload="reloadTouchOptions"
-          />
+      </div>
+
+      <div v-if="showComments" class="mt-[45px] w-[165px] shrink-0 sm:ml-[42px]">
+        <label for="stock-customer-comments" class="block text-[14px] font-bold text-slate-800">Customer Comments</label>
+        <textarea
+          id="stock-customer-comments"
+          v-model="comments"
+          rows="3"
+          class="block h-[75px] w-[165px] resize-none border border-slate-300 bg-white px-2 py-1 text-[13px] text-slate-900 focus:border-brand-500 focus:outline-none"
+          :aria-invalid="Boolean(commentsError)"
+        ></textarea>
+        <p v-if="commentsError" class="text-xs text-red-600">{{ commentsError }}</p>
+        <div class="mt-0.5 flex items-center justify-between gap-1">
+          <span
+            class="font-figure text-[11px] tabular-nums"
+            :class="comments.length > COMMENTS_MAX ? 'text-red-600' : 'text-slate-400'"
+          >
+            {{ comments.length }} / {{ COMMENTS_MAX }}
+          </span>
+          <BaseButton
+            variant="secondary"
+            size="xs"
+            type="button"
+            :disabled="!commentsDirty || isSavingComments || isLoading"
+            @click="saveComments"
+          >
+            {{ isSavingComments ? 'Saving…' : 'Save' }}
+          </BaseButton>
+        </div>
+      </div>
+
+      <div class="mt-[20px] flex w-[160px] shrink-0 flex-col items-start gap-[6px] sm:ml-[28px]">
           <!--
             Which deliver action appears is role-driven, straight from the
             legacy screens: CUSTOMER gets Customer Deliver, EMPLOYEE gets
@@ -244,7 +267,8 @@ onMounted(loadTouchOptions)
           <BaseButton
             v-if="isCustomer"
             variant="inflow-soft"
-            size="sm"
+            size="legacy"
+            class="w-[134px]"
             :disabled="isLoading"
             @click="showDeliveryModal = true"
           >
@@ -254,50 +278,31 @@ onMounted(loadTouchOptions)
           <template v-if="isEmployee">
             <BaseButton
               variant="inflow-soft"
-              size="sm"
-              class="w-full"
+              size="legacy"
               disabled
-              title="Assign to Employee has no backend endpoint yet — flagged to the backend team."
+              title="Not built yet: Assign to Employee has no backend endpoint."
             >
               Assign to Employee
             </BaseButton>
             <BaseButton
               variant="inflow-soft"
-              size="sm"
-              class="w-full"
+              size="legacy"
               disabled
-              title="Employee Deliver has no backend endpoint yet — flagged to the backend team."
+              title="Not built yet: Employee Deliver has no backend endpoint."
             >
               Employee Deliver
             </BaseButton>
           </template>
-        </div>
-      </div>
-
-      <div v-if="showComments" class="space-y-1">
-        <BaseTextarea
-          v-model="comments"
-          label="Customer Comments"
-          :rows="2"
-          :error="commentsError"
-        />
-        <div class="flex items-center justify-between gap-3">
-          <span
-            class="font-figure text-xs tabular-nums"
-            :class="comments.length > COMMENTS_MAX ? 'text-red-600' : 'text-slate-400'"
-          >
-            {{ comments.length }} / {{ COMMENTS_MAX }}
-          </span>
-          <BaseButton
-            variant="secondary"
-            size="sm"
-            type="button"
-            :disabled="!commentsDirty || isSavingComments || isLoading"
-            @click="saveComments"
-          >
-            {{ isSavingComments ? 'Saving…' : 'Save comments' }}
-          </BaseButton>
-        </div>
+          <div v-if="showTouch" class="legacy-h34 w-[160px]">
+            <BaseSelect
+              v-model="selectedTouchId"
+              aria-label="Customer Touch"
+              title="Customer Touch"
+              placeholder="Customer Touch…"
+              :options="touchOptions.map((t) => ({ value: t.item_id, label: t.item_name }))"
+              :reload="reloadTouchOptions"
+            />
+          </div>
       </div>
     </div>
 
@@ -306,5 +311,5 @@ onMounted(loadTouchOptions)
       :customer-name="detail?.name ?? 'Customer'"
       @close="showDeliveryModal = false"
     />
-  </BaseCard>
+  </div>
 </template>

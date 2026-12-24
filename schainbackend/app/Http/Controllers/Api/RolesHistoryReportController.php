@@ -26,16 +26,16 @@ class RolesHistoryReportController extends Controller
         return self::respond($request, $reports, (int) $request->user()->user_id);
     }
 
-    /** The company group's Customers page (2026-12-02): the CUSTOMER role, with order totals. */
+    /** The company group's Customers page (2026-12-02): the head's mapped customers (2026-12-23), with order totals. */
     public function customers(Request $request, RolesHistoryReportService $reports): JsonResponse
     {
-        return self::respondCustomers($request, $reports);
+        return self::respondCustomers($request, $reports, (int) $request->user()->user_id);
     }
 
-    /** The company group's Employees page (2026-12-02): the EMPLOYEE role. */
+    /** The company group's Employees page (2026-12-02): the head's mapped employees (2026-12-23). */
     public function employees(Request $request, RolesHistoryReportService $reports): JsonResponse
     {
-        return self::respondEmployees($request, $reports);
+        return self::respondEmployees($request, $reports, (int) $request->user()->user_id);
     }
 
     /** The company group's Retailers page (2026-12-02): the PURCHASE role, with phone and cash. */
@@ -49,14 +49,16 @@ class RolesHistoryReportController extends Controller
         return self::sheet($request, 'Retailers fetched successfully.', fn () => $reports->retailers());
     }
 
-    public static function respondCustomers(Request $request, RolesHistoryReportService $reports): JsonResponse
+    /** $headId: the app's signed-in head; null in the console (every customer). */
+    public static function respondCustomers(Request $request, RolesHistoryReportService $reports, ?int $headId = null): JsonResponse
     {
-        return self::sheet($request, 'Customers fetched successfully.', fn () => $reports->customers());
+        return self::sheet($request, 'Customers fetched successfully.', fn () => $reports->customers($headId));
     }
 
-    public static function respondEmployees(Request $request, RolesHistoryReportService $reports): JsonResponse
+    /** $headId: the app's signed-in head; null in the console (every employee). */
+    public static function respondEmployees(Request $request, RolesHistoryReportService $reports, ?int $headId = null): JsonResponse
     {
-        return self::sheet($request, 'Employees fetched successfully.', fn () => $reports->employees());
+        return self::sheet($request, 'Employees fetched successfully.', fn () => $reports->employees($headId));
     }
 
     private static function sheet(Request $request, string $message, callable $run): JsonResponse

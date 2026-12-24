@@ -11,21 +11,27 @@ use Illuminate\Support\Facades\Log;
 class SystemSettingController extends Controller
 {
     /**
-     * Settings changed only from their own screen, where the special password
-     * is asked (2026-12-02): Closing Stock's Per Gram Price.
+     * Settings changed only from their own screen: Closing Stock's Per Gram
+     * Price (2026-12-02, where the special password is asked) and which items
+     * open the lot picker (2026-12-23, the console's Items page). Key => where.
      */
-    private const MANAGED_ELSEWHERE = [\App\Services\ClosingStockReportService::PER_GRAM_PRICE_KEY];
+    private const MANAGED_ELSEWHERE = [
+        \App\Services\ClosingStockReportService::PER_GRAM_PRICE_KEY => 'the Closing Stock page',
+        \App\Support\LotPickerItems::KEY => "the admin console's Items page (Opens Lot Picker)",
+    ];
 
     private function managedElsewhere(string $key): ?JsonResponse
     {
-        if (! in_array($key, self::MANAGED_ELSEWHERE, true)) {
+        if (! array_key_exists($key, self::MANAGED_ELSEWHERE)) {
             return null;
         }
 
+        $message = 'This setting is changed from ' . self::MANAGED_ELSEWHERE[$key] . '.';
+
         return response()->json([
             'success' => false,
-            'message' => 'This setting is changed from the Closing Stock page.',
-            'errors' => ['setting_key' => ['This setting is changed from the Closing Stock page.']],
+            'message' => $message,
+            'errors' => ['setting_key' => [$message]],
         ], 422);
     }
 
@@ -57,7 +63,7 @@ class SystemSettingController extends Controller
     {
         try {
             $validated = $request->validate([
-                'setting_key' => ['required', 'string', 'unique:system_settings,setting_key', 'max:255', \Illuminate\Validation\Rule::notIn(self::MANAGED_ELSEWHERE)],
+                'setting_key' => ['required', 'string', 'unique:system_settings,setting_key', 'max:255', \Illuminate\Validation\Rule::notIn(array_keys(self::MANAGED_ELSEWHERE))],
                 'setting_value' => 'required|array',
                 'description' => 'nullable|string',
             ]);

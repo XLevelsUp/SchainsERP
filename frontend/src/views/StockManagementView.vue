@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useCompactPage } from '@/lib/density'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { Plus, RefreshCw, RotateCcw } from 'lucide-vue-next'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import DirectionTag from '@/components/ui/DirectionTag.vue'
+import { useCompanyName } from '@/lib/companyName'
+import { categoryShowsPurity } from '@/lib/userCategory'
 import { itemsApi } from '@/lib/itemsApi'
 import { userDetailsApi } from '@/lib/userDetailsApi'
 import { bankDetailsApi } from '@/lib/bankDetailsApi'
-import { ApiError } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import HeadStockSummaryPanel from '@/components/stock/HeadStockSummaryPanel.vue'
@@ -18,17 +18,15 @@ import CustomerContextPanel from '@/components/stock/CustomerContextPanel.vue'
 import RetailerPickerPanel from '@/components/stock/RetailerPickerPanel.vue'
 import StockOutPanel from '@/components/stock/StockOutPanel.vue'
 import StockInPanel from '@/components/stock/StockInPanel.vue'
-import NumericWastageOutPanel from '@/components/stock/NumericWastageOutPanel.vue'
 import ItemChangeModal from '@/components/stock/ItemChangeModal.vue'
 import ItemConversionModal from '@/components/stock/ItemConversionModal.vue'
-import GmsOutModal from '@/components/stock/GmsOutModal.vue'
-import GmsInModal from '@/components/stock/GmsInModal.vue'
-import NumericWastageInModal from '@/components/stock/NumericWastageInModal.vue'
-import CashOutModal from '@/components/stock/CashOutModal.vue'
+import GmsEntryModal from '@/components/stock/GmsEntryModal.vue'
+import NumericWastageModal from '@/components/stock/NumericWastageModal.vue'
 // Reused rather than rebuilt: it already handles both directions and every
 // payment method, and Cash In here is the same transaction Cash Management
 // records — see the project's component-first rule.
 import CashTxnEntryModal from '@/components/cash-txn/CashTxnEntryModal.vue'
+import { allowedCashActions } from '@/lib/cashActions'
 import type { BankDetail, Item, UserDetailListItem } from '@/types'
 
 /*
@@ -59,7 +57,9 @@ import type { BankDetail, Item, UserDetailListItem } from '@/types'
 |    missing and every call 500'd; that was true when written and is not
 |    any more.
 |  - POST /v1/stock/cash-out likewise went from "implemented with no
-|    route" to routed — CashOutModal below.
+|    route" to routed (CashOutModal). Since 2026-12-24 CASH OUT opens Cash
+|    Management's Pay dialog instead (POST /cash-txn-details/out); the
+|    route stays, unused by this page.
 |
 | The full "Add User" header action is gone (agreed 2026-11-20): admins
 | create users and assign them to heads in the admin console. "Add Retailer"
@@ -106,32 +106,20 @@ import type { BankDetail, Item, UserDetailListItem } from '@/types'
 | see StockOutPanel's comment for the full contract each one implements
 | (addRow/submit/clear/hasRows/totals).
 |
-| NumericWastageOutPanel rounds out the OUT column the same way, still
-| part of entryPanels/handleSubmitAll. Numeric Wastage In is a modal (see
-| below) — only Out stays inline/queued; not mentioned = not changed.
-|
-| Item Change, Item Conversion, GMS Out, GMS In, and Numeric Wastage In
-| ARE modals (ItemChangeModal/ItemConversionModal/GmsOutModal/
-| GmsInModal/NumericWastageInModal), opened via activeModal same as Add
-| User/Add Retailer — NOT part of entryPanels/the inline grid/shared
-| Submit. Each is a standalone, deliberate action with its own Submit
-| button and its own immediate POST, unlike the quick-entry-queue actions
-| above (this was an explicit requirement, not a default — the legacy
-| screen's own "Create new Gms Entry"/"Add Numeric Wastages" etc. dialogs
-| are modals). Scoped to selectedUserId (+ headId for GMS/Numeric
-| Wastage's given_to/given_by) via props, same as their inline-grid
-| counterparts were, just presented as a dialog instead of a
-| page-embedded table — deliberately NOT an independent user picker per
-| modal like the legacy screenshots show, since the page already has one
-| source of truth for "who" (UserPickerPanel). The exceptions are Item
-| Change and Item Conversion: since 2026-11-13 they are always on the
-| logged-in user's own stock, so they ignore the picked user (see their
-| modals). GmsInModal's comment
-| notes a "Customer Touch" field seen in the legacy dialog that isn't
-| part of GmsInRequest's validated payload — left out, not invented.
-| NumericWastageInModal similarly drops the legacy screenshot's disabled
-| "Waste" preset dropdown — no API backs it, carried forward from the
-| panel it replaces.
+| Item Change, Item Conversion, GMS OUT / IN and NUMERIC WASTAGE OUT / IN
+| are dialogs (ItemChangeModal, ItemConversionModal, GmsEntryModal,
+| NumericWastageModal), opened via activeModal like Add User / Add
+| Retailer: NOT part of entryPanels or the shared Submit. Each saves on
+| its own, as the legacy dialogs post their own forms. Since 2026-12-24
+| GMS and Numeric Wastage are the legacy dialogs field for field (see
+| their comments): GMS has its own Users dropdown, bound to selectedUserId
+| (picking one there picks it on the page too) plus Customer Touch;
+| Numeric Wastage OUT has a Users dropdown bound the same way (ours; the
+| legacy has none), IN uses selectedUserId. NUMERIC
+| WASTAGE OUT used to add rows under NEW OUT (NumericWastageOutPanel),
+| saved by Submit; it opens its dialog now, as the legacy button does.
+| Item Change and Item Conversion are always on the logged-in user's own
+| stock (since 2026-11-13), so they ignore the picked user.
 |--------------------------------------------------------------------------
 */
 
@@ -236,7 +224,7 @@ const hasUserSelected = computed(() => activeCustomerId.value !== null)
 |
 | Cleared the instant either a user or a retailer is actually chosen — not
 | on next submit — so fixing the problem visibly fixes the field, matching
-| how BaseSelect's own field errors behave elsewhere (CashOutModal,
+| how BaseSelect's own field errors behave elsewhere (CashTxnEntryModal,
 | AddRetailerModal, etc. all clear on the next valid input, not on retry).
 |--------------------------------------------------------------------------
 */
@@ -268,13 +256,11 @@ const headStockPanelRef = ref<InstanceType<typeof HeadStockSummaryPanel> | null>
 const txnHistoryPanelRef = ref<InstanceType<typeof TransactionHistoryPanel> | null>(null)
 const stockOutPanelRef = ref<InstanceType<typeof StockOutPanel> | null>(null)
 const stockInPanelRef = ref<InstanceType<typeof StockInPanel> | null>(null)
-const numericWastageOutPanelRef = ref<InstanceType<typeof NumericWastageOutPanel> | null>(null)
 
 const entryPanels = computed(() =>
   [
     stockOutPanelRef.value,
     stockInPanelRef.value,
-    numericWastageOutPanelRef.value,
   ].filter((p): p is NonNullable<typeof p> => p !== null),
 )
 
@@ -285,31 +271,30 @@ function sumTotals(...parts: Array<{ grams: number; purity: number; wastage: num
     { grams: 0, purity: 0, wastage: 0 },
   )
 }
-const outTotals = computed(() =>
-  sumTotals(
-    stockOutPanelRef.value?.totals ?? zeroTotals,
-    numericWastageOutPanelRef.value?.totals ?? zeroTotals,
-  ),
-)
+const outTotals = computed(() => sumTotals(stockOutPanelRef.value?.totals ?? zeroTotals))
 const inTotals = computed(() => sumTotals(stockInPanelRef.value?.totals ?? zeroTotals))
 const grandTotals = computed(() => sumTotals(outTotals.value, inTotals.value))
 function formatTotal(value: number) {
-  return Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 3 }) : '0'
+  return (Number.isFinite(value) ? value : 0).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })
 }
 
-/*
-| The balance bar's beam: pending OUT purity vs pending IN purity, drawn
-| out from a centre tick — the heavier side reaches the end of its half.
-| Presentation only: it reads the same outTotals/inTotals the figures
-| beside it print, and feeds nothing back.
-*/
-const beam = computed(() => {
-  const out = Math.abs(outTotals.value.purity)
-  const inn = Math.abs(inTotals.value.purity)
-  const max = Math.max(out, inn)
-  if (!Number.isFinite(max) || max === 0) return { out: 0, in: 0 }
-  return { out: (out / max) * 50, in: (inn / max) * 50 }
+// The legacy OUT / TOTAL / IN columns under the grids.
+const totalBlocks = computed(() => [
+  { label: 'OUT', totals: outTotals.value },
+  { label: 'TOTAL', totals: grandTotals.value },
+  { label: 'IN', totals: inTotals.value },
+])
+
+// The legacy CB line: "Purity : <company> Bal CB = <the party's purity>".
+const companyName = useCompanyName(api)
+const partyPurity = computed(() => {
+  const user = selectedUser.value
+  if (!user) return '0.000'
+  return categoryShowsPurity(user.category_name) ? (user.purity ?? '0.000') : '0.000'
 })
+
+const HIDE_TITLE =
+  'Not built yet: the legacy HIDE button. To hide history rows, tick them in Transaction History.'
 
 /*
 | Every item and user dropdown on this page lists only what is mapped to
@@ -376,6 +361,7 @@ type ActiveModal =
   | 'item-conversion'
   | 'gms-out'
   | 'gms-in'
+  | 'numeric-wastage-out'
   | 'numeric-wastage-in'
   | 'cash-out'
   | 'cash-in'
@@ -405,10 +391,17 @@ function handleAddStockOutRow() {
 function handleAddStockInRow() {
   stockInPanelRef.value?.addRow()
 }
-function handleAddNumericWastageOutRow() {
-  numericWastageOutPanelRef.value?.addRow()
-}
 function handleStockChanged() {
+  headStockPanelRef.value?.refresh()
+  txnHistoryPanelRef.value?.refresh()
+  // The CB line reads the party's balance off the users list.
+  reloadUsers().catch(() => undefined)
+}
+
+// The Refresh icon on the Transaction History line: the page's lists, Head
+// Stocks and the history.
+function handleRefresh() {
+  loadData()
   headStockPanelRef.value?.refresh()
   txnHistoryPanelRef.value?.refresh()
 }
@@ -422,6 +415,15 @@ function handleModalSaved() {
 
 // Cash Out writes a cash_txn_details row, not stock, so the stock panels
 // have nothing new to show — only the cash figure in the summary moves.
+// CASH OUT / CASH IN are Cash Management's PAY / RECEIVE (2026-12-24): the
+// same dialog and endpoint, shown only when the picked user's role allows
+// them (lib/cashActions.ts), entered by heads and act-as-head users only,
+// as on Cash Management (the server refuses the rest).
+const CASH_NEEDS_HEAD = 'Only heads and users who can act as head enter cash.'
+function cashButtonShown(action: 'PAY' | 'RECEIVE') {
+  return auth.can('is_cash_mngmt_need_to_shown') && allowedCashActions(selectedUser.value).has(action)
+}
+
 function handleCashOutSaved() {
   activeModal.value = null
   headStockPanelRef.value?.refresh()
@@ -456,190 +458,161 @@ useCompactPage()
 </script>
 
 <template>
-  <div>
-    <!--
-      Compact layout (2026-12-11 trial, Stocks only): legacy-style density, so
-      more of the ledger fits on screen with less scrolling. One slim header
-      row carries Clear page and Refresh; panels sit gap-3 apart.
-    -->
-    <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <h1 class="text-lg font-semibold text-slate-900">Stock</h1>
-      <p class="hidden text-xs text-slate-500 xl:block">
-        Record stock, GMS, item change/conversion, and numeric wastage movements.
-      </p>
-      <div class="ml-auto flex items-center gap-2">
-        <!--
-          Named "Clear page", not "Clear": the balance bar below has its own
-          Clear that only empties queued rows, and the two used to share a label.
-        -->
-        <BaseButton
-          variant="secondary"
-          size="sm"
-          :icon="RotateCcw"
-          title="Reload the page and reset every picker and panel"
-          @click="handleClearPage"
-        >
-          Clear page
-        </BaseButton>
-        <BaseButton variant="secondary" size="sm" :icon="RefreshCw" :loading="isLoading" @click="loadData">
-          Refresh
-        </BaseButton>
-      </div>
-    </div>
+  <!--
+    The legacy Stocks layout (agreed 2026-12-24): every block at the legacy
+    screen's position and size at 1366 × 768 (230px menu, 50px top bar), in
+    our brand colours and font. Measured off the live legacy page; the
+    offsets in the classes are those measurements, relative to the content
+    area. Our extras keep working from legacy spots: Refresh, Columns, Show
+    hidden and Print are icons on the "Transaction History :" line; queued
+    rows' totals and Submit sit where the legacy screen has them.
 
-    <div
-      v-if="loadError"
-      class="mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-    >
+    Responsive (2026-12-24): the widths are shares of the content area, so
+    at 1366 × 768 (content 1136) every block is at its legacy spot and size,
+    wider screens stretch in the same proportions, and below xl (1280) the
+    columns stack (one column on a phone). The entry grids scroll sideways inside
+    their half, as on the legacy page.
+  -->
+  <div class="pb-6 text-slate-900 max-xl:px-3">
+    <div v-if="loadError" class="mx-[5px] mt-[5px] border border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
       {{ loadError }}
     </div>
-
     <div
       v-if="missingMappings.length"
-      class="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+      class="mx-[5px] mt-[5px] border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-800"
     >
       No {{ missingMappings.join(' or ') }} are mapped to you yet, so those dropdowns are empty. A
       head can map them to you on the Users screen.
     </div>
 
-    <!--
-      Two independent columns. Left: who the entry is for (Users, then
-      Retailer or the picked customer's panel) and Head Stocks. Right: View
-      Notes and Transaction History, which gets the width for its columns.
-      The old row-aligned grid paired each left panel with a right one, so a
-      short panel left a gap under it; stacked columns don't.
-
-      grid-cols-[minmax(0,1fr)] below lg: without an explicit track the
-      single implicit column grew to the history table's full width, and
-      every panel ran off the right edge of a phone screen.
-    -->
-    <div
-      class="mb-3 grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]"
-    >
-      <!-- flex gap, not space-y: Head Stocks ends in a hidden print slip, and space-y would leave a 12px margin under the card. -->
-      <div class="flex flex-col gap-3">
-        <div ref="userPickerBox">
-          <UserPickerPanel v-model="selectedUserId" :error="userSelectionError" />
+    <!-- Top: Clear + Head Stocks on the left (400px), View Notes + Transaction History on the right (701px). -->
+    <div class="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,400fr)_minmax(0,701fr)] xl:items-start xl:gap-0 xl:pr-[35px]">
+      <div class="min-w-0 pt-[5px] xl:pl-[35px]">
+        <BaseButton
+          variant="outflow"
+          size="xs-tall"
+          class="w-[51px] justify-center"
+          title="Reload the page and reset every picker and panel"
+          @click="handleClearPage"
+        >
+          Clear
+        </BaseButton>
+        <div class="mt-[10px]">
+          <HeadStockSummaryPanel ref="headStockPanelRef" />
         </div>
+      </div>
+      <div class="min-w-0 pt-[5px]">
+        <div class="w-full">
+          <ViewNotesPanel :users="users" :reload-users="reloadUsers" />
+        </div>
+        <div class="mt-[20px]">
+          <TransactionHistoryPanel
+            ref="txnHistoryPanelRef"
+            :items="items"
+            :reload-items="reloadItems"
+            :employee-id="selectedUserId"
+            :users="users"
+            :refreshing="isLoading"
+            @refresh="handleRefresh"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!--
+      Party row (legacy top ≈ 300): Users (452px) at 5, then the Retailer
+      column (no user picked) and the picked party's photo / comments /
+      deliver, each 30px apart. Phone Number Search is the Users column's
+      last field, under the photo row.
+    -->
+    <div class="mt-[5px] flex flex-wrap items-start gap-y-4 xl:pl-[5px]">
+      <div ref="userPickerBox" class="mt-[15px] w-full sm:w-[40%] sm:min-w-[300px]">
+        <UserPickerPanel v-model="selectedUserId" :error="userSelectionError" @users-changed="loadData" />
+      </div>
+      <div v-if="!selectedUserId" class="shrink-0 sm:ml-[30px]">
         <RetailerPickerPanel
-          v-if="!selectedUserId"
           v-model="selectedRetailerId"
           :users="users"
           :reload-users="reloadUsers"
           @users-changed="loadData"
         />
-        <CustomerContextPanel
-          v-if="activeCustomerId !== null"
-          :active-id="activeCustomerId"
-          :role="selectedUserRole"
-        />
-        <HeadStockSummaryPanel ref="headStockPanelRef" />
       </div>
-      <!--
-        From lg the right column takes its height from the left one (2026-12-11,
-        asked for): the inner box is absolutely positioned, so it adds no height
-        to the grid row, and Transaction History fills what View Notes leaves,
-        scrolling its rows inside. min-h keeps it usable while the left column
-        is still loading. Below lg it stacks normally.
-      -->
-      <div class="lg:relative lg:min-h-[20rem] lg:self-stretch">
-        <div class="flex flex-col gap-3 lg:absolute lg:inset-0">
-          <!-- Expanded notes scroll in their own box, so History keeps at least half. -->
-          <div class="shrink-0 lg:max-h-[45%] lg:overflow-y-auto">
-            <ViewNotesPanel :users="users" :reload-users="reloadUsers" />
-          </div>
-          <div class="min-h-0 flex-1">
-            <TransactionHistoryPanel
-              ref="txnHistoryPanelRef"
-              :items="items"
-              :reload-items="reloadItems"
-              :employee-id="selectedUserId"
-              :users="users"
-              fill
-            />
-          </div>
-        </div>
+      <div v-if="activeCustomerId !== null" class="min-w-0 max-w-full sm:ml-[30px]">
+        <CustomerContextPanel :active-id="activeCustomerId" :role="selectedUserRole" />
       </div>
     </div>
 
-    <div
-      v-if="isLoading"
-      class="rounded-md border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500"
-    >
+    <div v-if="isLoading && !hasLoaded" class="mt-[15px] ml-[5px] text-sm text-slate-500">
       Loading items and users…
     </div>
 
     <!--
-      Colour follows direction, not action: every OUT action is oxblood,
-      every IN action verdigris (main.css). The filled button is each
-      side's main action; a "+" marks the actions that queue a row on this
-      page, as opposed to the ones that open their own dialog.
+      OUT (x 5) and IN (x 583), each 548px wide: the legacy button rows
+      (22px, 12px text), then the entry grids, which scroll sideways inside
+      their 548px as on the legacy screen. Buttons the app hasn't built yet
+      stay in place, disabled, with a "Not built yet" tooltip.
     -->
-    <!--
-      Compact trial: the direction tag leads its own small-button toolbar.
-      OUT and IN sit side by side only when each gets 35rem, the width their
-      entry grids need (2026-12-15); narrower, IN goes under OUT instead of
-      both grids scrolling sideways. auto-fit follows the space left by the
-      sidebar (open or collapsed), not the window width.
-    -->
-    <div v-else class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,35rem),1fr))] gap-3">
-      <section class="space-y-2" aria-labelledby="stock-out-heading">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <h2 id="stock-out-heading" class="mr-1"><DirectionTag direction="out" /></h2>
-          <BaseButton size="sm" variant="outflow" :icon="Plus" @click="handleAddStockOutRow">Stock Out</BaseButton>
+    <div v-else class="mt-[15px] grid grid-cols-1 items-start gap-y-6 xl:grid-cols-2 xl:gap-x-[30px] xl:px-[5px]">
+      <section class="min-w-0" aria-label="Out">
+        <div class="flex flex-wrap gap-x-[4px]">
+          <BaseButton size="xs" variant="outflow" class="w-[69px] justify-center" @click="handleAddStockOutRow">
+            NEW OUT
+          </BaseButton>
           <!-- Each shown only with its permission (lib/appPermissions.ts). -->
           <BaseButton
             v-if="auth.can('is_item_change_need_shown')"
-            size="sm"
+            size="xs"
             variant="outflow-soft"
+            class="w-[95px] justify-center"
             @click="openModal('item-change')"
           >
-            Item Change
+            ITEM CHANGE
           </BaseButton>
           <BaseButton
             v-if="auth.can('is_item_conversion_need_shown')"
-            size="sm"
+            size="xs"
             variant="outflow-soft"
+            class="w-[125px] justify-center"
             @click="openModal('item-conversion')"
           >
-            Item Conversion
+            ITEM CONVERSION
           </BaseButton>
-          <BaseButton size="sm" variant="outflow-soft" @click="openModal('gms-out')">GMS Out</BaseButton>
-          <BaseButton size="sm" variant="outflow-soft" :icon="Plus" @click="handleAddNumericWastageOutRow">
-            Numeric Wastage Out
+          <BaseButton size="xs" variant="outflow-soft" class="w-[68px] justify-center" @click="openModal('gms-out')">
+            GMS OUT
           </BaseButton>
-          <!--
-            Everything from here on appears only once a user is picked, per
-            the legacy screens. Reply Out has no endpoint on our backend at
-            all, so it renders disabled rather than being left out — the row
-            then matches the legacy layout, and the gap is visible instead of
-            silently missing. Tracked in BACKEND_TODO.md.
-          -->
+          <BaseButton
+            size="xs"
+            variant="outflow-soft"
+            class="w-[159px] justify-center"
+            @click="openModal('numeric-wastage-out')"
+          >
+            NUMERIC WASTAGE OUT
+          </BaseButton>
+          <!-- The legacy second row, once anyone is picked. -->
           <template v-if="hasUserSelected">
-            <BaseButton
-              size="sm"
-              variant="outflow-soft"
-              disabled
-              title="Reply Out has no backend endpoint yet — flagged to the backend team."
-            >
-              Reply Out
+            <span class="basis-full" aria-hidden="true"></span>
+            <BaseButton size="xs" variant="outflow-soft" class="w-[79px] justify-center" disabled title="Not built yet: Reply Out has no backend endpoint.">
+              REPLY OUT
+            </BaseButton>
+            <BaseButton size="xs" variant="outflow-soft" class="w-[41px] justify-center" disabled :title="HIDE_TITLE">
+              HIDE
+            </BaseButton>
+            <BaseButton size="xs" variant="outflow-soft" class="w-[84px] justify-center" disabled title="Not built yet: Remainder from this page. Notes are under View Notes.">
+              REMAINDER
             </BaseButton>
             <BaseButton
-              v-if="auth.can('is_cash_mngmt_need_to_shown')"
-              size="sm"
+              v-if="cashButtonShown('PAY')"
+              size="xs"
               variant="outflow-soft"
+              class="w-[74px] justify-center"
+              :disabled="!auth.canActAsHead"
+              :title="auth.canActAsHead ? undefined : CASH_NEEDS_HEAD"
               @click="openModal('cash-out')"
             >
-              Cash Out
+              CASH OUT
             </BaseButton>
           </template>
         </div>
-        <p
-          v-if="!stockOutPanelRef?.hasRows() && !numericWastageOutPanelRef?.hasRows()"
-          class="rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-xs text-slate-500"
-        >
-          Rows from Stock Out and Numeric Wastage Out queue here until you submit.
-        </p>
         <StockOutPanel
           ref="stockOutPanelRef"
           :items="items"
@@ -650,49 +623,39 @@ useCompactPage()
           @saved="handleStockChanged"
           @missing-user="flagMissingUserSelection"
         />
-        <NumericWastageOutPanel
-          ref="numericWastageOutPanelRef"
-          :items="items"
-          :reload-items="reloadItems"
-          :head-id="auth.user?.user_id ?? null"
-          :given-to="selectedUserId"
-          @saved="handleStockChanged"
-          @missing-user="flagMissingUserSelection"
-        />
       </section>
 
-      <section class="space-y-2" aria-labelledby="stock-in-heading">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <h2 id="stock-in-heading" class="mr-1"><DirectionTag direction="in" /></h2>
-          <BaseButton size="sm" variant="inflow" :icon="Plus" @click="handleAddStockInRow">Stock In</BaseButton>
-          <BaseButton size="sm" variant="inflow-soft" @click="openModal('gms-in')">GMS In</BaseButton>
-          <BaseButton size="sm" variant="inflow-soft" @click="openModal('numeric-wastage-in')">Numeric Wastage In</BaseButton>
-          <!-- Mirrors the Out row: revealed by a user selection. -->
+      <section class="min-w-0" aria-label="In">
+        <div class="flex flex-wrap gap-x-[4px]">
+          <BaseButton size="xs" variant="inflow" class="w-[55px] justify-center" @click="handleAddStockInRow">
+            NEW IN
+          </BaseButton>
+          <BaseButton size="xs" variant="inflow-soft" class="w-[55px] justify-center" @click="openModal('gms-in')">
+            GMS IN
+          </BaseButton>
+          <BaseButton size="xs" variant="inflow-soft" class="w-[145px] justify-center" @click="openModal('numeric-wastage-in')">
+            NUMERIC WASTAGE IN
+          </BaseButton>
           <template v-if="hasUserSelected">
-            <BaseButton
-              size="sm"
-              variant="inflow-soft"
-              disabled
-              title="Reply In has no backend endpoint yet — flagged to the backend team."
-            >
-              Reply In
+            <BaseButton size="xs" variant="inflow-soft" class="w-[66px] justify-center" disabled title="Not built yet: Reply In has no backend endpoint.">
+              REPLY IN
+            </BaseButton>
+            <BaseButton size="xs" variant="inflow-soft" class="w-[41px] justify-center" disabled :title="HIDE_TITLE">
+              HIDE
             </BaseButton>
             <BaseButton
-              v-if="auth.can('is_cash_mngmt_need_to_shown')"
-              size="sm"
+              v-if="cashButtonShown('RECEIVE')"
+              size="xs"
               variant="inflow-soft"
+              class="w-[61px] justify-center"
+              :disabled="!auth.canActAsHead"
+              :title="auth.canActAsHead ? undefined : CASH_NEEDS_HEAD"
               @click="openModal('cash-in')"
             >
-              Cash In
+              CASH IN
             </BaseButton>
           </template>
         </div>
-        <p
-          v-if="!stockInPanelRef?.hasRows()"
-          class="rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-xs text-slate-500"
-        >
-          Rows from Stock In queue here until you submit.
-        </p>
         <StockInPanel
           ref="stockInPanelRef"
           :items="items"
@@ -705,76 +668,29 @@ useCompactPage()
       </section>
     </div>
 
-    <!--
-      Balance bar. Same figures, same Clear/Submit handlers as before — what
-      changed is placement: from md up it pins to the bottom of the scroll
-      area while rows are queued, so the totals stay readable and Submit
-      stays reachable however long the grids get.
-
-      One line since the compact trial (2026-12-11; it was three rows):
-      Out | Total | In keep the page's left-out/right-in order, each with
-      Grams · Purity · Wastage, then Clear rows / Submit. The beam along the
-      top edge compares pending purity either side of the centre (see `beam`).
-      Below md it wraps.
-
-      The negative margins cancel AppShell's <main> padding (p-3, p-6 from
-      sm) so the bar runs edge to edge and sits flush on the bottom.
-      -bottom-6 likewise: sticky offsets are measured inside the scroller's
-      padding, so bottom-0 would float the bar 24px up with rows showing
-      through underneath.
-    -->
-    <div
-      v-if="entryPanels.some((p) => p.hasRows())"
-      class="relative z-20 -mx-3 mt-3 -mb-3 border-t border-slate-200 bg-white px-3 pt-2 pb-1.5 shadow-[0_-2px_6px_-2px_rgb(15_23_42/0.08)] sm:-mx-6 sm:-mb-6 sm:px-6 md:sticky md:-bottom-6"
-    >
-      <div
-        class="absolute inset-x-0 top-0 h-[3px] bg-slate-100"
-        role="img"
-        :aria-label="`Pending purity — out ${formatTotal(outTotals.purity)}, in ${formatTotal(inTotals.purity)}`"
-      >
-        <span
-          class="absolute inset-y-0 right-1/2 bg-outflow-600 motion-safe:transition-[width] motion-safe:duration-300"
-          :style="{ width: `${beam.out}%` }"
-        />
-        <span
-          class="absolute inset-y-0 left-1/2 bg-inflow-600 motion-safe:transition-[width] motion-safe:duration-300"
-          :style="{ width: `${beam.in}%` }"
-        />
-        <span class="absolute -top-0.5 -bottom-0.5 left-1/2 w-px -translate-x-1/2 bg-ink-900" />
-      </div>
-
-      <!-- Figures wrap on the left; Clear rows / Submit stay on the right, so they never drop onto a line of their own. -->
-      <div class="flex items-center gap-3 text-xs text-slate-500">
-        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 2xl:gap-x-6">
-          <div class="flex items-baseline gap-x-3">
-            <DirectionTag direction="out" />
-            <span>Grams <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(outTotals.grams) }}</span></span>
-            <span>Purity <span class="ml-0.5 font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(outTotals.purity) }}</span></span>
-            <span>Wastage <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(outTotals.wastage) }}</span></span>
-          </div>
-          <div class="flex items-baseline gap-x-3 border-slate-200 md:border-x md:px-4 2xl:px-6">
-            <span class="font-figure font-semibold tracking-[0.08em] uppercase">Total</span>
-            <span>Grams <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-ink-900">{{ formatTotal(grandTotals.grams) }}</span></span>
-            <span>Purity <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-gold-700">{{ formatTotal(grandTotals.purity) }}</span></span>
-            <span>Wastage <span class="ml-0.5 font-figure text-sm font-semibold tabular-nums text-slate-700">{{ formatTotal(grandTotals.wastage) }}</span></span>
-          </div>
-          <div class="flex items-baseline gap-x-3">
-            <DirectionTag direction="in" />
-            <span>Grams <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-900">{{ formatTotal(inTotals.grams) }}</span></span>
-            <span>Purity <span class="ml-0.5 font-figure text-sm tabular-nums text-gold-700">{{ formatTotal(inTotals.purity) }}</span></span>
-            <span>Wastage <span class="ml-0.5 font-figure text-sm tabular-nums text-slate-600">{{ formatTotal(inTotals.wastage) }}</span></span>
-          </div>
-        </div>
-        <div class="ml-auto flex shrink-0 gap-2">
-          <BaseButton variant="secondary" size="sm" :disabled="isSubmittingAll" @click="handleClearAll">
-            Clear rows
-          </BaseButton>
-          <BaseButton variant="ink" size="sm" :disabled="isSubmittingAll" @click="handleSubmitAll">
-            {{ isSubmittingAll ? 'Submitting…' : 'Submit' }}
-          </BaseButton>
-        </div>
+    <!-- OUT / TOTAL / IN: three equal centred columns, as the legacy screen. -->
+    <div class="mt-[45px] grid w-full grid-cols-1 gap-y-3 text-center text-[14px] leading-[20px] sm:grid-cols-3 sm:gap-y-0">
+      <div v-for="block in totalBlocks" :key="block.label">
+        <p class="font-bold">{{ block.label }}</p>
+        <p><span class="font-bold">Grams :</span> <span class="font-figure tabular-nums">{{ formatTotal(block.totals.grams) }}</span></p>
+        <p><span class="font-bold">Purity :</span> <span class="font-figure tabular-nums text-gold-700">{{ formatTotal(block.totals.purity) }}</span></p>
+        <p><span class="font-bold">Wastage :</span> <span class="font-figure tabular-nums">{{ formatTotal(block.totals.wastage) }}</span></p>
       </div>
     </div>
+
+    <div class="mt-[10px] flex w-full justify-center">
+      <BaseButton variant="ink" size="legacy" class="w-[70px] justify-center" :disabled="isSubmittingAll" @click="handleSubmitAll">
+        {{ isSubmittingAll ? '…' : 'Submit' }}
+      </BaseButton>
+      <BaseButton variant="outflow" size="legacy" class="w-[59px] justify-center" :disabled="isSubmittingAll" @click="handleClearAll">
+        Clear
+      </BaseButton>
+    </div>
+
+    <!-- The picked party's purity balance (legacy: "Purity : NIHAA JEWELS Bal CB = -0.006"). -->
+    <p v-if="selectedUser" class="mt-[16px] w-full text-center text-[20px] leading-[28px] text-red-600 sm:text-[24px] sm:leading-[32px]">
+      Purity : {{ companyName }} Bal CB = {{ partyPurity }}
+    </p>
 
     <!-- Always the logged-in user's own stock: no picked user needed. -->
     <ItemChangeModal
@@ -792,56 +708,47 @@ useCompactPage()
       @close="closeModal"
       @saved="handleModalSaved"
     />
-    <GmsOutModal
-      v-if="activeModal === 'gms-out'"
+    <!--
+      The legacy GMS and Numeric Wastage dialogs (2026-12-24): saved at once.
+      GMS has its own Users dropdown, which also picks the page's user;
+      Numeric Wastage has none and uses the page's user.
+    -->
+    <GmsEntryModal
+      v-if="(activeModal === 'gms-out' || activeModal === 'gms-in') && auth.user"
+      v-model:user-id="selectedUserId"
+      :direction="activeModal === 'gms-in' ? 'in' : 'out'"
       :items="items"
-      :reload-items="reloadItems"
-      :head-id="auth.user?.user_id ?? null"
-      :given-to="selectedUserId"
-      @close="closeModal"
-      @saved="handleModalSaved"
-      @missing-user="flagMissingUserSelection"
-    />
-    <GmsInModal
-      v-if="activeModal === 'gms-in'"
-      :items="items"
-      :reload-items="reloadItems"
-      :head-id="auth.user?.user_id ?? null"
-      :given-by="selectedUserId"
-      @close="closeModal"
-      @saved="handleModalSaved"
-      @missing-user="flagMissingUserSelection"
-    />
-    <NumericWastageInModal
-      v-if="activeModal === 'numeric-wastage-in'"
-      :items="items"
-      :reload-items="reloadItems"
-      :head-id="auth.user?.user_id ?? null"
-      :given-by="selectedUserId"
-      @close="closeModal"
-      @saved="handleModalSaved"
-      @missing-user="flagMissingUserSelection"
-    />
-    <CashOutModal
-      v-if="activeModal === 'cash-out'"
       :users="users"
-      :reload-users="reloadUsers"
+      :reload-items="reloadItems"
+      :head-id="auth.user.user_id"
       @close="closeModal"
-      @saved="handleCashOutSaved"
+      @saved="handleModalSaved"
+    />
+    <NumericWastageModal
+      v-if="(activeModal === 'numeric-wastage-out' || activeModal === 'numeric-wastage-in') && auth.user"
+      :direction="activeModal === 'numeric-wastage-in' ? 'in' : 'out'"
+      :items="items"
+      :reload-items="reloadItems"
+      :head-id="auth.user.user_id"
+      v-model:user-id="selectedUserId"
+      :users="users"
+      @close="closeModal"
+      @saved="handleModalSaved"
     />
     <!--
-      Cash In reuses Cash Management's entry modal. Only rendered with a user
-      actually picked — the button that opens it is itself behind
-      hasUserSelected, and this modal needs a concrete counterparty, not a
-      nullable one.
+      CASH OUT and CASH IN are Cash Management's own PAY ("Add Expense") and
+      RECEIVE dialogs (2026-12-24; Cash In since earlier), the head being the
+      signed-in user and the user the one picked here. Only rendered with a
+      user actually picked: the buttons are behind hasUserSelected, and the
+      modal needs a concrete counterparty.
     -->
     <CashTxnEntryModal
-      v-if="activeModal === 'cash-in' && selectedUser && auth.user"
+      v-if="(activeModal === 'cash-out' || activeModal === 'cash-in') && selectedUser && auth.user"
       :head-id="auth.user.user_id"
       :head-name="auth.user.name"
       :user-id="selectedUser.id"
       :user-name="selectedUser.full_name || selectedUser.name"
-      direction="in"
+      :direction="activeModal === 'cash-out' ? 'out' : 'in'"
       :banks="banks"
       :reload-banks="reloadBanks"
       @close="closeModal"

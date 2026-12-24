@@ -74,6 +74,8 @@ const router = createRouter({
           path: 'stock',
           name: 'stock',
           component: () => import('@/views/StockManagementView.vue'),
+          // Copied to the legacy layout (2026-12-24): positions as the legacy screen at 1366 × 768.
+          meta: { legacyLayout: true },
         },
         {
           path: 'cash-transactions-report',

@@ -145,6 +145,9 @@ class StockDetailsController extends Controller
                 'message' => 'Stock Out Created Successfully',
                 'data' => $result,
             ], 201);
+        } catch (\InvalidArgumentException $e) {
+            // Our own rule ("Stock Not Available"), safe to show.
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             Log::error('StockDetailsController::postStockOut failed', ['error' => $e->getMessage()]);
             return response()->json([
@@ -240,6 +243,9 @@ class StockDetailsController extends Controller
                 'message' => 'GMS Out Created Successfully',
                 'data' => $gmsHistory,
             ], 201);
+        } catch (\InvalidArgumentException $e) {
+            // Our own rule ("Stock Not Available"), safe to show.
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             Log::error('StockDetailsController::postGmsOut failed', ['error' => $e->getMessage()]);
             return response()->json([
@@ -263,6 +269,9 @@ class StockDetailsController extends Controller
                 'message' => 'Numeric Waste Created Successfully',
                 'data' => $nw,
             ], 201);
+        } catch (\InvalidArgumentException $e) {
+            // Our own rule ("Stock Not Available"), safe to show.
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             Log::error('StockDetailsController::postNumericWaste failed', ['error' => $e->getMessage()]);
             return response()->json([

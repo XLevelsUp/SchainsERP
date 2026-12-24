@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
-import BaseCard from '@/components/ui/BaseCard.vue'
+
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -76,33 +76,30 @@ function handleRetailerSaved(userId: number) {
 </script>
 
 <template>
-  <BaseCard :padded="false">
-    <!-- Compact (2026-12-11 Stocks trial): Add Retailer sits on the label row. -->
-    <div class="space-y-1.5 p-2.5">
-      <div class="flex items-center justify-between">
-        <label for="stock-retailer-picker" class="text-sm font-medium text-slate-700">Retailer</label>
-        <BaseButton variant="secondary" size="sm" :icon="Plus" @click="showAddModal = true">
-          Add Retailer
-        </BaseButton>
-      </div>
-      <div class="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2">
-        <BaseSelect
-          v-model="selectedRetailerId"
-          size="sm"
-          id="stock-retailer-picker"
-          placeholder="Select Retailer…"
-          :options="retailerOptions"
-          :reload="reloadUsers"
-        />
-        <BaseInput
-          v-model="phoneSearch"
-          size="sm"
-          aria-label="Phone No"
-          placeholder="Phone no…"
-          @keydown.enter="searchByPhone"
-          @blur="searchByPhone"
-        />
-      </div>
+  <!-- The legacy layout (2026-12-24): + Add Retailer, Retailer 162px, Phone No 162px under it. -->
+  <div class="w-[162px]">
+    <BaseButton variant="secondary" size="xs" :icon="Plus" class="w-[86px]" @click="showAddModal = true">
+      Add Retailer
+    </BaseButton>
+    <label for="stock-retailer-picker" class="block h-[25px] pt-[3px] text-[14px] font-bold text-slate-800">Retailer</label>
+    <div class="legacy-h34">
+      <BaseSelect
+        id="stock-retailer-picker"
+        v-model="selectedRetailerId"
+        placeholder="Select Retailer…"
+        :options="retailerOptions"
+        :reload="reloadUsers"
+      />
+    </div>
+    <label for="stock-retailer-phone" class="mt-[15px] block h-[25px] text-[14px] font-bold text-slate-800">Phone No</label>
+    <div class="legacy-h34">
+      <BaseInput
+        id="stock-retailer-phone"
+        v-model="phoneSearch"
+        placeholder="Phone no…"
+        @keydown.enter="searchByPhone"
+        @blur="searchByPhone"
+      />
     </div>
 
     <AddRetailerModal
@@ -110,5 +107,5 @@ function handleRetailerSaved(userId: number) {
       @close="showAddModal = false"
       @saved="handleRetailerSaved"
     />
-  </BaseCard>
+  </div>
 </template>

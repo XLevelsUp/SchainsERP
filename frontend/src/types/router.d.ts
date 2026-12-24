@@ -17,5 +17,8 @@ declare module 'vue-router' {
     // Sign-in screens: someone already signed in to this realm is sent on
     // to its home page instead.
     guestOnly?: boolean
+    // A page copied to the legacy layout (2026-12-24, Stocks first): the app
+    // shell drops its own padding, and the page sets the legacy spacing itself.
+    legacyLayout?: boolean
   }
 }

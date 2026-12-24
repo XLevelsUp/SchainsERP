@@ -1,17 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Plus, Minus, Layers } from 'lucide-vue-next'
-import BaseCard from '@/components/ui/BaseCard.vue'
+import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
-import DirectionTag from '@/components/ui/DirectionTag.vue'
 import MetalPickerModal from '@/components/stock/MetalPickerModal.vue'
+import FitemEntryModal from '@/components/stock/FitemEntryModal.vue'
+import { stockLookupsApi } from '@/lib/stockLookupsApi'
+import { useItemBalances } from '@/lib/ownItemBalances'
+import {
+  exceedsAvailable,
+  gramsByItem,
+  stockNotAvailableMessage,
+  stockOutPurity,
+  stockOutWastage,
+} from '@/lib/stockFormulas'
 import { stockApi } from '@/lib/stockApi'
 import { ApiError } from '@/lib/api'
 import { nowDateTimeInputValue, toBackendDateTime } from '@/lib/date'
 import { useToastStore } from '@/stores/toast'
 import { isMetalItem } from '@/lib/metalItem'
-import type { Item, MetalPickerSelection, StockOutItemInput } from '@/types'
+import type { Item, ItemDescription, MetalPickerSelection, StockOutItemInput, WastageType } from '@/types'
 
 /*
 |--------------------------------------------------------------------------
@@ -35,10 +44,20 @@ import type { Item, MetalPickerSelection, StockOutItemInput } from '@/types'
 | is selected in UserPickerPanel (givenTo prop). addRow() refuses to add a
 | row until both are set.
 |
-| waste_id has no picker for the same reason as before (no API to read
-| wastage_details from) — waste_total (%) is the real input; waste_value/
-| purity shown per row are a client-side preview only, the backend
-| derives the authoritative values (StockInventoryService::createStockOut).
+| The legacy NEW OUT row (agreed 2026-12-24):
+|  - Waste: a dropdown of wastage_details (GET /wastage-types) that fills
+|    waste_total (%), which can still be typed over; waste_id is sent too.
+|  - Description: a dropdown (GET /item-descriptions) that fills the item
+|    remarks with the description.
+|  - Purity = (grams + wastage) × touch ÷ 100 (lib/stockFormulas.ts), a
+|    preview: the backend derives the saved values (StockOutService).
+|  - "Stock Not Available": the Item dropdown shows the head's grams of
+|    each item, and grams above them (added up over the rows of that item)
+|    are refused and cleared, as the legacy screen does. The server checks
+|    the same on Submit.
+|  - An item with "Is Need Fitem Shown" (FITEM…) opens the Fitem OUT
+|    pop-up (FitemEntryModal), which saves on its own; the row that opened it
+|    goes once it saves, and goes back to no item if it's closed.
 |
 | Not implemented — no backend contract found for these legacy-screen
 | elements, flagging rather than guessing: the "REPLY ID" badge (tied to
@@ -82,7 +101,29 @@ const emit = defineEmits<{ saved: []; missingUser: [] }>()
 
 const toast = useToastStore()
 
-const itemOptions = computed(() => props.items.map((i) => ({ value: i.item_id, label: i.item_name })))
+// The head's grams of each item: the dropdown hint and "Stock Not Available".
+const balances = useItemBalances(() => props.headId)
+const itemOptions = computed(() =>
+  props.items.map((i) => ({ value: i.item_id, label: i.item_name, hint: balances.balanceHint(i.item_id) })),
+)
+async function reloadItemOptions() {
+  await Promise.all([props.reloadItems?.(), balances.load()])
+}
+
+const wastageTypes = ref<WastageType[]>([])
+const descriptions = ref<ItemDescription[]>([])
+const wasteOptions = computed(() => wastageTypes.value.map((w) => ({ value: w.waste_id, label: w.waste_name })))
+const descriptionOptions = computed(() => descriptions.value.map((d) => ({ value: d.description, label: d.description })))
+onMounted(async () => {
+  try {
+    ;[wastageTypes.value, descriptions.value] = await Promise.all([
+      stockLookupsApi.wastageTypes(),
+      stockLookupsApi.itemDescriptions(),
+    ])
+  } catch {
+    toast.show('Failed to load the Waste and Description lists.', 'error')
+  }
+})
 
 const rows = ref<StockOutItemInput[]>([])
 const isSaving = ref(false)
@@ -93,6 +134,7 @@ function makeEmptyRow(): StockOutItemInput {
     item_id: null,
     grams: null,
     touch: 100,
+    waste_id: null,
     waste_total: 0,
     remarks: '',
     item_remarks: '',
@@ -112,15 +154,67 @@ function addRow() {
 function removeRow(index: number) {
   rows.value.splice(index, 1)
   metalPickerRowIndex.value = null
+  fitemRowIndex.value = null
 }
-
 const metalPickerRowIndex = ref<number | null>(null)
-
+const fitemRowIndex = ref<number | null>(null)
 function onItemSelect(row: StockOutItemInput, index: number, itemId: number | null) {
   row.item_id = itemId
   const item = props.items.find((i) => i.item_id === itemId)
   if (item) row.touch = item.default_touch
+  if (item?.is_need_fitem_shown) {
+    fitemRowIndex.value = index
+    return
+  }
   if (isMetalItem(item)) metalPickerRowIndex.value = index
+  checkAvailable(row)
+}
+
+// Fitem OUT saved on its own: the row that opened it has nothing left to do.
+function handleFitemSaved() {
+  const index = fitemRowIndex.value
+  fitemRowIndex.value = null
+  if (index !== null) rows.value.splice(index, 1)
+  void balances.load()
+  emit('saved')
+}
+function handleFitemClose() {
+  const row = fitemRowIndex.value === null ? undefined : rows.value[fitemRowIndex.value]
+  fitemRowIndex.value = null
+  if (row) row.item_id = null
+}
+
+function itemName(itemId: number | null) {
+  return props.items.find((i) => i.item_id === itemId)?.item_name ?? 'This item'
+}
+
+// "Stock Not Available" (legacy): the rows of this row's item may not take
+// more than the head holds of it. Refused grams are cleared, as there.
+function availabilityError(itemId: number | null): string | null {
+  if (itemId === null) return null
+  const available = balances.gramsOf(itemId)
+  const asked = gramsByItem(rows.value, (r) => r.item_id, (r) => r.grams).get(itemId) ?? 0
+  return exceedsAvailable(available, asked) ? stockNotAvailableMessage(itemName(itemId), available ?? 0) : null
+}
+function checkAvailable(row: StockOutItemInput) {
+  if (row.grams === null) return
+  const message = availabilityError(row.item_id)
+  if (message) {
+    toast.show(message, 'error')
+    row.grams = null
+  }
+}
+function onGramsInput(row: StockOutItemInput, value: string) {
+  row.grams = value === '' ? null : Number(value)
+}
+
+function onWasteSelect(row: StockOutItemInput, wasteId: number | null) {
+  row.waste_id = wasteId
+  const waste = wastageTypes.value.find((w) => w.waste_id === wasteId)
+  if (waste) row.waste_total = waste.waste_value
+}
+function onDescriptionSelect(row: StockOutItemInput, description: string | null) {
+  row.item_remarks = description ?? ''
 }
 
 function handleMetalConfirm(selection: MetalPickerSelection[]) {
@@ -135,19 +229,20 @@ function handleMetalConfirm(selection: MetalPickerSelection[]) {
     item_id: source.item_id,
     grams: lot.taken,
     touch: lot.touch,
+    waste_id: source.waste_id,
     waste_total: source.waste_total,
     remarks: source.remarks,
     item_remarks: [source.item_remarks, `Lot #${lot.id} (${lot.party_name})`].filter(Boolean).join(' — '),
     added_at: source.added_at,
   }))
   rows.value.splice(index, 1, ...lotRows)
+  checkAvailable(lotRows[0]!)
 }
-
 function wasteValueFor(row: StockOutItemInput): number {
-  return ((row.grams ?? 0) * (row.waste_total ?? 0)) / 100
+  return stockOutWastage(row.grams, row.waste_total)
 }
 function purityFor(row: StockOutItemInput): number {
-  return ((row.grams ?? 0) * (row.touch ?? 0)) / 100 + wasteValueFor(row)
+  return stockOutPurity(row.grams, row.touch, row.waste_total)
 }
 
 const totals = computed(() => {
@@ -178,6 +273,8 @@ function validate(): boolean {
     if (row.touch === null || row.touch < 0 || row.touch > 100) {
       fieldErrors.value[`${index}.touch`] = `Row ${index + 1}: touch must be between 0 and 100.`
     }
+    const unavailable = availabilityError(row.item_id)
+    if (unavailable && !fieldErrors.value[`${index}.grams`]) fieldErrors.value[`${index}.grams`] = unavailable
   })
 
   const firstError = Object.values(fieldErrors.value)[0]
@@ -192,6 +289,7 @@ function clear() {
   rows.value = []
   fieldErrors.value = {}
   metalPickerRowIndex.value = null
+  fitemRowIndex.value = null
 }
 
 function hasRows() {
@@ -231,6 +329,7 @@ async function submit(): Promise<boolean> {
     )
     toast.show(`Stock out recorded — bill #${result.bill_id}.`, 'success')
     clear()
+    void balances.load()
     emit('saved')
     return true
   } catch (err) {
@@ -253,145 +352,194 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
 </script>
 
 <template>
-  <BaseCard v-if="rows.length > 0" :padded="false">
-    <div class="flex items-center justify-between border-b border-slate-200 px-3 py-1">
-      <h2 class="text-sm font-semibold text-slate-900">Stock Out</h2>
-      <DirectionTag direction="out" variant="pill" />
-    </div>
-
-    <div class="overflow-x-auto">
-      <table class="w-full min-w-[540px] border-collapse text-sm">
-        <thead>
-          <tr
-            class="border-b border-slate-100 font-figure text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-slate-500 uppercase"
-          >
-            <th class="px-1.5 py-1 text-left">Item</th>
-            <th class="px-1.5 py-1 text-right">Grams</th>
-            <th class="px-1.5 py-1 text-right">Touch %</th>
-            <th class="px-1.5 py-1 text-right">Waste %</th>
-            <th class="px-1.5 py-1 text-right">Waste g</th>
-            <th class="px-1.5 py-1 text-right">Purity g</th>
-            <th class="px-1.5 py-1"><span class="sr-only">Row actions</span></th>
-          </tr>
-        </thead>
-        <!--
-          Two lines per entry (2026-12-11, compact Stocks trial): the figures on
-          the first, date-time and the two remarks on the second, so the grid
-          fits a half-width column without scrolling sideways. Same fields and
-          v-models as before; only their placement moved.
-        -->
-        <tbody>
-          <template v-for="(row, index) in rows" :key="index">
-          <tr class="align-top" :class="index > 0 ? 'border-t border-slate-200' : ''">
-            <td class="min-w-[140px] p-1">
-              <BaseSelect
-                :model-value="row.item_id"
-                size="sm"
-                placeholder="Select an item…"
-                :options="itemOptions"
-                :reload="reloadItems"
-                :error="fieldErrors[`${index}.item_id`]"
-                @update:model-value="(v) => onItemSelect(row, index, v as number | null)"
-              />
-              <button
-                v-if="isMetalItem(items.find((i) => i.item_id === row.item_id))"
-                type="button"
-                class="mt-1 flex items-center gap-1 rounded text-xs font-medium text-gold-700 hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-gold-500"
-                @click="metalPickerRowIndex = index"
-              >
-                <Layers class="h-3 w-3" /> Pick lots…
-              </button>
-            </td>
-            <td class="w-[4.75rem] min-w-[4.75rem] p-1">
-              <BaseInput
-                :model-value="row.grams === null ? '' : String(row.grams)"
-                type="number"
-                step="0.001"
-                size="sm"
-                class="no-spin text-right font-figure tabular-nums"
-                aria-label="Grams"
-                :error="fieldErrors[`${index}.grams`]"
-                @update:model-value="(v) => (row.grams = v === '' ? null : Number(v))"
-              />
-            </td>
-            <td class="w-[4.75rem] min-w-[4.75rem] p-1">
+  <!--
+    The legacy NEW OUT grid (2026-12-24, legacy columns and lines at 1366 ×
+    768), aligned (2026-12-24, asked for): every control is 30px tall and
+    each entry has three lines at the same heights in every column (8px
+    apart), with thin lines between the columns and under each entry. The
+    box scrolls sideways when narrower than the table. Same fields, v-models
+    and checks as before: only where they sit changed. Remarks (ours, the
+    legacy keeps it hidden) is on line 2 across Grams and Touch.
+  -->
+  <div class="relative overflow-x-auto">
+    <table
+      class="legacy-grid w-full min-w-[717px] table-fixed border-collapse text-sm text-slate-900 [&_td+td]:border-l [&_td+td]:border-slate-200 [&_th+th]:border-l [&_th+th]:border-slate-200"
+    >
+      <colgroup>
+        <col class="w-[160px]" />
+        <col class="w-[137px]" />
+        <col class="w-[87px]" />
+        <col class="w-[67px]" />
+        <col class="w-[104px]" />
+        <col class="w-[65px]" />
+        <col class="w-[64px]" />
+        <col class="w-[33px]" />
+      </colgroup>
+      <thead>
+        <tr class="h-[37px] bg-slate-100 text-left text-[14px] font-normal text-slate-800">
+          <th class="px-[6px] font-normal">Date-Time</th>
+          <th class="px-[6px] font-normal">Item</th>
+          <th class="px-[6px] font-normal">Grams</th>
+          <th class="px-[6px] font-normal">Touch</th>
+          <th class="px-[6px] font-normal">Waste</th>
+          <th class="px-[6px] font-normal">WValue</th>
+          <th class="px-[6px] font-normal">Purity</th>
+          <th><span class="sr-only">Row actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(row, index) in rows" :key="index" class="border-b border-slate-300 align-top">
+          <!-- Line 1 Date-time · line 2 Order · line 3 View -->
+          <td class="px-[6px] py-[8px]">
+            <div class="flex flex-col gap-[8px]">
+              <div class="legacy-h30 w-full">
+                <BaseInput v-model="row.added_at" type="datetime-local" aria-label="Date-time" title="Date-time" />
+              </div>
+              <div class="legacy-h30 w-full">
+                <BaseInput model-value="" placeholder="Order" aria-label="Order" disabled title="Orders isn't built yet." />
+              </div>
+              <div class="flex h-[30px] items-center">
+                <BaseButton size="xs" variant="secondary" class="w-[38px] justify-center" disabled title="Orders isn't built yet.">View</BaseButton>
+              </div>
+            </div>
+          </td>
+          <!-- Line 1 Item · line 2 Description · line 3 Item remarks -->
+          <td class="px-[6px] py-[8px]">
+            <div class="flex flex-col gap-[8px]">
+              <div class="legacy-h30 w-full">
+                <BaseSelect
+                  :model-value="row.item_id"
+                  placeholder="Item"
+                  aria-label="Item"
+                  :options="itemOptions"
+                  :reload="reloadItemOptions"
+                  :error="fieldErrors[`${index}.item_id`]"
+                  @update:model-value="(v) => onItemSelect(row, index, v as number | null)"
+                />
+              </div>
+              <div class="legacy-h30 w-full">
+                <BaseSelect
+                  :model-value="descriptionOptions.some((d) => d.value === row.item_remarks) ? row.item_remarks : null"
+                  placeholder="Description"
+                  aria-label="Description"
+                  title="Description: fills Item remarks"
+                  :options="descriptionOptions"
+                  @update:model-value="(v) => onDescriptionSelect(row, v as string | null)"
+                />
+              </div>
+              <div class="legacy-h30 w-full">
+                <BaseInput v-model="row.item_remarks" placeholder="Item remarks" aria-label="Item remarks" title="Item remarks" />
+              </div>
+            </div>
+          </td>
+          <!-- Line 1 Grams · line 2 Remarks (ours), across Grams and Touch · line 3 Pick lots -->
+          <td class="relative px-[6px] py-[8px]">
+            <div class="flex flex-col gap-[8px]">
+              <div class="legacy-h30 w-full">
+                <BaseInput
+                  :model-value="row.grams === null ? '' : String(row.grams)"
+                  type="number"
+                  step="0.001"
+                  class="no-spin text-right font-figure tabular-nums"
+                  aria-label="Grams"
+                  :error="fieldErrors[`${index}.grams`]"
+                  @update:model-value="(v) => { onGramsInput(row, String(v)); checkAvailable(row) }"
+                />
+              </div>
+              <!-- Holds line 2; the Remarks box itself spans Grams and Touch. -->
+              <div class="h-[30px]"></div>
+              <div class="flex h-[30px] items-center">
+                <button
+                  v-if="isMetalItem(items.find((i) => i.item_id === row.item_id))"
+                  type="button"
+                  class="flex items-center gap-1 rounded text-xs font-medium text-gold-700 hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-gold-500"
+                  @click="metalPickerRowIndex = index"
+                >
+                  <Layers class="h-3 w-3" /> Pick lots…
+                </button>
+              </div>
+            </div>
+            <div class="legacy-h30 absolute top-[46px] left-[6px] z-[1] w-[142px]">
+              <BaseInput v-model="row.remarks" placeholder="Remarks" aria-label="Remarks" />
+            </div>
+          </td>
+          <td class="px-[6px] py-[8px]">
+            <div class="legacy-h30 w-full">
               <BaseInput
                 :model-value="row.touch === null ? '' : String(row.touch)"
                 type="number"
                 step="0.001"
-                size="sm"
                 class="no-spin text-right font-figure tabular-nums"
                 aria-label="Touch %"
                 :error="fieldErrors[`${index}.touch`]"
                 @update:model-value="(v) => (row.touch = v === '' ? null : Number(v))"
               />
-            </td>
-            <td class="w-[4.75rem] min-w-[4.75rem] p-1">
-              <BaseInput
-                :model-value="row.waste_total === null ? '' : String(row.waste_total)"
-                type="number"
-                step="0.001"
-                size="sm"
-                class="no-spin text-right font-figure tabular-nums"
-                aria-label="Waste %"
-                @update:model-value="(v) => (row.waste_total = v === '' ? null : Number(v))"
-              />
-            </td>
-            <td class="w-16 p-1 pt-2 text-right font-figure tabular-nums text-slate-600">
-              {{ formatNumber(wasteValueFor(row)) }}
-            </td>
-            <td class="w-16 p-1 pt-2 text-right font-figure font-medium tabular-nums text-gold-700">
-              {{ formatNumber(purityFor(row)) }}
-            </td>
-            <td rowspan="2" class="p-1 pt-1.5">
-              <div class="flex flex-col gap-0.5">
+            </div>
+          </td>
+          <!-- Line 1 Waste · line 2 Waste % -->
+          <td class="px-[6px] py-[8px]">
+            <div class="flex flex-col gap-[8px]">
+              <div class="legacy-h30 w-full">
+                <BaseSelect
+                  :model-value="row.waste_id"
+                  placeholder="Waste"
+                  aria-label="Waste"
+                  title="Waste: fills Waste %"
+                  :options="wasteOptions"
+                  @update:model-value="(v) => onWasteSelect(row, v as number | null)"
+                />
+              </div>
+              <div class="legacy-h30 w-full">
+                <BaseInput
+                  :model-value="row.waste_total === null ? '' : String(row.waste_total)"
+                  type="number"
+                  step="0.001"
+                  class="no-spin text-right font-figure tabular-nums"
+                  placeholder="Waste %"
+                  aria-label="Waste %"
+                  title="Waste %"
+                  @update:model-value="(v) => (row.waste_total = v === '' ? null : Number(v))"
+                />
+              </div>
+            </div>
+          </td>
+          <!-- WValue and Purity: worked out, shown in boxes the same height. -->
+          <td class="px-[6px] py-[8px]">
+            <output class="legacy-box w-full" aria-label="Waste g">{{ formatNumber(wasteValueFor(row)) }}</output>
+          </td>
+          <td class="px-[6px] py-[8px]">
+            <output class="legacy-box w-full text-gold-700" aria-label="Purity g">{{ formatNumber(purityFor(row)) }}</output>
+          </td>
+          <!-- − on line 1, + on line 2. -->
+          <td class="py-[8px]">
+            <div class="flex flex-col items-center gap-[8px]">
+              <div class="flex h-[30px] items-center">
                 <button
                   type="button"
-                  class="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-ink-900"
-                  aria-label="Add another row"
-                  title="Add another row"
-                  @click="addRow"
-                >
-                  <Plus class="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  class="rounded p-1 text-slate-400 hover:bg-outflow-50 hover:text-outflow-700"
+                  class="flex h-[22px] w-[21px] items-center justify-center rounded-[3px] bg-outflow-600 text-white hover:bg-outflow-700"
                   aria-label="Remove row"
                   title="Remove row"
                   @click="removeRow(index)"
                 >
-                  <Minus class="h-3.5 w-3.5" />
+                  <Minus class="h-3 w-3" />
                 </button>
               </div>
-            </td>
-          </tr>
-          <tr>
-            <td colspan="6" class="px-1 pb-1.5">
-              <div class="grid grid-cols-[12.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-1">
-                <BaseInput v-model="row.added_at" type="datetime-local" size="sm" aria-label="Date-time" title="Date-time" />
-                <BaseInput v-model="row.remarks" size="sm" placeholder="Remarks…" aria-label="Remarks" />
-                <BaseInput v-model="row.item_remarks" size="sm" placeholder="Item remarks…" aria-label="Item remarks" />
+              <div class="flex h-[30px] items-center">
+                <button
+                  type="button"
+                  class="flex h-[22px] w-[21px] items-center justify-center rounded-[3px] bg-inflow-600 text-white hover:bg-inflow-700"
+                  aria-label="Add another row"
+                  title="Add another row"
+                  @click="addRow"
+                >
+                  <Plus class="h-3 w-3" />
+                </button>
               </div>
-            </td>
-          </tr>
-          </template>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="flex items-center gap-5 border-t border-slate-200 bg-slate-50/60 px-3 py-1 text-xs">
-      <span class="text-slate-500">
-        Grams <span class="ml-1 font-figure text-[13px] font-semibold text-slate-900 tabular-nums">{{ formatNumber(totals.grams) }}</span>
-      </span>
-      <span class="text-slate-500">
-        Purity <span class="ml-1 font-figure text-[13px] font-semibold text-gold-700 tabular-nums">{{ formatNumber(totals.purity) }}</span>
-      </span>
-      <span class="text-slate-500">
-        Wastage <span class="ml-1 font-figure text-[13px] font-semibold text-slate-700 tabular-nums">{{ formatNumber(totals.wastage) }}</span>
-      </span>
-      <span v-if="isSaving" class="ml-auto text-slate-400 italic">Submitting…</span>
-    </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
 
     <MetalPickerModal
       v-if="metalPickerRowIndex !== null && headId !== null"
@@ -401,5 +549,15 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
       @close="metalPickerRowIndex = null"
       @confirm="handleMetalConfirm"
     />
-  </BaseCard>
+
+    <FitemEntryModal
+      v-if="fitemRowIndex !== null && headId !== null"
+      :items="items"
+      :item-id="rows[fitemRowIndex]!.item_id!"
+      :head-id="headId"
+      :user-id="givenTo"
+      @close="handleFitemClose"
+      @saved="handleFitemSaved"
+    />
+  </div>
 </template>

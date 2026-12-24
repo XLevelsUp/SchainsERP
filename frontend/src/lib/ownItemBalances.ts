@@ -58,7 +58,13 @@ export function useItemBalances(userId: () => number | null | undefined) {
     return itemGramsHint(gramsByItem.value, itemId)
   }
 
-  return { load, loadError, balanceHint }
+  // The grams held of an item, for "Stock Not Available" (2026-12-24):
+  // 0 for an item without a row, null until the balances have loaded.
+  function gramsOf(itemId: number): number | null {
+    return gramsByItem.value ? (gramsByItem.value.get(itemId) ?? 0) : null
+  }
+
+  return { load, loadError, balanceHint, gramsOf }
 }
 
 export function useOwnItemBalances() {

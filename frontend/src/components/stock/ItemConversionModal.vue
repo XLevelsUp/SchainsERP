@@ -10,15 +10,11 @@ import { stockApi } from '@/lib/stockApi'
 import { ApiError } from '@/lib/api'
 import { isMetalItem } from '@/lib/metalItem'
 import { useOwnItemBalances } from '@/lib/ownItemBalances'
+import { conversionFigures, exceedsAvailable, gramsByItem, stockNotAvailableMessage } from '@/lib/stockFormulas'
 import { nowDateTimeInputValue, toBackendDateTime } from '@/lib/date'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
-import type {
-  Item,
-  ItemConversionAlloyInput,
-  ItemConversionItemInput,
-  MetalPickerSelection,
-} from '@/types'
+import type { Item, ItemConversionItemInput, MetalPickerSelection } from '@/types'
 
 /*
 |--------------------------------------------------------------------------
@@ -44,15 +40,15 @@ import type {
 | /available-metals, everything else uses the generic endpoint. Still
 | optional: a row with no lot submits exactly as it did before.
 |
-| Alloys are NOT copied when a multi-lot selection splits one row into
-| several. Each alloy line carries its own grams, so duplicating them
-| across rows would multiply the alloy quantity silently — the extra rows
-| start with no alloys and a toast says so.
-|
-| Alloys: the grid version only exposed one alloy per row for space, but
-| ItemConversionRequest accepts an array — this modal has room, so it
-| exposes full add/remove alloy rows per item (matches the original
-| modal this replaces).
+| The legacy Item Conversion (agreed 2026-12-24):
+|  - Total = grams × touch ÷ target touch and Alloy = Total − grams, shown
+|    per row with a Total row under them. No alloy items are typed any
+|    more: the server keeps the computed alloy on the conversion
+|    (gold_conversions.alloy_grams).
+|  - Added rows start at touch 92, as there.
+|  - "Stock Not Available": no more grams than you hold of the source item,
+|    added up over the rows; items that open the lot picker (Metal) aren't
+|    checked, as on the legacy screen. The server checks the same.
 |--------------------------------------------------------------------------
 */
 
@@ -64,13 +60,8 @@ const auth = useAuthStore()
 // Whose stock converts: always the logged-in user's.
 const userId = computed(() => auth.user?.user_id ?? null)
 
-const itemOptions = computed(() => props.items.map((i) => ({ value: i.item_id, label: i.item_name })))
-
 // Source and target show your available grams beside each item, like the
-// legacy Item Change dropdowns — display only; nothing here limits the
-// grams. Alloys keep the plain list: createItemConversion only records
-// them in gold_conversion_alloys and never draws them from your items, so
-// a balance there would suggest a deduction that doesn't happen.
+// legacy dropdowns; the source grams are checked against them.
 const balances = useOwnItemBalances()
 const stockItemOptions = computed(() =>
   props.items.map((i) => ({ value: i.item_id, label: i.item_name, hint: balances.balanceHint(i.item_id) })),
@@ -80,9 +71,6 @@ async function reloadStockItemOptions() {
   await Promise.all([props.reloadItems?.(), balances.load()])
 }
 
-function makeEmptyAlloy(): ItemConversionAlloyInput {
-  return { alloy_item_id: null, alloy_percentage: null, alloy_grams: null }
-}
 function makeEmptyRow(): ItemConversionItemInput {
   return {
     stock_in_id: null,
@@ -93,7 +81,6 @@ function makeEmptyRow(): ItemConversionItemInput {
     target_touch: 100,
     remarks: '',
     item_remarks: '',
-    alloys: [],
     added_at: nowDateTimeInputValue(),
   }
 }
@@ -102,8 +89,9 @@ const rows = ref<ItemConversionItemInput[]>([makeEmptyRow()])
 const isSaving = ref(false)
 const fieldErrors = ref<Record<string, string>>({})
 
+// Added rows start at touch 92 (the legacy screen).
 function addRow() {
-  rows.value.push(makeEmptyRow())
+  rows.value.push({ ...makeEmptyRow(), source_touch: 92 })
 }
 function removeRow(index: number) {
   rows.value.splice(index, 1)
@@ -145,8 +133,8 @@ function handleLotConfirm(selection: MetalPickerSelection[]) {
   const source = rows.value[index]
   if (!source || selection.length === 0) return
 
-  // First lot lands on the row the operator opened the picker from, keeping
-  // its alloys. grams and touch come from the lot itself.
+  // First lot lands on the row the operator opened the picker from.
+  // grams and touch come from the lot itself.
   const [first, ...extra] = selection as [MetalPickerSelection, ...MetalPickerSelection[]]
   source.stock_in_id = first.id
   source.source_grams = first.taken
@@ -171,24 +159,42 @@ function handleLotConfirm(selection: MetalPickerSelection[]) {
     })),
   )
 
-  toast.show(
-    `Added ${extra.length} more row(s) for the other lots. Add their alloys before saving.`,
-    'info',
-  )
-}
-function addAlloyRow(row: ItemConversionItemInput) {
-  row.alloys.push(makeEmptyAlloy())
-}
-function removeAlloyRow(row: ItemConversionItemInput, alloyIndex: number) {
-  row.alloys.splice(alloyIndex, 1)
+  toast.show(`Added ${extra.length} more row(s) for the other lots.`, 'info')
 }
 
-// Mirrors StockOutService::createItemConversion()'s fallback formula —
-// display preview only; the server derives the final converted grams.
-function convertedGramsFor(row: ItemConversionItemInput): number {
-  const targetTouch = row.target_touch ?? 0
-  if (targetTouch === 0) return 0
-  return ((row.source_grams ?? 0) * (row.source_touch ?? 0)) / targetTouch
+// Total and Alloy (previews; the server works them out again).
+function figuresFor(row: ItemConversionItemInput) {
+  return conversionFigures(row.source_grams, row.source_touch, row.target_touch)
+}
+const totals = computed(() => {
+  let grams = 0
+  let total = 0
+  let alloy = 0
+  for (const row of rows.value) {
+    grams += row.source_grams ?? 0
+    const f = figuresFor(row)
+    total += f?.total ?? 0
+    alloy += f?.alloy ?? 0
+  }
+  return { grams, total, alloy }
+})
+
+// "Stock Not Available" (legacy), except for lot-picker items (Metal).
+function availabilityError(itemId: number | null): string | null {
+  if (itemId === null) return null
+  const item = props.items.find((i) => i.item_id === itemId)
+  if (isMetalItem(item)) return null
+  const available = balances.gramsOf(itemId)
+  const asked = gramsByItem(rows.value, (r) => r.source_item_id, (r) => r.source_grams).get(itemId) ?? 0
+  return exceedsAvailable(available, asked) ? stockNotAvailableMessage(item?.item_name ?? 'This item', available ?? 0) : null
+}
+function checkAvailable(row: ItemConversionItemInput) {
+  if (row.source_grams === null) return
+  const message = availabilityError(row.source_item_id)
+  if (message) {
+    toast.show(message, 'error')
+    row.source_grams = null
+  }
 }
 
 function validate(): boolean {
@@ -218,20 +224,8 @@ function validate(): boolean {
     if (row.target_touch === null || row.target_touch <= 0 || row.target_touch > 100) {
       fieldErrors.value[`${index}.target_touch`] = `Row ${index + 1}: target touch must be above 0 and at most 100.`
     }
-    row.alloys.forEach((alloy, alloyIndex) => {
-      if (alloy.alloy_item_id === null) {
-        fieldErrors.value[`${index}.alloys.${alloyIndex}.alloy_item_id`] =
-          `Row ${index + 1}, alloy ${alloyIndex + 1}: select an item.`
-      }
-      if (alloy.alloy_percentage === null || alloy.alloy_percentage < 0 || alloy.alloy_percentage > 100) {
-        fieldErrors.value[`${index}.alloys.${alloyIndex}.alloy_percentage`] =
-          `Row ${index + 1}, alloy ${alloyIndex + 1}: percentage must be between 0 and 100.`
-      }
-      if (alloy.alloy_grams === null || alloy.alloy_grams < 0) {
-        fieldErrors.value[`${index}.alloys.${alloyIndex}.alloy_grams`] =
-          `Row ${index + 1}, alloy ${alloyIndex + 1}: grams must be 0 or more.`
-      }
-    })
+    const unavailable = availabilityError(row.source_item_id)
+    if (unavailable && !fieldErrors.value[`${index}.source_grams`]) fieldErrors.value[`${index}.source_grams`] = unavailable
   })
 
   const firstError = Object.values(fieldErrors.value)[0]
@@ -256,7 +250,6 @@ async function handleSubmit() {
         items: rows.value.map((row) => ({
           ...row,
           added_at: toBackendDateTime(row.added_at),
-          alloys: row.alloys.filter((a) => a.alloy_item_id !== null),
         })),
       },
       userId.value,
@@ -358,7 +351,7 @@ async function handleSubmit() {
               step="0.001"
               size="sm"
               :error="fieldErrors[`${index}.source_grams`]"
-              @update:model-value="(v) => (row.source_grams = v === '' ? null : Number(v))"
+              @update:model-value="(v) => { row.source_grams = v === '' ? null : Number(v); checkAvailable(row) }"
             />
             <BaseInput
               :id="`source_touch_${index}`"
@@ -408,66 +401,29 @@ async function handleSubmit() {
             />
           </div>
 
-          <div class="mt-3 rounded-md border border-slate-100 bg-slate-50 p-2">
-            <div class="mb-2 flex items-center justify-between">
-              <span class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Alloys</span>
-              <BaseButton variant="secondary" type="button" :icon="Plus" @click="addAlloyRow(row)">
-                Add alloy
-              </BaseButton>
-            </div>
-
-            <div
-              v-for="(alloy, alloyIndex) in row.alloys"
-              :key="alloyIndex"
-              class="mb-2 grid items-end gap-2 sm:grid-cols-[1.3fr_1fr_1fr_auto]"
-            >
-              <BaseSelect
-                :id="`alloy_item_${index}_${alloyIndex}`"
-                :model-value="alloy.alloy_item_id"
-                label="Alloy item"
-                size="sm"
-                placeholder="Select item…"
-                :options="itemOptions"
-                :reload="reloadItems"
-                :error="fieldErrors[`${index}.alloys.${alloyIndex}.alloy_item_id`]"
-                @update:model-value="(v) => (alloy.alloy_item_id = v as number | null)"
-              />
-              <BaseInput
-                :id="`alloy_percentage_${index}_${alloyIndex}`"
-                :model-value="alloy.alloy_percentage === null ? '' : String(alloy.alloy_percentage)"
-                label="Percentage"
-                type="number"
-                step="0.001"
-                size="sm"
-                :error="fieldErrors[`${index}.alloys.${alloyIndex}.alloy_percentage`]"
-                @update:model-value="(v) => (alloy.alloy_percentage = v === '' ? null : Number(v))"
-              />
-              <BaseInput
-                :id="`alloy_grams_${index}_${alloyIndex}`"
-                :model-value="alloy.alloy_grams === null ? '' : String(alloy.alloy_grams)"
-                label="Grams"
-                type="number"
-                step="0.001"
-                size="sm"
-                :error="fieldErrors[`${index}.alloys.${alloyIndex}.alloy_grams`]"
-                @update:model-value="(v) => (alloy.alloy_grams = v === '' ? null : Number(v))"
-              />
-              <button
-                type="button"
-                class="mb-1 justify-self-start rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
-                aria-label="Remove alloy"
-                @click="removeAlloyRow(row, alloyIndex)"
-              >
-                <Trash class="h-4 w-4" />
-              </button>
-            </div>
-            <p v-if="row.alloys.length === 0" class="text-xs text-slate-400">No alloys added.</p>
+          <!-- The legacy Total and Alloy columns: Total − Grams = Alloy. -->
+          <div class="mt-2 flex items-center gap-5 text-xs text-slate-500">
+            <span>
+              Total
+              <span class="ml-1 font-figure text-[13px] font-semibold text-gold-700 tabular-nums">{{
+                figuresFor(row)?.total.toFixed(3) ?? '—'
+              }}</span>
+            </span>
+            <span>
+              Alloy
+              <span class="ml-1 font-figure text-[13px] font-semibold text-slate-900 tabular-nums">{{
+                figuresFor(row)?.alloy.toFixed(3) ?? '—'
+              }}</span>
+            </span>
           </div>
+        </div>
 
-          <p class="mt-2 text-xs text-slate-500">
-            Converted grams: <span class="font-medium text-slate-700">{{ convertedGramsFor(row).toFixed(4) }}</span>
-            <span class="italic"> (server calculates the final values; this is a preview)</span>
-          </p>
+        <!-- The legacy Total row. -->
+        <div class="flex items-center justify-end gap-5 rounded-md bg-slate-50 px-3 py-1.5 text-xs text-slate-500">
+          <span>Total</span>
+          <span>Grams <span class="ml-1 font-figure text-[13px] font-semibold text-slate-900 tabular-nums">{{ totals.grams.toFixed(3) }}</span></span>
+          <span>Total <span class="ml-1 font-figure text-[13px] font-semibold text-gold-700 tabular-nums">{{ totals.total.toFixed(3) }}</span></span>
+          <span>Alloy <span class="ml-1 font-figure text-[13px] font-semibold text-slate-900 tabular-nums">{{ totals.alloy.toFixed(3) }}</span></span>
         </div>
       </section>
 

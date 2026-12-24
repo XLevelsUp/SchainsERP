@@ -53,6 +53,7 @@ export function itemsCsv(items: Item[], keys?: string[] | null): string {
       { col: 'item_name', header: 'Item Name', value: (i) => i.item_name },
       { col: 'item_touch', header: 'Item Touch', value: (i) => String(i.item_touch ?? 0) },
       { col: 'is_need_fitem_shown', header: 'Is Need Fitem Shown', value: (i) => (i.is_need_fitem_shown ? 'Yes' : 'No') },
+      { col: 'opens_lot_picker', header: 'Opens Lot Picker', value: (i) => (i.opens_lot_picker ? 'Yes' : 'No') },
       { col: 'is_active', header: 'Is Active', value: (i) => (i.is_active ? 'Yes' : 'No') },
     ],
     keys,

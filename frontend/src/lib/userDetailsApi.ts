@@ -219,6 +219,11 @@ export function createUserDetailsApi(api: ApiClient) {
     get: (id: number) =>
       api.get<ApiResponse<UserDetailEnvelope>>(`${RESOURCE}/${id}`).then((r) => r.data),
 
+    // Add User on the Stocks page (2026-12-24, app): role, name, phone and
+    // Head lists; the server applies the role's defaults.
+    quickAdd: (body: { role_id: number; name: string; phone_no: string; head_ids: number[] }) =>
+      api.post<ApiResponse<UserDetailEnvelope>>(`${RESOURCE}/quick-add`, body).then((r) => r.data),
+
     create: (form: UserDetailFormValues) => {
       const payload = toPayload(form)
       const files = filesOf(form)

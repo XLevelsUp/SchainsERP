@@ -15,7 +15,8 @@ use Tests\TestCase;
 /**
  * The company group's Customers page (2026-12-02): the Roles History sheet
  * for the CUSTOMER role only, plus Order Wgt / Pcs. (the user's stored
- * order totals). Heads only in the app; every admin in the console; an
+ * order totals), active or not; in the app only the head's mapped customers
+ * (2026-12-23). Heads only in the app; every admin in the console; an
  * admin's special password on every load.
  */
 class CustomersReportTest extends TestCase
@@ -43,12 +44,25 @@ class CustomersReportTest extends TestCase
         // The legacy screen's customers (PURITY: no grams).
         $this->makeUser('cu_retailer', $customerRole->id, 'PURITY', 0, 6.722, ['order_grand_total' => 12.5, 'order_grand_no_of_pcs' => 3]);
         $this->makeUser('cu_manoj', $customerRole->id, 'PURITY', 0, 1.007);
-        $this->makeUser('cu_karthik', $customerRole->id, 'PURITY', 0, 0);
+        // A switched-off customer is still listed.
+        $this->makeUser('cu_karthik', $customerRole->id, 'PURITY', 0, 0, ['is_active' => false]);
         $this->makeUser('cu_sakthi', $customerRole->id, 'PURITY', 0, -434.6, ['order_grand_total' => 2.25, 'order_grand_no_of_pcs' => 1]);
         $this->makeUser('cu_gopi', $customerRole->id, 'PURITY', 0, -0.006);
         // Left out: other roles and deleted customers.
         $this->makeUser('cu_buyer', $purchaseRole->id, 'PURITY', 0, -300);
         $this->makeUser('cu_gone', $customerRole->id, 'PURITY', 0, 999, ['is_delete' => true]);
+
+        // The app lists only the head's mapped customers (2026-12-23).
+        foreach (UserDetail::where('role_id', $customerRole->id)->pluck('user_id') as $id) {
+            $this->mapTo($this->head, $id);
+        }
+        // Left out of the app: a customer mapped to nobody.
+        $this->makeUser('cu_unmapped', $customerRole->id, 'PURITY', 0, 55);
+    }
+
+    private function mapTo(UserDetail $head, int $userId): void
+    {
+        DB::table('head_employee_mappings')->insert(['head_id' => $head->user_id, 'employee_id' => $userId]);
     }
 
     private function makeUser(string $userName, int $roleId, string $category, float $grams, float $purity, array $extra = []): UserDetail
@@ -133,13 +147,27 @@ class CustomersReportTest extends TestCase
         $this->getJson('/api/v1/stock/reports/customers', $this->withSpecialPassword())->assertForbidden();
     }
 
-    public function test_the_console_sees_the_same_with_its_own_special_password(): void
+    public function test_another_head_sees_only_its_own_customers(): void
+    {
+        $otherHead = $this->makeUser('cu_head2', $this->head->role_id, 'BOTH', 0, 0);
+        $this->mapTo($otherHead, UserDetail::where('user_name', 'cu_unmapped')->value('user_id'));
+        $this->signInAs($otherHead);
+
+        $data = $this->getJson('/api/v1/stock/reports/customers', $this->withSpecialPassword())->assertOk()->json('data');
+
+        $this->assertSame(['CU_UNMAPPED'], array_column($data['out']['rows'], 'name'));
+        $this->assertSame([], $data['in']['rows']);
+        $this->assertSame('55.0000', $data['total']['purity']);
+    }
+
+    public function test_the_console_sees_every_customer_with_its_own_special_password(): void
     {
         $this->signInToAdminConsoleAs($this->admin);
 
         $this->getJson('/api/v1/admin/reports/customers')->assertStatus(422)->assertJsonValidationErrors('special_password');
         $data = $this->getJson('/api/v1/admin/reports/customers', $this->withSpecialPassword())->assertOk()->json('data');
-        $this->assertSame(3, $data['out']['count']);
+        // Mapped or not.
+        $this->assertSame(['CU_UNMAPPED', 'CU_RETAILER', 'CU_MANOJ', 'CU_KARTHIK'], array_column($data['out']['rows'], 'name'));
         $this->assertSame(2, $data['in']['count']);
     }
 

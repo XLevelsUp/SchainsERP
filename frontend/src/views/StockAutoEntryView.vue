@@ -49,7 +49,7 @@ import type {
 | Row type switches the maths the server does, and the previews below mirror
 | it exactly:
 |   NORMAL/FITEM  waste = grams x waste% / 100
-|                 purity = grams x touch / 100 + waste
+|                 purity = (grams + waste) x touch / 100 (legacy, 2026-12-24)
 |   GMS           net = grams - (stone + thread)
 |                 waste = net x waste% / 100
 |                 purity = (net + waste) x touch / 100
@@ -244,7 +244,7 @@ function purityFor(row: AutoEntryItemInput, side: 'from' | 'to'): number {
   if (row.type === 'GMS') {
     return ((netGramsFor(row, side) + waste) * touch) / 100
   }
-  return ((row.grams ?? 0) * touch) / 100 + waste
+  return (((row.grams ?? 0) + waste) * touch) / 100
 }
 
 function formatNumber(value: number): string {

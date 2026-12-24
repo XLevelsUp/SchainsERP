@@ -75,6 +75,11 @@ Route::prefix('v1')->group(function () {
         Route::post('user-details', [UserDetailController::class, 'store'])
             ->middleware(['act.as.head', 'quick.add.customer'])
             ->name('user-details.store');
+        // Add User on the Stocks page (2026-12-24): role, name, phone and
+        // Head lists only; the admin fills in the rest.
+        Route::post('user-details/quick-add', [\App\Http\Controllers\Api\QuickAddUserController::class, 'store'])
+            ->middleware('act.as.head')
+            ->name('user-details.quick-add');
         // Every delete in the app asks for the user's login password again
         // (login.password, 2026-12-08). Column resets aren't deletes of data.
         Route::middleware('head.only')->group(function () use ($adminResources) {
@@ -105,6 +110,10 @@ Route::prefix('v1')->group(function () {
         Route::post('fitems', [\App\Http\Controllers\Api\FitemController::class, 'store'])->middleware('act.as.head');
 
         Route::get('customer-touch-user-mappings', [CustomerTouchUserMappingController::class, 'index']);
+
+        // The Stocks page's NEW OUT dropdowns (2026-12-24): Waste and Description.
+        Route::get('wastage-types', [\App\Http\Controllers\Api\StockLookupController::class, 'wastageTypes']);
+        Route::get('item-descriptions', [\App\Http\Controllers\Api\StockLookupController::class, 'itemDescriptions']);
 
         // Customer comments are saved from the Stock screen while entering
         // values, so operators with "Can act as head" may save them too.

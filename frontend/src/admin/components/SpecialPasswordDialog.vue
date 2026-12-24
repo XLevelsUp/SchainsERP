@@ -16,7 +16,8 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 | 422 on special_password) to keep the dialog open, or closes it.
 |
 | While the special password is switched off (SPECIAL_PASSWORD_ENABLED=false,
-| lib/specialPasswordSwitch.ts) a `special` prompt confirms itself as it opens,
+| lib/specialPasswordSwitch.ts) a `special` prompt confirms itself as it opens
+| (or, after a browser reload, once the first API response says it is off),
 | with an empty password, and shows nothing; it appears only if the server
 | still refuses. A `login` prompt always shows.
 */
@@ -52,9 +53,16 @@ const localError = ref('')
 
 // Switched off: confirm at once instead of asking (see above).
 const skipped = computed(() => props.kind === 'special' && !specialPasswordRequired.value)
-onMounted(() => {
-  if (skipped.value) emit('confirm', '')
-})
+// At most once, and never on top of a password already sent. The switch may
+// arrive after the prompt opened (a page reloaded in the browser).
+let sent = false
+function confirmIfSkipped() {
+  if (!skipped.value || sent || props.submitting) return
+  sent = true
+  emit('confirm', '')
+}
+onMounted(confirmIfSkipped)
+watch(skipped, confirmIfSkipped)
 
 // A new error from the parent means the password was rejected: clear the
 // field for the next try.
@@ -72,6 +80,7 @@ function submit() {
     localError.value = props.emptyMessage
     return
   }
+  sent = true
   emit('confirm', password.value)
 }
 

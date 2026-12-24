@@ -15,18 +15,18 @@ export interface CustomerFitemRow {
   wastage: string
 }
 
-export interface CustomerFitemSection {
+export interface CustomerFitemSection extends CustomerFitemFigures {
   rows: CustomerFitemRow[]
   count: number
-  grams: string
-  purity: string
-  wastage: string
 }
 
 export interface CustomerFitemFigures {
+  /** The rows' grams added up. */
   grams: string
   purity: string
   wastage: string
+  /** What the OUT / TOTAL / IN boxes show as Grams, as the legacy screen (2026-12-23). */
+  grams_with_wastage: string
 }
 
 /** An entry behind the figures (the Details view, a person's ⓘ). */
@@ -64,7 +64,7 @@ export interface CustomerFitemItem {
 }
 
 export interface CustomerFitemResult {
-  item_id: number | null
+  item_ids: number[]
   user_ids: number[]
   /** null = from the first entry. */
   from_date: string | null
@@ -79,7 +79,7 @@ export interface CustomerFitemResult {
 }
 
 export interface CustomerFitemQuery {
-  item_id?: number
+  item_ids?: number[]
   user_ids?: number[]
   from_date?: string
   to_date?: string

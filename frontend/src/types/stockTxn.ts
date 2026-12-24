@@ -10,8 +10,9 @@ export interface ItemChangeItemInput {
   from_item_id: number | null
   to_item_id: number | null
   grams: number | null
+  // One touch (legacy, 2026-12-24): sent as req_touch too, which the server
+  // takes from from_touch anyway.
   from_touch: number | null
-  req_touch: number | null
   remarks: string
   item_remarks: string
   // Per-item, not form-level — see StockOutItemInput's comment.
@@ -41,11 +42,6 @@ export interface ItemChangeResultRow {
 // Converts source item/grams/touch into a target item/touch, with an
 // optional alloy breakdown per row. stock_in_id is optional here (unlike
 // Item Change) and, like it, has no lot-listing endpoint yet.
-export interface ItemConversionAlloyInput {
-  alloy_item_id: number | null
-  alloy_percentage: number | null
-  alloy_grams: number | null
-}
 
 export interface ItemConversionItemInput {
   stock_in_id: number | null
@@ -56,7 +52,8 @@ export interface ItemConversionItemInput {
   target_touch: number | null
   remarks: string
   item_remarks: string
-  alloys: ItemConversionAlloyInput[]
+  // No alloy items since 2026-12-24: the legacy Alloy column is worked out
+  // (total − grams) and the server keeps it on the conversion.
   // Per-item, not form-level — see StockOutItemInput's comment.
   added_at: string
 }
@@ -89,10 +86,13 @@ export interface NumericWastageOutItemInput {
   no_of_pcs: number | null
   amount_pcs: number | null
   waste_total: number | null
-  remarks: string
-  item_remarks: string
+  /** The Waste dropdown's pick (wastage_details), 2026-12-24. */
+  waste_id?: number | null
+  // Optional since the legacy GMS / Numeric Wastage dialogs (2026-12-24) have none.
+  remarks?: string
+  item_remarks?: string
   // Per-item, not form-level — see StockOutItemInput's comment.
-  added_at: string
+  added_at?: string
 }
 
 export interface NumericWastageOutFormValues {

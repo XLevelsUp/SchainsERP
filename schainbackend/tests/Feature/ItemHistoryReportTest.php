@@ -124,17 +124,18 @@ class ItemHistoryReportTest extends TestCase
 
         $this->assertSame(2, $data['total_count']);
         $this->assertEqualsCanonicalizing([$this->headA->user_id, $this->employee->user_id], array_column($data['records'], 'user_id'));
-        // Totals over the search: 15 g; From purity 15 × 90 % = 13.5; To purity 15 × 99.9 % = 14.985.
+        // Totals over the search: 15 g; From purity 15 × 90 % = 13.5; To purity the same
+        // (one touch since 2026-12-24: the sent req_touch 99.9 is ignored).
         $this->assertEquals(15, $data['totals']['grams']);
         $this->assertEquals(13.5, $data['totals']['from_purity']);
-        $this->assertEquals(14.985, $data['totals']['purity']);
+        $this->assertEquals(13.5, $data['totals']['purity']);
 
         $own = collect($data['records'])->firstWhere('user_id', $this->headA->user_id);
         $this->assertSame('IH_HEAD_A', $own['user_name']);
         $this->assertSame('Metal', $own['from_item_name']);
         $this->assertSame('Chain', $own['to_item_name']);
         $this->assertEquals(9, $own['from_purity']);
-        $this->assertEquals(9.99, $own['purity']);
+        $this->assertEquals(9.0, $own['purity']);
         $this->assertSame('zz polish', $own['remarks']);
         $this->assertNotNull($own['out_stock_id']);
         $this->assertNotNull($own['in_stock_id']);
@@ -201,12 +202,13 @@ class ItemHistoryReportTest extends TestCase
         $metal = $data['groups'][1];
         $this->assertSame(2, $metal['count']);
         $this->assertEqualsCanonicalizing([$this->headA->user_id, $this->employee->user_id], array_column($metal['records'], 'user_id'));
-        // 15 g at 90 → at 75: 18 g; 13.5 pure either side; 1.2 g of alloy.
+        // 15 g at 90 → at 75: 18 g; 13.5 pure either side; alloy 18 − 15 = 3 g
+        // (the legacy Alloy column, 2026-12-24; the copper line is still listed).
         $this->assertEquals(15, $metal['totals']['source_grams']);
         $this->assertEquals(18, $metal['totals']['converted_grams']);
         $this->assertEquals(13.5, $metal['totals']['source_purity']);
         $this->assertEquals(13.5, $metal['totals']['converted_purity']);
-        $this->assertEquals(1.2, $metal['totals']['alloy_grams']);
+        $this->assertEquals(3, $metal['totals']['alloy_grams']);
 
         $withAlloy = collect($metal['records'])->firstWhere('user_id', $this->headA->user_id);
         $this->assertSame('zz batch 1', $withAlloy['remarks']);

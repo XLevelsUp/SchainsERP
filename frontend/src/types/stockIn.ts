@@ -6,6 +6,8 @@ export interface StockInItemInput {
   grams: number | null
   touch: number | null
   waste_total: number | null
+  // The legacy Waste dropdown (2026-12-24, as on NEW OUT): fills waste_total.
+  waste_id: number | null
   remarks: string
   item_remarks: string
   // Per-item, not form-level — matches the API doc's payload shape and
@@ -48,10 +50,11 @@ export interface GmsInItemInput {
   hall_mark: number | null
   mtouch: number | null
   mtouch_wastage: number | null
-  remarks: string
-  item_remarks: string
+  // Optional since the legacy GMS / Numeric Wastage dialogs (2026-12-24) have none.
+  remarks?: string
+  item_remarks?: string
   // Per-item, not form-level — see StockInItemInput's comment.
-  added_at: string
+  added_at?: string
 }
 
 export interface GmsInFormValues {
@@ -89,10 +92,11 @@ export interface GmsOutItemInput {
   hall_mark: number | null
   mtouch: number | null
   mtouch_wastage: number | null
-  remarks: string
-  item_remarks: string
+  // Optional since the legacy GMS / Numeric Wastage dialogs (2026-12-24) have none.
+  remarks?: string
+  item_remarks?: string
   // Per-item, not form-level — see StockInItemInput's comment.
-  added_at: string
+  added_at?: string
 }
 
 export interface GmsOutFormValues {
@@ -126,10 +130,13 @@ export interface NumericWastageInItemInput {
   no_of_pcs: number | null
   amount_pcs: number | null
   waste_total: number | null
-  remarks: string
-  item_remarks: string
+  /** The Waste dropdown's pick (wastage_details), 2026-12-24. */
+  waste_id?: number | null
+  // Optional since the legacy GMS / Numeric Wastage dialogs (2026-12-24) have none.
+  remarks?: string
+  item_remarks?: string
   // Per-item, not form-level — see StockInItemInput's comment.
-  added_at: string
+  added_at?: string
 }
 
 export interface NumericWastageInFormValues {

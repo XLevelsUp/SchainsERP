@@ -87,7 +87,11 @@ class StockWastageBalanceTest extends TestCase
         return $user;
     }
 
-    /** 50 g at 92 touch with 10% wastage: wastage 5 g, purity 46 + 5 = 51. */
+    /**
+     * 50 g at 92 touch with 10% wastage: wastage 5 g.
+     * Stock Out purity (legacy, 2026-12-24): (50 + 5) × 92 ÷ 100 = 50.6.
+     * Stock In purity (legacy too, 2026-12-24): the same 50.6.
+     */
     private function payload(UserDetail $from, UserDetail $to): array
     {
         return [
@@ -117,42 +121,43 @@ class StockWastageBalanceTest extends TestCase
     {
         $this->postJson('/api/v1/stock/out', $this->payload($this->head, $this->customer))->assertStatus(201);
 
-        $this->assertBalance($this->head, '950.0000', '869.0000');      // 50 g out, no wastage
-        $this->assertBalance($this->customer, '1055.0000', '971.0000'); // 50 g + 5 g wastage in
+        $this->assertBalance($this->head, '950.0000', '869.4000');      // 50 g out, no wastage
+        $this->assertBalance($this->customer, '1055.0000', '970.6000'); // 50 g + 5 g wastage in
     }
 
     public function test_stock_in_to_head_takes_wastage_from_the_customer_only(): void
     {
         $this->postJson('/api/v1/stock/in', $this->payload($this->customer, $this->head))->assertStatus(201);
 
-        $this->assertBalance($this->customer, '945.0000', '869.0000'); // 50 g + 5 g wastage out
-        $this->assertBalance($this->head, '1050.0000', '971.0000');    // 50 g in, no wastage
+        $this->assertBalance($this->customer, '945.0000', '869.4000'); // 50 g + 5 g wastage out
+        $this->assertBalance($this->head, '1050.0000', '970.6000');    // 50 g in, no wastage
     }
 
     public function test_both_parties_carry_wastage_when_neither_is_a_head(): void
     {
         $this->postJson('/api/v1/stock/out', $this->payload($this->employee, $this->customer))->assertStatus(201);
 
-        $this->assertBalance($this->employee, '945.0000', '869.0000');
-        $this->assertBalance($this->customer, '1055.0000', '971.0000');
+        $this->assertBalance($this->employee, '945.0000', '869.4000');
+        $this->assertBalance($this->customer, '1055.0000', '970.6000');
     }
 
     public function test_stock_in_between_non_heads_puts_wastage_on_both(): void
     {
         $this->postJson('/api/v1/stock/in', $this->payload($this->employee, $this->customer))->assertStatus(201);
 
-        $this->assertBalance($this->employee, '945.0000', '869.0000');
-        $this->assertBalance($this->customer, '1055.0000', '971.0000');
+        $this->assertBalance($this->employee, '945.0000', '869.4000');
+        $this->assertBalance($this->customer, '1055.0000', '970.6000');
     }
 
     public function test_neither_head_carries_wastage_between_two_heads(): void
     {
         $otherHead = $this->makeUser('zz_head_two', 3);
 
-        // Checked after each leg: a round trip nets out whatever the rule.
+        // Checked after each leg. Both legs use the legacy purity rule
+        // (50.6, 2026-12-24), so grams and purity net out.
         $this->postJson('/api/v1/stock/out', $this->payload($this->head, $otherHead))->assertStatus(201);
-        $this->assertBalance($this->head, '950.0000', '869.0000');
-        $this->assertBalance($otherHead, '1050.0000', '971.0000');
+        $this->assertBalance($this->head, '950.0000', '869.4000');
+        $this->assertBalance($otherHead, '1050.0000', '970.6000');
 
         $this->postJson('/api/v1/stock/in', $this->payload($otherHead, $this->head))->assertStatus(201);
         $this->assertBalance($otherHead, '1000.0000', '920.0000');
@@ -173,11 +178,11 @@ class StockWastageBalanceTest extends TestCase
         Passport::actingAs(AuthUser::findOrFail($headById2->user_id));
 
         $this->postJson('/api/v1/stock/out', $this->payload($headById2, $this->customer))->assertStatus(201);
-        $this->assertBalance($headById2, '950.0000', '869.0000');
-        $this->assertBalance($this->customer, '1055.0000', '971.0000');
+        $this->assertBalance($headById2, '950.0000', '869.4000');
+        $this->assertBalance($this->customer, '1055.0000', '970.6000');
 
         $this->postJson('/api/v1/stock/in', $this->payload($employeeById3, $headById2))->assertStatus(201);
-        $this->assertBalance($employeeById3, '945.0000', '869.0000');
+        $this->assertBalance($employeeById3, '945.0000', '869.4000');
         $this->assertBalance($headById2, '1000.0000', '920.0000');
     }
 }

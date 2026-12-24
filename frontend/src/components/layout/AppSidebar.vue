@@ -27,8 +27,12 @@ const props = withDefaults(
     isSigningOut?: boolean
     // A link above Sign out, e.g. into the admin console or back to the app.
     footerLink?: NavLink | null
+    // The legacy frame (2026-12-24, app only): a 230px menu with a 50px logo
+    // area, as the legacy screens, so page contents start where theirs do.
+    // The shell's top bar then carries the collapse toggle (toggleCollapsed).
+    legacyFrame?: boolean
   }>(),
-  { variant: 'app', badge: undefined, userName: null, isSigningOut: false, footerLink: null },
+  { variant: 'app', badge: undefined, userName: null, isSigningOut: false, footerLink: null, legacyFrame: false },
 )
 
 const emit = defineEmits<{ (e: 'sign-out'): void }>()
@@ -45,6 +49,12 @@ function toggleCollapsed() {
 function expandSidebar() {
   isCollapsed.value = false
 }
+
+defineExpose({ toggleCollapsed, isCollapsed })
+
+// Width on large screens: the legacy 230px (50px collapsed), else ours.
+const asideWidth = () =>
+  props.legacyFrame ? (isCollapsed.value ? 'lg:w-[50px]' : 'lg:w-[230px]') : isCollapsed.value ? 'lg:w-[68px]' : 'lg:w-64'
 
 // App: a champagne tile with the graphite "S". Console: the shield in
 // champagne on a lighter tile, next to the Admin badge.
@@ -85,9 +95,12 @@ const markClass = props.variant === 'admin' ? 'bg-white/10 text-gold-500' : 'bg-
 
   <aside
     class="fixed inset-y-0 left-0 z-40 flex h-dvh w-64 shrink-0 -translate-x-full flex-col bg-slate-900 transition-transform duration-200 print:hidden lg:static lg:translate-x-0"
-    :class="[isMobileOpen ? 'translate-x-0' : '', isCollapsed ? 'lg:w-[68px]' : 'lg:w-64']"
+    :class="[isMobileOpen ? 'translate-x-0' : '', asideWidth()]"
   >
-    <div class="flex h-16 shrink-0 items-center gap-2 border-b border-white/10 px-4">
+    <div
+      class="flex shrink-0 items-center gap-2 border-b border-white/10"
+      :class="legacyFrame ? 'h-16 px-4 lg:h-[50px] lg:px-3' : 'h-16 px-4'"
+    >
       <div
         class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sm font-bold"
         :class="markClass"
@@ -103,7 +116,7 @@ const markClass = props.variant === 'admin' ? 'bg-white/10 text-gold-500' : 'bg-
       >
     </div>
 
-    <nav class="flex-1 space-y-1 overflow-y-auto p-3">
+    <nav class="flex-1 space-y-1 overflow-y-auto" :class="legacyFrame ? 'p-3 lg:p-2' : 'p-3'">
       <template v-for="item in items" :key="item.label">
         <NavGroupItem
           v-if="item.type === 'group'"
@@ -152,6 +165,7 @@ const markClass = props.variant === 'admin' ? 'bg-white/10 text-gold-500' : 'bg-
         <span v-if="!isCollapsed">{{ isSigningOut ? 'Signing out…' : 'Sign out' }}</span>
       </button>
       <button
+        v-if="!legacyFrame"
         type="button"
         class="mt-1 hidden w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-400 hover:bg-white/5 hover:text-white lg:flex"
         :aria-label="isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"

@@ -28,6 +28,9 @@ class FitemController extends Controller
                 'message' => 'F-Items processed successfully.',
                 'data' => $result
             ], 201);
+        } catch (\InvalidArgumentException $e) {
+            // Our own rule ("Stock Not Available"), safe to show.
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             report($e);
             return response()->json([

@@ -4,6 +4,7 @@ import { specialPasswordHeaders } from './companyPassword'
 import { todayDateInputValue } from './date'
 import type {
   CustomerFitemEntry,
+  CustomerFitemFigures,
   CustomerFitemQuery,
   CustomerFitemResult,
   CustomerFitemRow,
@@ -17,7 +18,7 @@ import type {
 */
 
 export interface CustomerFitemFilterValues {
-  item_id: number | null
+  item_ids: number[]
   user_ids: number[]
   from_date: string
   to_date: string
@@ -31,22 +32,22 @@ export function monthStart(today: string = todayDateInputValue()): string {
 /** What the page opens with, as on the legacy screen: the month so far. */
 export function defaultCustomerFitemFilters(): CustomerFitemFilterValues {
   const today = todayDateInputValue()
-  return { item_id: null, user_ids: [], from_date: monthStart(today), to_date: today }
+  return { item_ids: [], user_ids: [], from_date: monthStart(today), to_date: today }
 }
 
 export function customerFitemQuery(filters: CustomerFitemFilterValues): CustomerFitemQuery {
   const query: CustomerFitemQuery = {}
-  if (filters.item_id !== null) query.item_id = filters.item_id
+  if (filters.item_ids.length) query.item_ids = [...filters.item_ids]
   if (filters.user_ids.length) query.user_ids = [...filters.user_ids]
   if (filters.from_date) query.from_date = filters.from_date
   if (filters.to_date) query.to_date = filters.to_date
   return query
 }
 
-/** The query string; user_ids go as user_ids[]=1&user_ids[]=2. */
+/** The query string; item_ids and user_ids go as user_ids[]=1&user_ids[]=2. */
 export function customerFitemQueryString(query: CustomerFitemQuery): string {
   const qs = new URLSearchParams()
-  if (query.item_id !== undefined) qs.set('item_id', String(query.item_id))
+  for (const id of query.item_ids ?? []) qs.append('item_ids[]', String(id))
   for (const id of query.user_ids ?? []) qs.append('user_ids[]', String(id))
   if (query.from_date) qs.set('from_date', query.from_date)
   if (query.to_date) qs.set('to_date', query.to_date)
@@ -114,7 +115,10 @@ function csv(lines: unknown[][]): string {
 
 const sideLabel = (side: CustomerFitemSide) => (side === 'out' ? 'Out' : 'In')
 
-/** The Out and In tables with a Side column, then OUT / TOTAL / IN; a customised table's columns (`keys`). */
+/**
+ * The Out and In tables with a Side column, then OUT / IN / TOTAL as the
+ * boxes show them (grams with wastage); a customised table's columns (`keys`).
+ */
 export function customerFitemCsv(result: CustomerFitemResult, keys?: string[] | null): string {
   const fields = arrangeFields(
     CUSTOMER_FITEM_COLUMNS.filter((c) => c.key !== 'actions').map((c) => ({ col: String(c.key), key: c.key, header: c.label })),
@@ -126,11 +130,11 @@ export function customerFitemCsv(result: CustomerFitemResult, keys?: string[] | 
       lines.push([sideLabel(side), ...fields.map((f) => (f.key === 'sno' ? index + 1 : row[f.key as keyof CustomerFitemRow]))])
     })
   }
-  const totalLine = (label: string, figures: { grams: string; purity: string; wastage: string }) => [
+  const totalLine = (label: string, figures: CustomerFitemFigures) => [
     label,
     ...fields.map((f, index) =>
       (CUSTOMER_FITEM_TOTALS as readonly string[]).includes(String(f.key))
-        ? figures[f.key as 'grams' | 'purity' | 'wastage']
+        ? figures[f.key === 'grams' ? 'grams_with_wastage' : (f.key as 'purity' | 'wastage')]
         : index === 0
           ? 'Total'
           : '',

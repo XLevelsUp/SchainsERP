@@ -8,10 +8,11 @@ import type { TableColumns } from '@/lib/useTableColumns'
 | arrows to reorder, Reset for the default. Saved to the signed-in account.
 | `label` tells two pickers on one page apart (Stock / Cash).
 */
-const props = withDefaults(defineProps<{ table: TableColumns; label?: string; align?: 'left' | 'right' }>(), {
-  label: 'Columns',
-  align: 'right',
-})
+// iconOnly (2026-12-24): a small icon button, for the legacy Stocks layout's title line.
+const props = withDefaults(
+  defineProps<{ table: TableColumns; label?: string; align?: 'left' | 'right'; iconOnly?: boolean }>(),
+  { label: 'Columns', align: 'right', iconOnly: false },
+)
 
 const isOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
@@ -57,6 +58,19 @@ onBeforeUnmount(() => listen(false))
 <template>
   <div ref="root" class="relative inline-block text-left normal-case print:hidden" data-testid="column-picker">
     <button
+      v-if="props.iconOnly"
+      type="button"
+      class="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-slate-500 hover:bg-slate-100 hover:text-ink-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+      aria-haspopup="true"
+      :aria-expanded="isOpen"
+      :aria-label="props.label"
+      :title="props.label"
+      @click="isOpen = !isOpen"
+    >
+      <Columns3 class="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+    <button
+      v-else
       type="button"
       class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
       aria-haspopup="true"

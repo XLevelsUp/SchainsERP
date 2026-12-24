@@ -25,7 +25,9 @@ class GmsInRequest extends FormRequest
             'items.*.wastage' => 'nullable|numeric|min:0',
             'items.*.hall_mark' => 'required|numeric|between:0,100',
             'items.*.mtouch' => 'nullable|numeric|min:0',
-            'items.*.mtouch_wastage' => 'nullable|numeric|min:0',
+            // Worked out as net × hallmark ÷ MTouch − net (the legacy dialog):
+            // negative when MTouch is above the hallmark (2026-12-24).
+            'items.*.mtouch_wastage' => 'nullable|numeric',
             'items.*.remarks' => 'nullable|string|max:5000',
             'items.*.item_remarks' => 'nullable|string|max:5000',
             'items.*.added_at' => 'nullable|date',

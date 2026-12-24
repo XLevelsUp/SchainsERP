@@ -296,18 +296,19 @@ const tableColumns = useTableColumns('view-notes', [
       correct for free (no click.stop juggling to keep one from firing the
       other).
     -->
+    <!-- The legacy bar (2026-12-24): 45px tall, "View Notes" 16px with a small + beside it. -->
     <div
-      class="flex items-center justify-between px-3 py-1.5"
+      class="flex h-[45px] items-center px-[10px]"
       :class="isExpanded ? 'border-b border-slate-200' : ''"
     >
       <button
         type="button"
-        class="flex min-w-0 flex-1 items-center gap-2 rounded text-left focus-visible:outline-2 focus-visible:outline-gold-500"
+        class="flex min-w-0 items-center gap-2 rounded text-left focus-visible:outline-2 focus-visible:outline-gold-500"
         :aria-expanded="isExpanded"
         aria-label="Toggle View Notes"
         @click="isExpanded = !isExpanded"
       >
-        <h2 class="text-sm font-semibold text-slate-900">View Notes</h2>
+        <h2 class="text-[16px] font-medium text-slate-900">View Notes</h2>
         <span
           v-if="hasLoaded && reminders.length > 0"
           class="inline-flex min-w-5 items-center justify-center rounded-full bg-slate-100 px-1.5 py-0.5 font-figure text-xs font-medium text-slate-600 tabular-nums"
@@ -321,11 +322,12 @@ const tableColumns = useTableColumns('view-notes', [
       </button>
       <button
         type="button"
-        class="ml-2 flex shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-gold-500"
+        class="ml-[8px] flex h-[22px] w-[21px] shrink-0 items-center justify-center rounded-[3px] bg-outflow-600 text-white hover:bg-outflow-700 focus-visible:outline-2 focus-visible:outline-gold-500"
         aria-label="New note"
+        title="New note"
         @click="openCreate"
       >
-        <Plus class="h-3.5 w-3.5" /> New note
+        <Plus class="h-3 w-3" />
       </button>
     </div>
 

@@ -123,13 +123,17 @@ class WastageReportService
      * as this report's 'fitem' kind, so its OUT / IN totals agree with it;
      * each row keeps the party ids (_given_by / _given_to). Newest first.
      *
+     * @param int[] $pickedIds FITEM items; empty = all of them
      * @return \Illuminate\Support\Collection<int, array>
      */
-    public function fitemEntries(?int $itemId, string $fromDate, string $toDate)
+    public function fitemEntries(array $pickedIds, string $fromDate, string $toDate)
     {
         $from = Carbon::parse($fromDate)->startOfDay();
         $to = Carbon::parse($toDate)->startOfDay()->addDay();
-        $itemIds = $this->itemIds('fitem', $itemId);
+        $itemIds = $this->itemIds('fitem', null);
+        if ($pickedIds !== []) {
+            $itemIds = array_values(array_intersect(array_map('intval', $itemIds), array_map('intval', $pickedIds)));
+        }
 
         return $itemIds === [] ? collect() : $this->rows('fitem', $itemIds, $from, $to, false);
     }

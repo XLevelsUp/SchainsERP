@@ -7,9 +7,21 @@ import { adminCredentials, shot, signInToAdminConsole } from './support'
 test.describe('admin console', () => {
   test.skip(!adminCredentials.user, 'Set E2E_ADMIN_USER / E2E_ADMIN_PASSWORD in .env.e2e')
 
+  // Read-only: the prompt is cancelled, and the DELETE itself is blocked
+  // (2026-12-24): with SPECIAL_PASSWORD_ENABLED=false the prompt confirms
+  // itself, so the click alone would delete the item. Skips in that case.
   test('deleting an item asks for the special password', async ({ page }, testInfo) => {
+    await page.route('**/api/v1/admin/items/**', (route) =>
+      route.request().method() === 'DELETE' ? route.abort() : route.continue(),
+    )
     await signInToAdminConsole(page)
+    const itemsLoaded = page.waitForResponse((r) => r.url().includes('/api/v1/admin/items'), { timeout: 30_000 }).catch(() => null)
     await page.goto('/admin/items')
+    const loaded = await itemsLoaded
+    test.skip(
+      loaded?.headers()['x-special-password-required'] === '0',
+      'The special password is switched off (SPECIAL_PASSWORD_ENABLED=false): no prompt to check',
+    )
     await page.getByRole('button', { name: /^Delete / }).first().click()
     await expect(page.locator('#special_password_confirm')).toBeVisible()
     await shot(page, testInfo, 'admin-item-delete-password')

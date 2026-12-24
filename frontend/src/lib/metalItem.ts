@@ -8,6 +8,10 @@ import type { Item } from '@/types'
 // rejects any other item with a 400), so the screens read the same list.
 // Seeded since 2026-11-12 with the item named "Metal".
 //
+// Every item from the API carries `opens_lot_picker` (2026-12-23, set on the
+// console's Items page), and that wins. The setting below is the fallback
+// for an item without it.
+//
 // The list is fetched once and cached. It's reactive, so templates calling
 // isMetalItem() re-render when it arrives. Until it has loaded, or if it
 // can't be loaded, the old rule applies: the item named exactly "Metal".
@@ -44,6 +48,7 @@ export function forgetMetalItemIds(): void {
 
 export function isMetalItem(item: Item | undefined | null): boolean {
   if (!item) return false
+  if (typeof item.opens_lot_picker === 'boolean') return item.opens_lot_picker
   void loadMetalItemIds()
   const ids = metalItemIds.value
   if (ids !== null) return ids.includes(item.item_id)

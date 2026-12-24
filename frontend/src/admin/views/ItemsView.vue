@@ -39,6 +39,8 @@ import { itemsApi } from '../lib/resources'
 | Shown, Is Active, Orders No. Default touch, M-touch and the barcode
 | settings are in the view and the form. Is Need Fitem Shown and Is Active
 | switch from the list (with a confirm), like the legacy editable ticks.
+| Opens Lot Picker (2026-12-23, ours) switches the same way: which items open
+| the lot picker on the stock screens (the metal_popup_items setting).
 |
 | An item still used by a user or a transaction can't be deleted (the
 | backend refuses, since deleting would cascade into balances and history):
@@ -100,6 +102,8 @@ const columns: DataTableColumn<Item>[] = [
   { key: 'item_name', label: 'Item Name', locked: true },
   { key: 'item_touch', label: 'Item Touch', align: 'right' },
   { key: 'is_need_fitem_shown', label: 'Is Need Fitem Shown' },
+  // Opens the lot picker on the stock screens (metal_popup_items, 2026-12-23).
+  { key: 'opens_lot_picker', label: 'Opens Lot Picker' },
   { key: 'is_active', label: 'Is Active' },
   { key: 'order_no', label: 'Orders No', align: 'right' },
   { key: 'item_id', label: 'Actions', pinned: 'end' },
@@ -131,7 +135,16 @@ function exportCsv() {
 
 const togglingKey = ref('')
 
-async function toggleFlag(item: Item, flag: 'is_active' | 'is_need_fitem_shown') {
+// The Yes / No switches in the list.
+type ItemFlag = 'is_need_fitem_shown' | 'opens_lot_picker' | 'is_active'
+const LIST_FLAGS: ItemFlag[] = ['is_need_fitem_shown', 'opens_lot_picker', 'is_active']
+const FLAG_LABELS: Record<ItemFlag, string> = {
+  is_need_fitem_shown: 'Is Need Fitem Shown',
+  opens_lot_picker: 'Opens Lot Picker',
+  is_active: 'Is Active',
+}
+
+async function toggleFlag(item: Item, flag: ItemFlag) {
   if (togglingKey.value) return
   togglingKey.value = `${flag}-${item.item_id}`
   try {
@@ -160,6 +173,7 @@ const form = reactive<ItemFormValues>({
   default_touch: 92,
   item_touch: 0,
   is_need_fitem_shown: false,
+  opens_lot_picker: false,
   mtouch: null,
   is_barcode: false,
   is_no_barcode: false,
@@ -184,6 +198,7 @@ function openCreate() {
     default_touch: 92,
     item_touch: 0,
     is_need_fitem_shown: false,
+    opens_lot_picker: false,
     mtouch: null,
     is_barcode: false,
     is_no_barcode: false,
@@ -202,6 +217,7 @@ function openEdit(item: Item) {
     default_touch: item.default_touch,
     item_touch: item.item_touch,
     is_need_fitem_shown: item.is_need_fitem_shown,
+    opens_lot_picker: item.opens_lot_picker ?? false,
     mtouch: item.mtouch,
     is_barcode: item.is_barcode,
     is_no_barcode: item.is_no_barcode,
@@ -343,9 +359,9 @@ useCompactPage()
           <span class="block text-right tabular-nums">{{ touch(row.item_touch) }}</span>
         </template>
 
-        <template v-for="flag in (['is_need_fitem_shown', 'is_active'] as const)" :key="flag" #[flag]="{ row }">
+        <template v-for="flag in LIST_FLAGS" :key="flag" #[flag]="{ row }">
           <ConfirmPopover
-            :message="`${row[flag] ? 'Turn off' : 'Turn on'} ${flag === 'is_active' ? 'Is Active' : 'Is Need Fitem Shown'} for ${row.item_name}?`"
+            :message="`${row[flag] ? 'Turn off' : 'Turn on'} ${FLAG_LABELS[flag]} for ${row.item_name}?`"
             :confirm-label="row[flag] ? 'Turn off' : 'Turn on'"
             @confirm="toggleFlag(row, flag)"
           >
@@ -355,7 +371,7 @@ useCompactPage()
                 class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium disabled:opacity-50"
                 :class="row[flag] ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-red-50 text-red-600 hover:bg-red-100'"
                 :disabled="togglingKey === `${flag}-${row.item_id}`"
-                :aria-label="`${flag === 'is_active' ? 'Is Active' : 'Is Need Fitem Shown'} for ${row.item_name}: ${row[flag] ? 'Yes' : 'No'}`"
+                :aria-label="`${FLAG_LABELS[flag]} for ${row.item_name}: ${row[flag] ? 'Yes' : 'No'}`"
                 @click="toggle"
               >
                 <Check v-if="row[flag]" class="h-3.5 w-3.5" aria-hidden="true" />
@@ -457,9 +473,14 @@ useCompactPage()
         <div class="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:flex-wrap sm:gap-6">
           <BaseCheckbox id="item_active" v-model="form.is_active" label="Is active" />
           <BaseCheckbox id="item_fitem" v-model="form.is_need_fitem_shown" label="Is need fitem shown" />
+          <BaseCheckbox id="item_lot_picker" v-model="form.opens_lot_picker" label="Opens lot picker" />
           <BaseCheckbox v-model="form.is_barcode" label="Has barcode" />
           <BaseCheckbox v-model="form.is_no_barcode" label="No barcode" />
         </div>
+        <p class="text-xs text-slate-500 sm:col-span-2">
+          Opens lot picker: choosing this item on Stock Out / In, GMS Out / In, Item Change or Item Conversion opens the
+          lot list, as Metal does.
+        </p>
         <p class="text-xs text-slate-500 sm:col-span-2">
           Orders No sets where this item appears in every item dropdown and list (1 first). No two items can share one.
         </p>
@@ -486,6 +507,8 @@ useCompactPage()
         <dd class="text-slate-900 tabular-nums">{{ touch(viewing.mtouch) }}</dd>
         <dt class="text-slate-500">Is need fitem shown</dt>
         <dd class="text-slate-900">{{ viewing.is_need_fitem_shown ? 'Yes' : 'No' }}</dd>
+        <dt class="text-slate-500">Opens lot picker</dt>
+        <dd class="text-slate-900">{{ viewing.opens_lot_picker ? 'Yes' : 'No' }}</dd>
         <dt class="text-slate-500">Is active</dt>
         <dd class="text-slate-900">{{ viewing.is_active ? 'Yes' : 'No' }}</dd>
         <dt class="text-slate-500">Barcode</dt>

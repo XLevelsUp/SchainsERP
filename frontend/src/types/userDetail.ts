@@ -42,7 +42,7 @@ export interface UserDetailListItem {
   hand_cash?: string
   rtgs_cash?: string
   last_cash_txn_date?: string | null
-  // module=cash (2026-12-19): the Cash Management buttons this user's role
+  // Every module since 2026-12-24 (module=cash since 2026-12-19): the Cash Management buttons this user's role
   // allows (lib/cashActions.ts). Missing = all seven.
   cash_actions?: CashActionKey[]
 }

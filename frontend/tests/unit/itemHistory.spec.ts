@@ -60,15 +60,17 @@ describe('formatting', () => {
     expect(formatWeight('abc')).toBe('—')
   })
 
-  it('summarises the alloys of a conversion', () => {
-    expect(alloySummary({ alloys: [] })).toBe('—')
+  it('shows the alloy grams of a conversion, then any old alloy item lines', () => {
+    expect(alloySummary({ alloys: [], alloy_grams: '2.0000' })).toBe('2 g')
+    expect(alloySummary({ alloys: [], alloy_grams: '' })).toBe('—')
     expect(
       alloySummary({
+        alloy_grams: '3.0000',
         alloys: [
           { alloy_item_id: 4, alloy_item_name: 'Copper', alloy_percentage: '10.0000', alloy_grams: '1.2000' },
           { alloy_item_id: 5, alloy_item_name: null, alloy_percentage: '5.0000', alloy_grams: '0.6000' },
         ],
       }),
-    ).toBe(`Copper 10% · ${(1.2).toLocaleString()} g, Item #5 5% · ${(0.6).toLocaleString()} g`)
+    ).toBe(`3 g (Copper 10% · ${(1.2).toLocaleString()} g, Item #5 5% · ${(0.6).toLocaleString()} g)`)
   })
 })

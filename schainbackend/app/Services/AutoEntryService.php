@@ -123,11 +123,13 @@ class AutoEntryService extends BaseStockService
                     $toWasteValue = $itemData['to_waste_value'] ?? $this->div($this->mul($toNetGrams, $toWasteTotal), '100');
                     $toPurity = $itemData['to_purity'] ?? $this->div($this->mul($this->add($toNetGrams, $toWasteValue), $toTouch), '100');
                 } else {
+                    // purity = (grams + waste) × touch ÷ 100, the legacy Stocks
+                    // rule (agreed 2026-12-24; it was grams × touch ÷ 100 + waste).
                     $wasteValue = $itemData['waste_value'] ?? $this->div($this->mul($grams, $wasteTotal), '100');
-                    $purity = $itemData['purity'] ?? $this->add($this->div($this->mul($grams, $touch), '100'), $wasteValue);
+                    $purity = $itemData['purity'] ?? $this->div($this->mul($this->add($grams, $wasteValue), $touch), '100');
 
                     $toWasteValue = $itemData['to_waste_value'] ?? $this->div($this->mul($grams, $toWasteTotal), '100');
-                    $toPurity = $itemData['to_purity'] ?? $this->add($this->div($this->mul($grams, $toTouch), '100'), $toWasteValue);
+                    $toPurity = $itemData['to_purity'] ?? $this->div($this->mul($this->add($grams, $toWasteValue), $toTouch), '100');
                 }
 
                 // Determine role-based weight adjustments

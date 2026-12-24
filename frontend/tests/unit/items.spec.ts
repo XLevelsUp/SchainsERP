@@ -44,14 +44,15 @@ describe('the Items page helpers', () => {
     expect(nextOrderNo([])).toBe(1)
   })
 
+  // Plus Opens Lot Picker (2026-12-23, ours), after Is Need Fitem Shown.
   it('exports the legacy columns in the order shown', () => {
     const csv = itemsCsv(sortByOrder(legacy).slice(0, 4))
     expect(csv.split('\r\n')).toEqual([
-      'Orders No,Item Name,Item Touch,Is Need Fitem Shown,Is Active',
-      '1,METAL,0,No,Yes',
-      '2,GOLD,0,No,Yes',
-      '3,FITEM,91.7,Yes,Yes',
-      '4,FITEM(75%),75.1,Yes,Yes',
+      'Orders No,Item Name,Item Touch,Is Need Fitem Shown,Opens Lot Picker,Is Active',
+      '1,METAL,0,No,No,Yes',
+      '2,GOLD,0,No,No,Yes',
+      '3,FITEM,91.7,Yes,No,Yes',
+      '4,FITEM(75%),75.1,Yes,No,Yes',
     ])
   })
 })

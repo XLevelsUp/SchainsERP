@@ -1,13 +1,15 @@
-// One item row in the Stock Out form. waste_id is intentionally not
-// exposed — wastage_details has no API to read/write it from, so there's
-// no way to show a meaningful picker; waste_total (%) is the actual input
-// that drives the wastage math. waste_value/purity are left for the
-// backend to derive (StockInventoryService::createStockOut) rather than
-// duplicated client-side, to avoid the two ever drifting apart.
+// One item row in the Stock Out form. waste_total (%) drives the wastage
+// math; the Waste dropdown (waste_id, GET /wastage-types since 2026-12-24)
+// only fills it. waste_value/purity are left for the backend to derive
+// (StockOutService::createStockOut); the screen previews them with
+// lib/stockFormulas.ts.
 export interface StockOutItemInput {
   item_id: number | null
   grams: number | null
   touch: number | null
+  // The Waste dropdown's pick (wastage_details, 2026-12-24); it fills
+  // waste_total, which stays the figure the wastage is worked out from.
+  waste_id: number | null
   waste_total: number | null
   remarks: string
   item_remarks: string
@@ -46,4 +48,34 @@ export interface StockOutResultRow {
 export interface StockOutResult {
   bill_id: number
   stocks: StockOutResultRow[]
+}
+
+// The NEW OUT Waste dropdown (GET /wastage-types): picking one fills the
+// row's waste % with waste_value, which can still be typed over.
+export interface WastageType {
+  waste_id: number
+  waste_name: string
+  waste_value: number
+}
+
+// The NEW OUT Description dropdown (GET /item-descriptions): picking one
+// fills the row's item remarks with the description.
+export interface ItemDescription {
+  id: number
+  description: string
+}
+
+// The Fitem OUT / IN pop-up (POST /fitems): a stock movement of FITEM items
+// with an MTouch per row; the server works out wastage and total.
+export interface FitemItemInput {
+  item_id: number | null
+  grams: number | null
+  touch: number | null
+  mtouch: number | null
+}
+
+export interface FitemFormValues {
+  given_by: number
+  given_to: number
+  items: FitemItemInput[]
 }

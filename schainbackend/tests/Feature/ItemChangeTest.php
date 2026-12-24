@@ -59,14 +59,19 @@ class ItemChangeTest extends TestCase
     {
         Passport::actingAs(AuthUser::findOrFail($this->head->user_id));
 
-        // No user is sent: it is the logged-in user's stock.
+        // No user is sent: it is the logged-in user's stock. The line still
+        // sends req_touch 99.9 (older clients): one touch since 2026-12-24,
+        // so it is ignored and Chain takes the 10 g at the From touch, 90.
         $this->postJson('/api/v1/stock/item-change', ['items' => [$this->line()]])->assertStatus(201);
 
         $this->assertSame([40.0, 36.0], $this->itemTotals($this->head, $this->metal));   // 50 − 10 g, 45 − 9 pure
-        $this->assertSame([10.0, 9.99], $this->itemTotals($this->head, $this->chain));   // 10 g at 99.9
+        $this->assertSame([10.0, 9.0], $this->itemTotals($this->head, $this->chain));    // 10 g at 90
         $head = $this->head->fresh();
         $this->assertEqualsWithDelta(50, (float) $head->grams_grand_total, 0.0001);      // grams don't change
-        $this->assertEqualsWithDelta(45.99, (float) $head->purity_grand_total, 0.0001);  // 45 − 9 + 9.99
+        $this->assertEqualsWithDelta(45, (float) $head->purity_grand_total, 0.0001);     // purity doesn't either
+        $history = \App\Models\ItemChangeHistory::firstOrFail();
+        $this->assertEqualsWithDelta(90, (float) $history->req_touch, 0.0001);
+        $this->assertEqualsWithDelta(9, (float) $history->total, 0.0001);
         $this->assertTotalsEqualItems($head);
 
         // The head stock summary shows it, live and as of a date/time (the
@@ -77,7 +82,7 @@ class ItemChangeTest extends TestCase
             $this->assertEquals(40, $items[$this->metal->item_id]['grams'], "Metal grams {$query}");
             $this->assertEquals(36, $items[$this->metal->item_id]['purity'], "Metal purity {$query}");
             $this->assertEquals(10, $items[$this->chain->item_id]['grams'], "Chain grams {$query}");
-            $this->assertEquals(9.99, $items[$this->chain->item_id]['purity'], "Chain purity {$query}");
+            $this->assertEquals(9, $items[$this->chain->item_id]['purity'], "Chain purity {$query}");
         }
 
         // Nothing happened to anyone else.
@@ -166,6 +171,51 @@ class ItemChangeTest extends TestCase
         $mine = $this->lot($this->head, $this->metal, 30);
         $this->postJson('/api/v1/stock/item-conversion', ['items' => [$line + ['stock_in_id' => $mine->stock_id]]])->assertStatus(201);
         $this->assertEqualsWithDelta(20, (float) $mine->fresh()->balance, 0.0001);
+    }
+
+    /** Legacy "Stock Not Available" (2026-12-24): no more grams than the item holds. */
+    public function test_item_change_refuses_more_grams_than_the_item_holds(): void
+    {
+        Passport::actingAs(AuthUser::findOrFail($this->head->user_id));
+
+        // 30 + 30 g in two rows: each fits the 50 g, together they don't.
+        $this->postJson('/api/v1/stock/item-change', ['items' => [$this->line(['grams' => 30]), $this->line(['grams' => 30])]])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Stock Not Available: Metal has 50.000 g, 60.000 g asked for.');
+        $this->assertSame([50.0, 45.0], $this->itemTotals($this->head, $this->metal));
+
+        // An item not held at all.
+        $this->postJson('/api/v1/stock/item-change', ['items' => [$this->line(['from_item_id' => $this->chain->item_id, 'to_item_id' => $this->metal->item_id])]])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Stock Not Available: Chain has 0.000 g, 10.000 g asked for.');
+
+        // From and To the same item is refused.
+        $this->postJson('/api/v1/stock/item-change', ['items' => [$this->line(['to_item_id' => $this->metal->item_id])]])
+            ->assertStatus(422)->assertJsonValidationErrors(['items.0.to_item_id']);
+    }
+
+    /** The legacy Alloy column (2026-12-24): total − grams, kept on the conversion. */
+    public function test_conversion_keeps_the_alloy_and_checks_the_source_grams(): void
+    {
+        Passport::actingAs(AuthUser::findOrFail($this->head->user_id));
+        $line = ['source_item_id' => $this->metal->item_id, 'target_item_id' => $this->chain->item_id,
+            'source_grams' => 10, 'source_touch' => 90, 'target_touch' => 75];
+
+        $this->postJson('/api/v1/stock/item-conversion', ['items' => [$line]])->assertStatus(201);
+        $conversion = \App\Models\GoldConversion::firstOrFail();
+        $this->assertEqualsWithDelta(12, (float) $conversion->converted_grams, 0.0001);
+        $this->assertEqualsWithDelta(2, (float) $conversion->alloy_grams, 0.0001);      // 12 − 10
+        $this->assertSame(0, \App\Models\GoldConversionAlloy::count());
+
+        // More than the 40 g of Metal left is refused...
+        $this->postJson('/api/v1/stock/item-conversion', ['items' => [array_merge($line, ['source_grams' => 41])]])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Stock Not Available: Metal has 40.000 g, 41.000 g asked for.');
+
+        // ...unless Metal opens the lot picker: the legacy screen doesn't check those.
+        \App\Support\LotPickerItems::set($this->metal->item_id, true);
+        $this->postJson('/api/v1/stock/item-conversion', ['items' => [array_merge($line, ['source_grams' => 41])]])
+            ->assertStatus(201);
     }
 
     /** [grams, purity] of one item for one user. */

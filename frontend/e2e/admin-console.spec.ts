@@ -530,7 +530,7 @@ test.describe('signed in', () => {
       const toggle = page.getByRole('button', { name: /→.*conversions?/ }).first()
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
       await expect(page.getByRole('columnheader', { name: 'Converted Grams' }).first()).toBeVisible()
-      await expect(page.getByRole('columnheader', { name: 'Alloys' }).first()).toBeVisible()
+      await expect(page.getByRole('columnheader', { name: 'Alloy', exact: true }).first()).toBeVisible()
       await expect(page.getByRole('columnheader', { name: 'Bill No' }).first()).toBeVisible()
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -548,7 +548,8 @@ test.describe('signed in', () => {
     const sidebar = page.getByRole('navigation').first()
     await sidebar.getByRole('link', { name: 'Items', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Items', exact: true })).toBeVisible()
-    for (const header of ['Item Name', 'Item Touch', 'Is Need Fitem Shown', 'Is Active', 'Orders No', 'Actions']) {
+    // Opens Lot Picker (2026-12-23): which items open the stock screens' lot picker.
+    for (const header of ['Item Name', 'Item Touch', 'Is Need Fitem Shown', 'Opens Lot Picker', 'Is Active', 'Orders No', 'Actions']) {
       await expect(page.getByRole('columnheader', { name: header, exact: true })).toBeVisible()
     }
     await expect(page.getByText(/Showing \d+–\d+ of \d+ items/)).toBeVisible()
@@ -560,7 +561,7 @@ test.describe('signed in', () => {
 
     // Rows run in Orders No order.
     const rows = page.locator('tbody tr')
-    const orders = (await rows.locator('td:nth-child(5)').allInnerTexts()).map((t) => Number(t.trim()))
+    const orders = (await rows.locator('td:nth-child(6)').allInnerTexts()).map((t) => Number(t.trim()))
     expect(orders.length).toBeGreaterThan(1)
     expect(orders).toEqual([...orders].sort((a, b) => a - b))
     const names = await rows.locator('td:nth-child(1)').allInnerTexts()
@@ -570,6 +571,7 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'New item', exact: true }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.locator('#item_order_no')).toHaveValue(String(Math.max(...orders) + 1))
+    await expect(dialog.getByLabel('Opens lot picker')).not.toBeChecked()
     await dialog.locator('#item_name').fill('zz never saved')
     await dialog.locator('#item_order_no').fill(String(orders[0]))
     await dialog.getByRole('button', { name: 'Save' }).click()
@@ -582,7 +584,7 @@ test.describe('signed in', () => {
     await sidebar.getByRole('link', { name: 'Items OB CB' }).click()
     // The items list loads with the page: wait until the field has them.
     await expect(page.getByTestId('items-obcb-count').first()).toBeVisible()
-    await page.getByRole('button', { name: /Select Item/ }).click()
+    await page.getByRole('button', { name: 'Item', exact: true }).click()
     await expect(page.getByRole('listbox').getByRole('option').first()).toBeVisible()
     const options = (await page.getByRole('listbox').getByRole('option').allInnerTexts()).map((t) => t.trim())
     expect(options.slice(0, 3)).toEqual(names.slice(0, 3).map((n) => n.trim()))
@@ -597,11 +599,22 @@ test.describe('signed in', () => {
     await shot(page, testInfo, 'admin-roles')
   })
 
-  // Read-only: the prompt is opened and cancelled, so no role changes.
+  // Read-only: the prompt is opened and cancelled, so no role changes. The
+  // status request is blocked outright as well (2026-12-24): with the
+  // development switch off (SPECIAL_PASSWORD_ENABLED=false) the prompt
+  // confirms itself, and this click once switched HEAD off on the shared
+  // database. Without a prompt there's nothing to check, so it skips.
   test('a role status asks for the special password before switching', async ({ page }, testInfo) => {
+    await page.route('**/api/v1/admin/roles/*/status', (route) => route.abort())
     await signInToAdminConsole(page)
+    const rolesLoaded = page.waitForResponse((r) => r.url().includes('/api/v1/admin/roles'), { timeout: 30_000 }).catch(() => null)
     await page.getByRole('link', { name: 'Roles', exact: true }).click()
     await expect(page).toHaveURL(/\/admin\/roles$/)
+    const status = await rolesLoaded
+    test.skip(
+      status?.headers()['x-special-password-required'] === '0',
+      'The special password is switched off (SPECIAL_PASSWORD_ENABLED=false): no prompt to check',
+    )
     await page.getByRole('button', { name: 'Deactivate HEAD' }).click()
 
     const dialog = page.getByRole('dialog')

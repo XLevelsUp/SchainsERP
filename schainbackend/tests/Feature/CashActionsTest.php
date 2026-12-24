@@ -174,6 +174,16 @@ class CashActionsTest extends TestCase
         $this->assertSame(CashActions::ALL, $users[$this->head->user_id]['cash_actions']);
     }
 
+    // The Stocks page's CASH OUT / CASH IN follow the role too (2026-12-24).
+    public function test_the_stock_user_list_carries_each_users_buttons(): void
+    {
+        $users = collect($this->getJson('/api/v1/user-details?module=stock&all=1')->assertOk()->json('data'))
+            ->keyBy('id');
+
+        $this->assertSame(['PAY', 'RECEIVE'], $users[$this->salary->user_id]['cash_actions']);
+        $this->assertSame(CashActions::ALL, $users[$this->customer->user_id]['cash_actions']);
+    }
+
     public function test_a_salary_person_is_refused_everything_but_pay_and_receive(): void
     {
         $id = $this->salary->user_id;

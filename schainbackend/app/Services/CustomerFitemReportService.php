@@ -22,6 +22,14 @@ use Illuminate\Support\Facades\DB;
  * zero-wastage entries included. Reversals are listed too, so a corrected
  * pair nets out.
  *
+ * Whose entries (agreed 2026-12-23): in the app only the signed-in head's
+ * own dealings (what the head gave out / received), whether or not a user is
+ * picked; the console every head's.
+ *
+ * The OUT / TOTAL / IN boxes show grams PLUS wastage, as the legacy screen
+ * (agreed 2026-12-23: rows 19.17 + wastage 0.25 = 19.42): that is
+ * `grams_with_wastage`. `grams` stays the plain sum of the rows.
+ *
  * Rows are sorted by Total Grams, high to low (the legacy order). Each
  * figure is rounded to 3 before it is summed; TOTAL = OUT - IN (the legacy
  * screen: 1040.083 - 85.469 = 954.614). `entries` are the rows behind the
@@ -36,24 +44,28 @@ class CustomerFitemReportService
     public function __construct(private WastageReportService $wastage) {}
 
     /**
+     * @param int[] $itemIds empty = every FITEM item
      * @param int[] $userIds empty = everyone listed
+     * @param int|null $headId the app's signed-in head: only that head's own entries
      */
-    public function report(?int $itemId, array $userIds, string $fromDate, string $toDate): array
+    public function report(array $itemIds, array $userIds, string $fromDate, string $toDate, ?int $headId = null): array
     {
         $people = $this->people();
         $wanted = array_flip(array_map('intval', $userIds));
         $picked = fn (?int $id) => $id !== null && ($wanted === [] || isset($wanted[$id]));
 
         $entries = [];
-        foreach ($this->wastage->fitemEntries($itemId, $fromDate, $toDate) as $row) {
+        foreach ($this->wastage->fitemEntries($itemIds, $fromDate, $toDate) as $row) {
             if ($row['side'] === 'out') {
                 $personId = $row['_given_to'];
+                $dealtWith = $row['_given_by'];
                 $listed = $personId !== null && ($people[$personId]['out'] ?? false);
             } else {
                 $personId = $row['_given_by'];
+                $dealtWith = $row['_given_to'];
                 $listed = $personId !== null && ($people[$personId]['in'] ?? false);
             }
-            if (! $listed || ! $picked($personId)) {
+            if (! $listed || ! $picked($personId) || ($headId !== null && $dealtWith !== $headId)) {
                 continue;
             }
             $entries[] = [
@@ -80,12 +92,12 @@ class CustomerFitemReportService
         $in = $this->section(array_values(array_filter($entries, fn ($e) => $e['side'] === 'in')));
 
         $total = [];
-        foreach (self::FIGURES as $key) {
+        foreach ([...self::FIGURES, 'grams_with_wastage'] as $key) {
             $total[$key] = $this->round(bcsub($out[$key], $in[$key], self::SCALE));
         }
 
         return [
-            'item_id' => $itemId,
+            'item_ids' => array_values(array_map('intval', $itemIds)),
             'user_ids' => array_values(array_map('intval', $userIds)),
             'from_date' => $fromDate,
             'to_date' => $toDate,
@@ -161,6 +173,7 @@ class CustomerFitemReportService
             'rows' => $rows,
             'count' => count($rows),
             ...array_map(fn (string $sum) => $this->round($sum), $sums),
+            'grams_with_wastage' => $this->round(bcadd($sums['grams'], $sums['wastage'], self::SCALE)),
         ];
     }
 

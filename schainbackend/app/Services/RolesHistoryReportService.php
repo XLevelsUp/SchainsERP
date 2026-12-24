@@ -41,7 +41,9 @@ use Illuminate\Support\Facades\DB;
  * CUSTOMER role (matched by name), plus each customer's order totals: Order
  * Wgt (order_grand_total) and Pcs. (order_grand_no_of_pcs), as stored on
  * the user. See customers(). The Employees page (2026-12-02) is the sheet
- * for the EMPLOYEE role, figures to 4 decimals. See employees(). The
+ * for the EMPLOYEE role, figures to 4 decimals. See employees(). Both list,
+ * in the app, only the head's mapped users, but unlike Roles History active
+ * or switched off (the legacy screens, 2026-12-23); the console lists all. The
  * Retailers page (2026-12-02) is the sheet for the PURCHASE role, with each
  * retailer's phone and cash balance (rak_cash_balance, cash only, agreed),
  * sorted by purity. See retailers().
@@ -61,35 +63,46 @@ class RolesHistoryReportService
 
         return [
             'role' => $roleId === null ? null : DB::table('roles')->where('id', $roleId)->select('id', 'role')->first(),
-            ...$this->sheet($roles, false, 3, false, function ($query) use ($headId) {
-                $query->where('is_active', true);
-                if ($headId !== null) {
-                    $query->whereIn('user_id', DB::table('head_employee_mappings')
-                        ->where('head_id', $headId)
-                        ->select('employee_id'));
-                }
-            }),
+            ...$this->sheet($roles, false, 3, false, $this->listed($headId, true)),
         ];
     }
 
-    /** The company group's Customers page (2026-12-02): the CUSTOMER role, with order totals. */
-    public function customers(): array
+    /** Who is listed (2026-12-23): with a head (the app), only that head's mapped users; Roles History active users only. */
+    private function listed(?int $headId, bool $activeOnly = false): callable
     {
-        $roles = $this->roles(fn ($q) => $q->whereRaw('upper(role) = ?', ['CUSTOMER']));
-
-        return $this->sheet($roles, true);
+        return function ($query) use ($headId, $activeOnly) {
+            if ($activeOnly) {
+                $query->where('is_active', true);
+            }
+            if ($headId !== null) {
+                $query->whereIn('user_id', DB::table('head_employee_mappings')
+                    ->where('head_id', $headId)
+                    ->select('employee_id'));
+            }
+        };
     }
 
     /**
-     * The company group's Employees page (2026-12-02): every EMPLOYEE-role
-     * user, active or not, with Grams / Purity to 4 decimals as the legacy
+     * The company group's Customers page (2026-12-02): the CUSTOMER role, with
+     * order totals, active or not; with a head, only its mapped customers.
+     */
+    public function customers(?int $headId = null): array
+    {
+        $roles = $this->roles(fn ($q) => $q->whereRaw('upper(role) = ?', ['CUSTOMER']));
+
+        return $this->sheet($roles, true, 3, false, $this->listed($headId));
+    }
+
+    /**
+     * The company group's Employees page (2026-12-02): the EMPLOYEE role,
+     * active or not (with a head, only its mapped employees), with Grams / Purity to 4 decimals as the legacy
      * screen shows them (Per(%) still from the 3-decimal values).
      */
-    public function employees(): array
+    public function employees(?int $headId = null): array
     {
         $roles = $this->roles(fn ($q) => $q->whereRaw('upper(role) = ?', ['EMPLOYEE']));
 
-        return $this->sheet($roles, false, 4);
+        return $this->sheet($roles, false, 4, false, $this->listed($headId));
     }
 
     /**

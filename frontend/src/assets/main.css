@@ -149,3 +149,62 @@
     margin: 0;
   }
 }
+
+/*
+| Legacy field heights (2026-12-24, the Stocks page copied to the legacy
+| layout at 1366 × 768): a wrapper sets the height of the BaseInput /
+| BaseSelect inside it, so the shared controls keep their own markup.
+| legacy-h34 = the legacy select2 boxes and filters, legacy-h26 = the
+| entry grids' plain inputs. Font stays 14px / 13px, padding follows.
+*/
+@utility legacy-h34 {
+  & :is(input, button[aria-haspopup='listbox']) {
+    height: 34px;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-radius: 3px;
+  }
+}
+@utility legacy-h26 {
+  & :is(input, button[aria-haspopup='listbox']) {
+    height: 26px;
+    padding: 0 5px;
+    border-radius: 2px;
+    font-size: 13px;
+  }
+}
+/* The Stocks entry grids (2026-12-24, aligned): every control 30px. */
+@utility legacy-h30 {
+  & :is(input, button[aria-haspopup='listbox']) {
+    height: 30px;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 6px;
+    padding-right: 6px;
+    border-radius: 3px;
+    font-size: 13px;
+  }
+  /* Room for an icon button inside the field (the date picker). */
+  & input[type]:has(+ button) {
+    padding-right: 26px;
+  }
+  /* Filled, so a field reads against the page and covers the column lines. */
+  & :is(input, button[aria-haspopup='listbox']):not(:disabled) {
+    background-color: #fff;
+  }
+}
+/* A worked-out figure in a legacy input-sized box (WValue, Purity). */
+@utility legacy-box {
+  display: block;
+  height: 30px;
+  line-height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--color-slate-300);
+  border-radius: 2px;
+  background: var(--color-slate-50);
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}

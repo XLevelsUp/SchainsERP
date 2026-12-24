@@ -160,7 +160,7 @@ const columns: DataTableColumn<ItemConversionRow>[] = [
   { key: 'target_touch', label: 'Target Touch', align: 'right' },
   { key: 'converted_grams', label: 'Converted Grams', align: 'right' },
   { key: 'converted_purity', label: 'Converted Purity', align: 'right' },
-  { key: 'alloys', label: 'Alloys' },
+  { key: 'alloys', label: 'Alloy' },
   { key: 'remarks', label: 'Remarks' },
   { key: 'bill_id', label: 'Bill No' },
   { key: 'out_stock_id', label: 'Stock IDs (Out / In)' },
@@ -286,7 +286,7 @@ useCompactPage()
           Source {{ formatWeight(group.totals.source_grams) }} g · Converted
           {{ formatWeight(group.totals.converted_grams) }} g · Purity {{ formatWeight(group.totals.source_purity) }} →
           {{ formatWeight(group.totals.converted_purity) }}
-          <template v-if="Number(group.totals.alloy_grams) > 0">
+          <template v-if="Number(group.totals.alloy_grams) !== 0">
             · Alloy {{ formatWeight(group.totals.alloy_grams) }} g
           </template>
         </span>

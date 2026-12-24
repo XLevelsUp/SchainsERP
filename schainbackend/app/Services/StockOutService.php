@@ -21,13 +21,25 @@ class StockOutService extends BaseStockService
 {
     /**
      * 1. Process normal stock outward transaction (New Out) - supports dynamic arrays
+     *
+     * $type 'FITEM' is the Stocks page's Fitem OUT pop-up (2026-12-24, the
+     * legacy "Create new Fitem Entry"): the same stock out, but each row
+     * carries an MTouch, its purity is grams × touch ÷ 100 (no wastage
+     * added), its wastage is grams × (touch − MTouch) ÷ 100 (the figure the
+     * Wastage Report reads), and a fitem_histories row is kept beside it.
+     *
+     * Before anything moves, every item must hold the grams asked for
+     * ("Stock Not Available", agreed 2026-12-24).
      */
-    public function createStockOut(array $data, int $addedBy): array
+    public function createStockOut(array $data, int $addedBy, string $type = 'NORMAL'): array
     {
-        return DB::transaction(function () use ($data, $addedBy) {
-            $givenBy = UserDetail::findOrFail($data['given_by']);
-            $givenTo = UserDetail::findOrFail($data['given_to']);
+        return DB::transaction(function () use ($data, $addedBy, $type) {
+            $givenBy = UserDetail::where('user_id', $data['given_by'])->lockForUpdate()->firstOrFail();
+            $givenTo = UserDetail::where('user_id', $data['given_to'])->lockForUpdate()->firstOrFail();
             $addedAt = isset($data['added_at']) ? \Illuminate\Support\Carbon::parse($data['added_at']) : now();
+            $isFitem = $type === 'FITEM';
+
+            $this->assertItemsAvailable($givenBy->user_id, $this->gramsByItem($data['items'], 'item_id', 'grams'));
 
             $createdStocks = [];
 
@@ -63,12 +75,25 @@ class StockOutService extends BaseStockService
                 $wasteId = $itemData['waste_id'] ?? null;
                 $wasteTotal = $itemData['waste_total'] ?? 0;
                 $itemAddedAt = isset($itemData['added_at']) ? \Illuminate\Support\Carbon::parse($itemData['added_at']) : $addedAt;
+                $mtouch = null;
 
-                // waste_value = grams * waste_total / 100
-                $wasteValue = $itemData['waste_value'] ?? $itemData['wValue'] ?? $this->div($this->mul($grams, $wasteTotal), '100');
+                if ($isFitem) {
+                    // Legacy Fitem pop-up: wastage = grams × (touch − MTouch) ÷ 100,
+                    // total (purity) = grams × touch ÷ 100. Always worked out here.
+                    $mtouch = $this->num($itemData['mtouch'] ?? 0);
+                    $wasteTotal = 0;
+                    $wasteId = null;
+                    $wasteValue = $this->div($this->mul($grams, $this->sub($touch, $mtouch)), '100');
+                    $purity = $this->div($this->mul($grams, $touch), '100');
+                } else {
+                    // waste_value = grams * waste_total / 100
+                    $wasteValue = $itemData['waste_value'] ?? $itemData['wValue'] ?? $this->div($this->mul($grams, $wasteTotal), '100');
 
-                // purity = (grams * touch / 100) + waste_value
-                $purity = $itemData['purity'] ?? $this->add($this->div($this->mul($grams, $touch), '100'), $wasteValue);
+                    // purity = (grams + waste_value) * touch / 100: the legacy
+                    // Stocks screen's rule (agreed 2026-12-24). Until then it was
+                    // grams * touch / 100 + waste_value.
+                    $purity = $itemData['purity'] ?? $this->div($this->mul($this->add($grams, $wasteValue), $touch), '100');
+                }
 
                 // calculate grams changes based on roles (head does not add wastage to their balance)
                 $givenbygrams = $giventograms = $grams;
@@ -96,19 +121,20 @@ class StockOutService extends BaseStockService
                     'item_id' => $itemId,
                     'given_by' => $givenBy->user_id,
                     'given_to' => $givenTo->user_id,
-                    'type' => 'NORMAL',
+                    'type' => $isFitem ? 'FITEM' : 'NORMAL',
                     'entry_type' => 'NORMAL',
                     'stock_type' => 'OUT',
                     'grams' => $grams,
                     'no_of_pcs' => $noOfPcs,
                     'touch' => $touch,
+                    'mtouch' => $mtouch,
                     'purity' => $purity,
                     'remarks' => $remarks,
                     'item_remarks' => $itemRemarks,
                     'waste_id' => $wasteId,
                     'waste_total' => $wasteTotal,
                     'waste_value' => $wasteValue,
-                    'bill_id' => $billingEntry->id, // OverAllBill id
+                    'bill_id' => $billingEntry->bill_id, // BillingEntry's key is bill_id (->id was always null, fixed 2026-12-24)
                     'balance' => $grams,
                     'added_by' => $addedBy,
                     'given_by_item_grams_op' => $obSnapshot['given_by_details']['ob']['item_details']['ob_grams'] ?? 0,
@@ -153,6 +179,22 @@ class StockOutService extends BaseStockService
                 $stock->given_to_item_purity_cb = $cbSnapshot['given_to_details']['cb']['item_details']['cb_purity'] ?? 0;
                 $stock->saveQuietly();
 
+                if ($isFitem) {
+                    DB::table('fitem_histories')->insert([
+                        'grams' => $grams,
+                        'touch' => $touch,
+                        'purity' => $purity,
+                        'mtouch' => $mtouch,
+                        'wastage' => $wasteValue,
+                        'total' => $purity,
+                        'fitem_type' => 'OUT',
+                        'fitem_stock_out_id' => $stock->stock_id,
+                        'box_id' => $itemData['box_id'] ?? null,
+                        'created_at' => $itemAddedAt,
+                        'updated_at' => $itemAddedAt,
+                    ]);
+                }
+
                 $createdStocks[] = $stock;
             }
 
@@ -161,11 +203,11 @@ class StockOutService extends BaseStockService
 
             SystemLogService::log(
                 'STOCK',
-                'STOCK_OUT',
+                $isFitem ? 'FITEM_OUT' : 'STOCK_OUT',
                 $addedBy,
                 count($createdStocks) > 0 ? $createdStocks[0]->stock_id : null,
                 'stock_details',
-                "Stock OUT registered with " . count($createdStocks) . " items from User #{$givenBy->user_id} to User #{$givenTo->user_id}",
+                ($isFitem ? 'Fitem' : 'Stock') . " OUT registered with " . count($createdStocks) . " items from User #{$givenBy->user_id} to User #{$givenTo->user_id}",
                 $data,
                 ['items_count' => count($createdStocks), 'given_by' => $givenBy->user_id, 'given_to' => $givenTo->user_id]
             );
@@ -187,6 +229,9 @@ class StockOutService extends BaseStockService
             $user = UserDetail::where('user_id', $addedBy)->lockForUpdate()->firstOrFail();
             $addedAt = isset($data['added_at']) ? \Illuminate\Support\Carbon::parse($data['added_at']) : now();
 
+            // "Stock Not Available" (legacy, agreed 2026-12-24).
+            $this->assertItemsAvailable($user->user_id, $this->gramsByItem($data['items'], 'from_item_id', 'grams'));
+
             $createdHistories = [];
 
             foreach ($data['items'] as $itemData) {
@@ -195,7 +240,11 @@ class StockOutService extends BaseStockService
 
                 $grams = $itemData['grams'];
                 $fromTouch = $itemData['from_touch'];
-                $reqTouch = $itemData['req_touch'];
+                // One touch (the legacy Item Change, agreed 2026-12-24): the
+                // legacy screen copies Touch into its hidden Req Touch, so the
+                // gold enters the new item at the touch it left the old one
+                // and purity doesn't change. A sent req_touch is ignored.
+                $reqTouch = $fromTouch;
                 $fromItemId = $itemData['from_item_id'];
                 $toItemId = $itemData['to_item_id'];
                 $remarks = $itemData['remarks'] ?? null;
@@ -208,8 +257,8 @@ class StockOutService extends BaseStockService
                     throw new \InvalidArgumentException("Lot #{$stockInId} is a different item from the one being changed.");
                 }
 
-                // Purity calculations (or use frontend purity)
-                $totalPurity = $itemData['purity'] ?? $this->div($this->mul($grams, $reqTouch), '100');
+                // Total = grams × touch ÷ 100 (legacy), always worked out here.
+                $totalPurity = $this->div($this->mul($grams, $reqTouch), '100');
                 // What leaves the From item: its grams at the From touch.
                 $fromPurity = $this->div($this->mul($grams, $fromTouch), '100');
 
@@ -387,6 +436,17 @@ class StockOutService extends BaseStockService
         return DB::transaction(function () use ($data, $addedBy) {
             $user = UserDetail::where('user_id', $addedBy)->lockForUpdate()->firstOrFail();
             $addedAt = isset($data['added_at']) ? \Illuminate\Support\Carbon::parse($data['added_at']) : now();
+
+            // "Stock Not Available" (legacy, agreed 2026-12-24), except for the
+            // items that open the lot picker (Metal), which the legacy screen
+            // doesn't check here either.
+            $lotPickerItems = \App\Support\LotPickerItems::ids();
+            $this->assertItemsAvailable($user->user_id, $this->gramsByItem(
+                $data['items'],
+                'source_item_id',
+                'source_grams',
+                fn (array $row) => !in_array((int) $row['source_item_id'], $lotPickerItems, true),
+            ));
 
             $createdConversions = [];
 
@@ -577,6 +637,8 @@ class StockOutService extends BaseStockService
                     'source_touch' => $sourceTouch,
                     'target_touch' => $targetTouch,
                     'converted_grams' => $convertedGrams,
+                    // The legacy Alloy column (agreed 2026-12-24): total − grams.
+                    'alloy_grams' => $this->sub($convertedGrams, $sourceGrams),
                     'out_stock_id' => $outStock->stock_id,
                     'in_stock_id' => $inStock->stock_id,
                     'billing_entry_id' => $billingEntry->bill_id,
@@ -622,9 +684,13 @@ class StockOutService extends BaseStockService
     public function createGmsOut(array $data, int $addedBy): array
     {
         return DB::transaction(function () use ($data, $addedBy) {
-            $givenBy = UserDetail::findOrFail($data['given_by'] ?? $addedBy); // head/creator
-            $givenTo = UserDetail::findOrFail($data['given_to']); // goldsmith worker
+            // Locked, as Stock Out: the balance check below reads them.
+            $givenBy = UserDetail::where('user_id', $data['given_by'] ?? $addedBy)->lockForUpdate()->firstOrFail(); // head/creator
+            $givenTo = UserDetail::where('user_id', $data['given_to'])->lockForUpdate()->firstOrFail(); // goldsmith worker
             $addedAt = isset($data['added_at']) ? \Illuminate\Support\Carbon::parse($data['added_at']) : now();
+
+            // "Stock Not Available" (the legacy GMS OUT dialog, 2026-12-24).
+            $this->assertItemsAvailable($givenBy->user_id, $this->gramsByItem($data['items'], 'item_id', 'grams'));
 
             $createdGms = [];
 
@@ -769,6 +835,9 @@ class StockOutService extends BaseStockService
             $givenBy = UserDetail::where('user_id', $data['given_by'] ?? $addedBy)->lockForUpdate()->firstOrFail();
             $givenTo = UserDetail::where('user_id', $data['given_to'])->lockForUpdate()->firstOrFail();
             $addedAt = isset($data['added_at']) ? \Illuminate\Support\Carbon::parse($data['added_at']) : now();
+
+            // "Stock Not Available" (the legacy Numeric Wastage OUT dialog, 2026-12-24).
+            $this->assertItemsAvailable($givenBy->user_id, $this->gramsByItem($data['items'], 'item_id', 'grams'));
 
             $createdWastages = [];
 

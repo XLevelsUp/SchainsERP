@@ -4,7 +4,6 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { Download, Info, List, RefreshCw, Table2 } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
-import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseMultiSelect from '@/components/ui/BaseMultiSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -49,9 +48,11 @@ import type {
 | The legacy "Customer Fitem Report", a company group page. Per person, the
 | FITEM items they were given (Out: users with "Customer f-item calculation
 | (out)" on) and gave back (In: "(in)" on), Total Grams high to low. OUT /
-| TOTAL / IN above and below; TOTAL = OUT − IN.
+| TOTAL / IN above and below; TOTAL = OUT − IN. The boxes' Grams include the
+| wastage, as the legacy screen (agreed 2026-12-23). In the app only the
+| signed-in head's own entries; in the console every head's.
 |
-| Filters as on the legacy screen: Items (the FITEM items), Users (any of
+| Filters as on the legacy screen: Items (FITEM items, several), Users (any of
 | the listed people), From Date (the 1st of the month; empty = from the
 | first entry), Date (today). ⓘ on a row lists that person's entries; the
 | Details view lists every entry behind the figures. The legacy ✓ is left
@@ -73,7 +74,7 @@ const filters = reactive<CustomerFitemFilterValues>(defaultCustomerFitemFilters(
 
 // The Items and Users lists come with each load: until the first, they're empty.
 const itemOptions = computed(() =>
-  (result.value?.items ?? []).map((i) => ({ value: i.item_id as number | null, label: i.item_name })),
+  (result.value?.items ?? []).map((i) => ({ value: i.item_id, label: i.item_name })),
 )
 const userOptions = computed(() =>
   (result.value?.users ?? []).map((u) => ({
@@ -123,7 +124,7 @@ const summary = computed(() =>
     : [],
 )
 const FIGURE_LINES = [
-  { key: 'grams', label: 'Grams' },
+  { key: 'grams_with_wastage', label: 'Grams' },
   { key: 'purity', label: 'Purity' },
   { key: 'wastage', label: 'Wastage' },
 ] as const
@@ -180,7 +181,11 @@ useCompactPage()
   <div>
     <PageHeader
       :title="PAGE_TITLE"
-      description="FITEM given to (Out) and received back from (In) each customer, with grams, purity and wastage. Total = Out − In."
+      :description="
+        props.source
+          ? 'FITEM given to (Out) and received back from (In) each customer, with grams, purity and wastage. Total = Out − In.'
+          : 'FITEM you gave to (Out) and received back from (In) each customer, with grams, purity and wastage. Total = Out − In.'
+      "
     >
       <template #actions>
         <BaseButton variant="secondary" :icon="RefreshCw" :loading="isLoading" @click="requestLoad()">Refresh</BaseButton>
@@ -190,9 +195,9 @@ useCompactPage()
 
     <BaseCard class="mb-3">
       <div class="grid gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-        <BaseSelect
+        <BaseMultiSelect
           id="cf_item"
-          v-model="filters.item_id"
+          v-model="filters.item_ids"
           label="Items"
           size="sm"
           placeholder="All FITEM items…"
@@ -216,7 +221,7 @@ useCompactPage()
       </div>
       <p class="mt-2 text-xs text-slate-500">
         Leave From Date empty to start from the first entry, and Date empty for today. Out lists users with
-        “Customer f-item calculation (out)” on; In, those with “(in)” on.
+        “Customer f-item calculation (out)” on; In, those with “(in)” on. Grams in the boxes include the wastage.
       </p>
     </BaseCard>
 

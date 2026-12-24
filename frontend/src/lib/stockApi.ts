@@ -3,6 +3,8 @@ import type { CashOutFormValues, CashOutResult } from '@/types'
 import type {
   StockOutFormValues,
   StockOutResult,
+  StockOutResultRow,
+  FitemFormValues,
   StockInFormValues,
   StockInResultRow,
   GmsInFormValues,
@@ -46,6 +48,7 @@ function toStockOutPayload(form: StockOutFormValues) {
       item_id: item.item_id,
       grams: item.grams,
       touch: item.touch,
+      waste_id: item.waste_id,
       waste_total: item.waste_total ?? 0,
       remarks: item.remarks || null,
       item_remarks: item.item_remarks || null,
@@ -63,6 +66,7 @@ function toStockInPayload(form: StockInFormValues) {
       grams: item.grams,
       touch: item.touch,
       waste_total: item.waste_total ?? 0,
+      waste_id: item.waste_id ?? null,
       remarks: item.remarks || null,
       item_remarks: item.item_remarks || null,
       added_at: item.added_at || null,
@@ -121,6 +125,7 @@ function toNumericWastageInPayload(form: NumericWastageInFormValues) {
       no_of_pcs: item.no_of_pcs,
       amount_pcs: item.amount_pcs ?? 0,
       waste_total: item.waste_total ?? 0,
+      waste_id: item.waste_id ?? null,
       remarks: item.remarks || null,
       item_remarks: item.item_remarks || null,
       added_at: item.added_at || null,
@@ -243,7 +248,7 @@ function toItemChangePayload(form: ItemChangeFormValues) {
       to_item_id: item.to_item_id,
       grams: item.grams,
       from_touch: item.from_touch,
-      req_touch: item.req_touch,
+      req_touch: item.from_touch,
       remarks: item.remarks || null,
       item_remarks: item.item_remarks || null,
       added_at: item.added_at || null,
@@ -263,11 +268,6 @@ function toItemConversionPayload(form: ItemConversionFormValues) {
       remarks: item.remarks || null,
       item_remarks: item.item_remarks || null,
       added_at: item.added_at || null,
-      alloys: item.alloys.map((alloy) => ({
-        alloy_item_id: alloy.alloy_item_id,
-        alloy_percentage: alloy.alloy_percentage,
-        alloy_grams: alloy.alloy_grams,
-      })),
     })),
   }
 }
@@ -283,6 +283,7 @@ function toNumericWastageOutPayload(form: NumericWastageOutFormValues) {
       no_of_pcs: item.no_of_pcs,
       amount_pcs: item.amount_pcs ?? 0,
       waste_total: item.waste_total ?? 0,
+      waste_id: item.waste_id ?? null,
       remarks: item.remarks || null,
       item_remarks: item.item_remarks || null,
       added_at: item.added_at || null,
@@ -330,6 +331,23 @@ export const stockApi = {
         toNumericWastageInPayload(form),
         { 'X-User-ID': String(actingUserId) },
       )
+      .then((r) => r.data),
+
+  // The Stocks page's Fitem OUT / IN pop-up (2026-12-24): POST /fitems.
+  // The server works out wastage and total and moves both balances.
+  postFitem: (form: FitemFormValues, type: 'OUT' | 'IN') =>
+    api
+      .post<ApiResponse<StockOutResultRow[]>>('/fitems', {
+        type,
+        given_by: form.given_by,
+        given_to: form.given_to,
+        items: form.items.map((item) => ({
+          item_id: item.item_id,
+          grams: item.grams,
+          touch: item.touch,
+          mtouch: item.mtouch,
+        })),
+      })
       .then((r) => r.data),
 
   postItemChange: (form: ItemChangeFormValues, actingUserId: number) =>

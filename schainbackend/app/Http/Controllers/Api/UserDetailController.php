@@ -358,15 +358,18 @@ class UserDetailController extends Controller
                 // (App\Support\BalanceVisibility).
                 $showBalance = \App\Support\BalanceVisibility::canSeeBalancesOf($user->user_id);
 
+                // Which Cash Management buttons this user's role allows
+                // (2026-12-19, set on the console's Roles page). Every module
+                // since 2026-12-24: the Stocks page's CASH OUT / CASH IN
+                // follow it too.
+                $data['cash_actions'] = \App\Support\CashActions::forRole($user->role);
+
                 if (strtolower($module) === 'cash') {
                     if ($showBalance) {
                         $data['hand_cash'] = sprintf('%0.2f', $user->rak_cash_balance ?? 0);
                         $data['rtgs_cash'] = sprintf('%0.2f', $user->rak_rtgs_balance ?? 0);
                     }
                     $data['last_cash_txn_date'] = $user->last_cash_txn_date ? date('Y-m-d H:i:s', strtotime($user->last_cash_txn_date)) : null;
-                    // Which Cash Management buttons this user's role allows
-                    // (2026-12-19, set on the console's Roles page).
-                    $data['cash_actions'] = \App\Support\CashActions::forRole($user->role);
                 } else {
                     if ($showBalance) {
                         $data['gm'] = sprintf('%0.3f', $user->grams_grand_total ?? 0);

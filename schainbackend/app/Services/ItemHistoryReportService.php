@@ -220,7 +220,11 @@ class ItemHistoryReportService
             'converted_grams' => $conversion->converted_grams,
             'converted_purity' => $conversion->inStock?->purity,
             'alloys' => $alloys,
-            'alloy_grams' => $alloys->reduce(fn ($sum, $a) => bcadd($sum, (string) $a['alloy_grams'], 4), '0.0000'),
+            // The legacy Alloy column (2026-12-24): converted grams − source
+            // grams, kept on the conversion. The alloy item lines above are
+            // only on conversions saved before then.
+            'alloy_grams' => $conversion->alloy_grams
+                ?? bcsub((string) $conversion->converted_grams, (string) $conversion->source_grams, 4),
             'remarks' => $this->ownRemarks($out?->remarks, "Item Conversion from: {$conversion->source_item_id}"),
             'item_remarks' => $out?->item_remarks,
             'bill_id' => $conversion->billing_entry_id,

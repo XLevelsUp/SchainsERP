@@ -22,7 +22,7 @@ function entry(side: 'out' | 'in', userId: number, name: string, id: number, gra
 }
 
 const result: CustomerFitemResult = {
-  item_id: null,
+  item_ids: [],
   user_ids: [],
   from_date: '2026-12-01',
   to_date: '2026-12-10',
@@ -31,13 +31,13 @@ const result: CustomerFitemResult = {
       { user_id: 2, name: 'LK', entries: 2, grams: '381.892', purity: '298.428', wastage: '6.492' },
       { user_id: 3, name: 'SAKTHI CHAINS', entries: 1, grams: '288.776', purity: '272.807', wastage: '8.000' },
     ],
-    count: 2, grams: '670.668', purity: '571.235', wastage: '14.492',
+    count: 2, grams: '670.668', purity: '571.235', wastage: '14.492', grams_with_wastage: '685.160',
   },
   in: {
     rows: [{ user_id: 3, name: 'SAKTHI CHAINS', entries: 1, grams: '16.900', purity: '16.224', wastage: '0.727' }],
-    count: 1, grams: '16.900', purity: '16.224', wastage: '0.727',
+    count: 1, grams: '16.900', purity: '16.224', wastage: '0.727', grams_with_wastage: '17.627',
   },
-  total: { grams: '653.768', purity: '555.011', wastage: '13.765' },
+  total: { grams: '653.768', purity: '555.011', wastage: '13.765', grams_with_wastage: '667.533' },
   entries: [entry('out', 2, 'LK', 11, '200'), entry('out', 2, 'LK', 12, '181.892'), entry('in', 3, 'SAKTHI CHAINS', 13, '16.9')],
   users: [],
   items: [],
@@ -49,14 +49,14 @@ describe('Customer FITEM filters', () => {
     const filters = defaultCustomerFitemFilters()
     expect(filters.from_date.endsWith('-01')).toBe(true)
     expect(filters.user_ids).toEqual([])
-    expect(filters.item_id).toBeNull()
+    expect(filters.item_ids).toEqual([])
   })
 
-  it('sends only what is set, users as user_ids[]', () => {
-    expect(customerFitemQuery({ item_id: null, user_ids: [], from_date: '', to_date: '' })).toEqual({})
-    const query = customerFitemQuery({ item_id: 10, user_ids: [2, 3], from_date: '2026-12-01', to_date: '2026-12-10' })
+  it('sends only what is set, items and users as arrays', () => {
+    expect(customerFitemQuery({ item_ids: [], user_ids: [], from_date: '', to_date: '' })).toEqual({})
+    const query = customerFitemQuery({ item_ids: [10, 11], user_ids: [2, 3], from_date: '2026-12-01', to_date: '2026-12-10' })
     expect(customerFitemQueryString(query)).toBe(
-      '?item_id=10&user_ids%5B%5D=2&user_ids%5B%5D=3&from_date=2026-12-01&to_date=2026-12-10',
+      '?item_ids%5B%5D=10&item_ids%5B%5D=11&user_ids%5B%5D=2&user_ids%5B%5D=3&from_date=2026-12-01&to_date=2026-12-10',
     )
     expect(customerFitemQueryString({})).toBe('')
   })
@@ -72,15 +72,15 @@ describe('Customer FITEM filters', () => {
 })
 
 describe('Customer FITEM export', () => {
-  it('writes Out then In with a Side column, then OUT / IN / TOTAL', () => {
+  it('writes Out then In with a Side column, then OUT / IN / TOTAL as the boxes (grams with wastage)', () => {
     const lines = customerFitemCsv(result).split('\n')
     expect(lines[0]).toBe('"Side","S.No.","Name","Total Grams","Total Purity","Total Wastage","Entries"')
     expect(lines[1]).toBe('"Out","1","LK","381.892","298.428","6.492","2"')
     expect(lines[3]).toBe('"In","1","SAKTHI CHAINS","16.900","16.224","0.727","1"')
     expect(lines.slice(4)).toEqual([
-      '"OUT","Total","","670.668","571.235","14.492",""',
-      '"IN","Total","","16.900","16.224","0.727",""',
-      '"TOTAL","Total","","653.768","555.011","13.765",""',
+      '"OUT","Total","","685.160","571.235","14.492",""',
+      '"IN","Total","","17.627","16.224","0.727",""',
+      '"TOTAL","Total","","667.533","555.011","13.765",""',
     ])
   })
 

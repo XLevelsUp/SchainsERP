@@ -79,10 +79,17 @@ export function formatWeight(value: string | number | null | undefined): string 
   return Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : '—'
 }
 
-/** "Copper 10% · 1.2 g, Silver 5% · 0.6 g", or "—" without alloys. */
-export function alloySummary(row: Pick<ItemConversionRow, 'alloys'>): string {
-  if (!row.alloys.length) return '—'
-  return row.alloys
+/**
+ * The legacy Alloy column (2026-12-24): the conversion's alloy grams (total −
+ * grams), e.g. "2 g". Conversions saved before then may also carry alloy item
+ * lines, listed after it: "2 g (Copper 10% · 1.2 g, Silver 5% · 0.6 g)".
+ */
+export function alloySummary(row: Pick<ItemConversionRow, 'alloys' | 'alloy_grams'>): string {
+  const grams = formatWeight(row.alloy_grams)
+  const head = grams === '—' ? '—' : `${grams} g`
+  if (!row.alloys.length) return head
+  const lines = row.alloys
     .map((a) => `${a.alloy_item_name ?? `Item #${a.alloy_item_id}`} ${formatWeight(a.alloy_percentage)}% · ${formatWeight(a.alloy_grams)} g`)
     .join(', ')
+  return `${head} (${lines})`
 }

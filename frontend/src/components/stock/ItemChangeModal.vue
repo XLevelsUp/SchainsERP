@@ -10,6 +10,7 @@ import { stockApi } from '@/lib/stockApi'
 import { ApiError } from '@/lib/api'
 import { nowDateTimeInputValue, toBackendDateTime } from '@/lib/date'
 import { isMetalItem } from '@/lib/metalItem'
+import { exceedsAvailable, gramsByItem, itemChangeTotal, stockNotAvailableMessage } from '@/lib/stockFormulas'
 import { useOwnItemBalances } from '@/lib/ownItemBalances'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -47,6 +48,13 @@ import type { Item, ItemChangeItemInput, MetalPickerSelection } from '@/types'
 | there replaces the triggering row with one row per lot taken, carrying
 | stock_in_id and the lot's touch. Same pattern as GmsOutModal.
 |
+| One touch (the legacy Item Change, agreed 2026-12-24): Touch, and a
+| worked-out Total = grams × touch ÷ 100 with a Total row. Requested touch
+| is gone: it's sent equal to Touch and the server takes it from Touch, so
+| the gold keeps its purity. From and To the same item marks To and clears
+| the grams; grams above what you hold of the From item are refused
+| ("Stock Not Available"), as on the legacy screen and the server.
+|
 | Which endpoint backs the picker depends on the item:
 |   Metal      -> /stock-details/available-metals (unchanged)
 |   Everything -> /stock-details/available-lots, added in PR #42
@@ -83,7 +91,6 @@ function makeEmptyRow(): ItemChangeItemInput {
     to_item_id: null,
     grams: null,
     from_touch: 100,
-    req_touch: 100,
     remarks: '',
     item_remarks: '',
     added_at: nowDateTimeInputValue(),
@@ -141,7 +148,6 @@ function handleMetalConfirm(selection: MetalPickerSelection[]) {
     to_item_id: source.to_item_id,
     grams: lot.taken,
     from_touch: lot.touch,
-    req_touch: source.req_touch,
     remarks: source.remarks,
     item_remarks: [source.item_remarks, `Lot #${lot.id} (${lot.party_name})`]
       .filter(Boolean)
@@ -149,12 +155,48 @@ function handleMetalConfirm(selection: MetalPickerSelection[]) {
     added_at: source.added_at,
   }))
   rows.value.splice(index, 1, ...lotRows)
+  checkAvailable(lotRows[0]!)
 }
 
-// Mirrors StockOutService::createItemChange()'s fallback formula — display
-// preview only; the server derives the final purity.
-function purityFor(row: ItemChangeItemInput): number {
-  return ((row.grams ?? 0) * (row.req_touch ?? 0)) / 100
+// One touch (the legacy Item Change, agreed 2026-12-24): Total = grams ×
+// touch ÷ 100, and the gold enters the new item at the same touch, so
+// purity doesn't change. A preview; the server works it out again.
+function totalFor(row: ItemChangeItemInput): number {
+  return itemChangeTotal(row.grams, row.from_touch)
+}
+const totals = computed(() => ({
+  grams: rows.value.reduce((sum, r) => sum + (r.grams ?? 0), 0),
+  touch: rows.value.reduce((sum, r) => sum + (r.from_touch ?? 0), 0),
+  total: rows.value.reduce((sum, r) => sum + totalFor(r), 0),
+}))
+
+// From = To: the legacy screen marks To red and clears the grams.
+function onToItemSelect(row: ItemChangeItemInput, index: number, itemId: number | null) {
+  row.to_item_id = itemId
+  if (itemId !== null && itemId === row.from_item_id) {
+    row.grams = null
+    fieldErrors.value[`${index}.to_item_id`] = `Row ${index + 1}: From and To are the same item.`
+  } else {
+    delete fieldErrors.value[`${index}.to_item_id`]
+  }
+}
+
+// "Stock Not Available" (legacy): no more grams than you hold of the From
+// item, added up over the rows. Refused grams are cleared, as there.
+function availabilityError(itemId: number | null): string | null {
+  if (itemId === null) return null
+  const available = balances.gramsOf(itemId)
+  const asked = gramsByItem(rows.value, (r) => r.from_item_id, (r) => r.grams).get(itemId) ?? 0
+  if (!exceedsAvailable(available, asked)) return null
+  return stockNotAvailableMessage(props.items.find((i) => i.item_id === itemId)?.item_name ?? 'This item', available ?? 0)
+}
+function checkAvailable(row: ItemChangeItemInput) {
+  if (row.grams === null) return
+  const message = availabilityError(row.from_item_id)
+  if (message) {
+    toast.show(message, 'error')
+    row.grams = null
+  }
 }
 
 function validate(): boolean {
@@ -174,11 +216,10 @@ function validate(): boolean {
       fieldErrors.value[`${index}.grams`] = `Row ${index + 1}: grams must be greater than 0.`
     }
     if (row.from_touch === null || row.from_touch < 0 || row.from_touch > 100) {
-      fieldErrors.value[`${index}.from_touch`] = `Row ${index + 1}: from-touch must be between 0 and 100.`
+      fieldErrors.value[`${index}.from_touch`] = `Row ${index + 1}: touch must be between 0 and 100.`
     }
-    if (row.req_touch === null || row.req_touch < 0 || row.req_touch > 100) {
-      fieldErrors.value[`${index}.req_touch`] = `Row ${index + 1}: requested touch must be between 0 and 100.`
-    }
+    const unavailable = availabilityError(row.from_item_id)
+    if (unavailable && !fieldErrors.value[`${index}.grams`]) fieldErrors.value[`${index}.grams`] = unavailable
   })
 
   const firstError = Object.values(fieldErrors.value)[0]
@@ -291,7 +332,7 @@ async function handleSubmit() {
               :options="itemOptions"
               :reload="reloadItems ? reloadItemOptions : undefined"
               :error="fieldErrors[`${index}.to_item_id`]"
-              @update:model-value="(v) => (row.to_item_id = v as number | null)"
+              @update:model-value="(v) => onToItemSelect(row, index, v as number | null)"
             />
           </div>
 
@@ -304,28 +345,24 @@ async function handleSubmit() {
               step="0.001"
               size="sm"
               :error="fieldErrors[`${index}.grams`]"
-              @update:model-value="(v) => (row.grams = v === '' ? null : Number(v))"
+              @update:model-value="(v) => { row.grams = v === '' ? null : Number(v); checkAvailable(row) }"
             />
             <BaseInput
               :id="`from_touch_${index}`"
               :model-value="row.from_touch === null ? '' : String(row.from_touch)"
-              label="From touch"
+              label="Touch"
               type="number"
               step="0.001"
               size="sm"
               :error="fieldErrors[`${index}.from_touch`]"
               @update:model-value="(v) => (row.from_touch = v === '' ? null : Number(v))"
             />
-            <BaseInput
-              :id="`req_touch_${index}`"
-              :model-value="row.req_touch === null ? '' : String(row.req_touch)"
-              label="Requested touch"
-              type="number"
-              step="0.001"
-              size="sm"
-              :error="fieldErrors[`${index}.req_touch`]"
-              @update:model-value="(v) => (row.req_touch = v === '' ? null : Number(v))"
-            />
+            <div class="flex flex-col gap-1">
+              <span class="text-xs font-medium text-slate-700">Total</span>
+              <span class="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-right font-figure text-sm tabular-nums text-gold-700">
+                {{ totalFor(row).toFixed(3) }}
+              </span>
+            </div>
             <button
               type="button"
               class="mb-1 justify-self-start rounded-md p-2 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
@@ -354,10 +391,14 @@ async function handleSubmit() {
             />
           </div>
 
-          <p class="mt-2 text-xs text-slate-500">
-            Computed purity: <span class="font-medium text-slate-700">{{ purityFor(row).toFixed(4) }}</span>
-            <span class="italic"> (server calculates the final values; this is a preview)</span>
-          </p>
+        </div>
+
+        <!-- The legacy Total row: Grams, Touch, Total. -->
+        <div class="flex items-center justify-end gap-5 rounded-md bg-slate-50 px-3 py-1.5 text-xs text-slate-500">
+          <span>Total</span>
+          <span>Grams <span class="ml-1 font-figure text-[13px] font-semibold text-slate-900 tabular-nums">{{ totals.grams.toFixed(3) }}</span></span>
+          <span>Touch <span class="ml-1 font-figure text-[13px] font-semibold text-slate-900 tabular-nums">{{ totals.touch.toFixed(3) }}</span></span>
+          <span>Total <span class="ml-1 font-figure text-[13px] font-semibold text-gold-700 tabular-nums">{{ totals.total.toFixed(3) }}</span></span>
         </div>
       </section>
 

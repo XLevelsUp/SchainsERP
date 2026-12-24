@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import SpecialPasswordDialog from '@/admin/components/SpecialPasswordDialog.vue'
 import { LOGIN_PASSWORD_PROMPT } from '@/lib/confirmDelete'
 import {
@@ -44,6 +45,28 @@ describe('special password switch', () => {
     const wrapper = mount(SpecialPasswordDialog, { props, attachTo: document.body })
     expect(wrapper.emitted('confirm')).toEqual([['']])
     expect(document.body.textContent).not.toContain('Special password')
+  })
+
+  // A company page reloaded in the browser: the prompt opens before the first
+  // API response says the password is off.
+  it('confirms once when it learns it is off after opening', async () => {
+    const wrapper = mount(SpecialPasswordDialog, { props, attachTo: document.body })
+    noteSpecialPasswordSwitch(headers('0'))
+    await nextTick()
+    expect(wrapper.emitted('confirm')).toEqual([['']])
+    expect(document.body.textContent).not.toContain('Special password')
+    noteSpecialPasswordSwitch(headers('1'))
+    await nextTick()
+    noteSpecialPasswordSwitch(headers('0'))
+    await nextTick()
+    expect(wrapper.emitted('confirm')).toHaveLength(1)
+  })
+
+  it('does not confirm again while a typed password is being checked', async () => {
+    const wrapper = mount(SpecialPasswordDialog, { props: { ...props, submitting: true }, attachTo: document.body })
+    noteSpecialPasswordSwitch(headers('0'))
+    await nextTick()
+    expect(wrapper.emitted('confirm')).toBeUndefined()
   })
 
   it('switched off, it still shows when the server refuses', () => {

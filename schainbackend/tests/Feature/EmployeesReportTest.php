@@ -14,7 +14,8 @@ use Tests\TestCase;
 
 /**
  * The company group's Employees page (2026-12-02): the balance sheet for
- * every EMPLOYEE-role user (active or not), Grams / Purity to 4 decimals,
+ * the EMPLOYEE-role users (active or not; in the app only the head's mapped
+ * ones, 2026-12-23), Grams / Purity to 4 decimals,
  * Per(%) from the 3-decimal values like the legacy screen, outside vendors
  * flagged. Heads only in the app; an admin's special password every load.
  */
@@ -50,6 +51,18 @@ class EmployeesReportTest extends TestCase
         // Left out: other roles and deleted employees.
         $this->makeUser('em_salary', $salaryRole->id, 5, 4);
         $this->makeUser('em_gone', $employeeRole->id, 5, 4, ['is_delete' => true]);
+
+        // The app lists only the head's mapped employees (2026-12-23).
+        foreach (UserDetail::where('role_id', $employeeRole->id)->pluck('user_id') as $id) {
+            $this->mapTo($this->head, $id);
+        }
+        // Left out of the app: an employee mapped to nobody.
+        $this->makeUser('em_unmapped', $employeeRole->id, 7, 6);
+    }
+
+    private function mapTo(UserDetail $head, int $userId): void
+    {
+        DB::table('head_employee_mappings')->insert(['head_id' => $head->user_id, 'employee_id' => $userId]);
     }
 
     private function makeUser(string $userName, int $roleId, float $grams, float $purity, array $extra = []): UserDetail
@@ -80,7 +93,7 @@ class EmployeesReportTest extends TestCase
         return collect(array_merge($data['out']['rows'], $data['in']['rows']))->keyBy('name');
     }
 
-    public function test_a_head_sees_every_employee_to_four_decimals(): void
+    public function test_a_head_sees_its_mapped_employees_to_four_decimals(): void
     {
         $this->signInAs($this->head);
 
@@ -116,11 +129,6 @@ class EmployeesReportTest extends TestCase
         $this->assertSame('0.000', $rows['EM_CASTING']['percent']);
 
         // Roles History follows the same rule.
-        // (The app's Roles History lists only the head's mapped users, 2026-12-23.)
-        \Illuminate\Support\Facades\DB::table('head_employee_mappings')->insert([
-            'head_id' => $this->head->user_id,
-            'employee_id' => \App\Models\UserDetail::where('name', 'EM_RAJU')->value('user_id'),
-        ]);
         $rh = $this->rows($this->getJson('/api/v1/stock/reports/roles-history', $this->withSpecialPassword())->json('data'));
         $this->assertSame('0.000', $rh['EM_RAJU']['percent']);
         $this->assertSame('-0.000', $rh['EM_RAJU']['purity']);
@@ -136,13 +144,26 @@ class EmployeesReportTest extends TestCase
         $this->getJson('/api/v1/stock/reports/employees', $this->withSpecialPassword())->assertForbidden();
     }
 
-    public function test_the_console_sees_the_same_with_its_own_special_password(): void
+    public function test_another_head_sees_only_its_own_employees(): void
+    {
+        $otherHead = $this->makeUser('em_head2', $this->head->role_id, 0, 0);
+        $this->mapTo($otherHead, UserDetail::where('user_name', 'em_unmapped')->value('user_id'));
+        $this->signInAs($otherHead);
+
+        $data = $this->getJson('/api/v1/stock/reports/employees', $this->withSpecialPassword())->assertOk()->json('data');
+
+        $this->assertSame(['EM_UNMAPPED'], array_column($data['out']['rows'], 'name'));
+        $this->assertSame([], $data['in']['rows']);
+    }
+
+    public function test_the_console_sees_every_employee_with_its_own_special_password(): void
     {
         $this->signInToAdminConsoleAs($this->admin);
 
         $this->getJson('/api/v1/admin/reports/employees')->assertStatus(422);
         $data = $this->getJson('/api/v1/admin/reports/employees', $this->withSpecialPassword())->assertOk()->json('data');
-        $this->assertSame(5, $data['out']['count']);
+        // Mapped or not.
+        $this->assertSame(['EM_POLISH', 'EM_RABI', 'EM_UNMAPPED', 'EM_JOBWORK', 'EM_TOTON', 'EM_KAMBI'], array_column($data['out']['rows'], 'name'));
         $this->assertSame(3, $data['in']['count']);
     }
 }

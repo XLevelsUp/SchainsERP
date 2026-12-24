@@ -19,3 +19,14 @@ export function numericWastageWeight(row: NumericWastageFigures): number {
 export function numericWastagePurity(row: NumericWastageFigures): number {
   return (((row.grams ?? 0) + numericWastageWeight(row)) * (row.touch ?? 0)) / 100
 }
+
+// The legacy "Add Numeric Wastages" dialog (2026-12-24) shows WValue and
+// Total only once both the pieces and the wastage per piece are filled in
+// (non-zero); until then both boxes are blank. null = blank.
+export function numericWastageShown(row: NumericWastageFigures): { wvalue: number; total: number } | null {
+  if (!row.no_of_pcs || !row.waste_total) return null
+  return { wvalue: numericWastageWeight(row), total: numericWastagePurity(row) }
+}
+
+// A new row's touch in that dialog: 92, and picking an item leaves it alone.
+export const NUMERIC_WASTAGE_NEW_ROW_TOUCH = 92

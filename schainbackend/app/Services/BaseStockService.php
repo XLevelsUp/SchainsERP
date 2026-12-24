@@ -19,6 +19,56 @@ abstract class BaseStockService
     }
 
     /**
+     * "Stock Not Available" (the legacy Stocks screen, agreed 2026-12-24):
+     * grams can't leave an item the user doesn't hold. The legacy screen
+     * refuses when the item's grams are below zero or below what is asked
+     * for; here the whole request is added up per item, so two rows can't
+     * together take more than is there. Locks the user's item rows, so two
+     * requests can't both pass on the same grams.
+     *
+     * @param  array<int|string, string|float|int>  $gramsByItem  item_id => grams asked for
+     */
+    protected function assertItemsAvailable(int $userId, array $gramsByItem): void
+    {
+        foreach ($gramsByItem as $itemId => $grams) {
+            $available = $this->num(UsersItemsMapping::where('user_id', $userId)
+                ->where('item_id', (int) $itemId)
+                ->lockForUpdate()
+                ->value('item_grams_total') ?? '0');
+            $asked = $this->num($grams);
+            if (bccomp($available, '0', 4) < 0 || bccomp($available, $asked, 4) < 0) {
+                $name = \App\Models\Item::where('item_id', (int) $itemId)->value('item_name') ?? "Item #{$itemId}";
+                throw new \InvalidArgumentException(sprintf(
+                    'Stock Not Available: %s has %s g, %s g asked for.',
+                    $name,
+                    bcadd($available, '0', 3),
+                    bcadd($asked, '0', 3),
+                ));
+            }
+        }
+    }
+
+    /**
+     * Grams asked for per item across a request's rows.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array<int, string>
+     */
+    protected function gramsByItem(array $rows, string $itemKey, string $gramsKey, ?callable $include = null): array
+    {
+        $totals = [];
+        foreach ($rows as $row) {
+            if ($include !== null && !$include($row)) {
+                continue;
+            }
+            $itemId = (int) $row[$itemKey];
+            $totals[$itemId] = $this->add($totals[$itemId] ?? '0', $row[$gramsKey]);
+        }
+
+        return $totals;
+    }
+
+    /**
      * Perform BCMath addition with 4 decimal places.
      */
     protected function add($a, $b): string
