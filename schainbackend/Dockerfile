@@ -16,8 +16,12 @@ RUN apt-get update && apt-get install -y \
     exif \
     pcntl \
     zip \
+    opcache \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
+
+# OPcache settings (docker/opcache.ini): compile Laravel once, not per request.
+COPY docker/opcache.ini /usr/local/etc/php/conf.d/zz-opcache.ini
 
 # Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

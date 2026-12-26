@@ -208,6 +208,34 @@ class DashboardTest extends TestCase
         $this->assertSame($report['cash']['total_count'], $twoDaysAgo['cash']['entries']);
     }
 
+    public function test_the_week_query_gives_each_day_exactly_its_own_one_day_totals(): void
+    {
+        // Entries spread over the week, both heads, one just before midnight.
+        $this->seedToday();
+        foreach ([[1, '09:15'], [3, '23:30'], [3, '00:05'], [5, '14:00']] as [$daysAgo, $time]) {
+            $this->actAs($this->head);
+            $this->postJson('/api/v1/stock/out', $this->entry($this->head, $this->customer, 10 + $daysAgo))->assertStatus(201);
+            $this->cash('EXPENSE', $this->head, $this->customer, 100 * $daysAgo);
+            $when = now()->subDays($daysAgo)->setTimeFromTimeString($time);
+            DB::table('stock_details')->where('stock_id', DB::table('stock_details')->max('stock_id'))->update(['added_at' => $when]);
+            DB::table('cash_txn_details')->where('txn_id', DB::table('cash_txn_details')->max('txn_id'))->update(['created_at' => $when]);
+        }
+
+        $reports = app(\App\Services\ReportService::class);
+        $from = now()->subDays(6)->format('Y-m-d');
+        $to = date('Y-m-d');
+        foreach ([$this->head->user_id, null] as $headId) {
+            $expected = [];
+            for ($d = 6; $d >= 0; $d--) {
+                $expected[] = $reports->getOneDayTotals($headId, now()->subDays($d)->format('Y-m-d'));
+            }
+            $this->assertEquals($expected, $reports->getDailyTotals($headId, $from, $to));
+        }
+        $threeDaysAgo = $reports->getDailyTotals($this->head->user_id, $from, $to)[3];
+        $this->assertSame(2, $threeDaysAgo['stock']['out']['entries']);
+        $this->assertEquals(600, $threeDaysAgo['cash']['out']['amount']);
+    }
+
     public function test_a_head_sees_everyones_latest_actions_and_others_their_own(): void
     {
         $this->seedToday(); // writes STOCK_OUT / STOCK_IN logs by both heads

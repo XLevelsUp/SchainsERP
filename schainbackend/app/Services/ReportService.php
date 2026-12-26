@@ -1147,6 +1147,22 @@ class ReportService
             ->groupBy('stock_type')
             ->get();
 
+        $cashRows = $this->oneDayCashQuery([], $headId, $date, $date)->reorder()->toBase()
+            ->selectRaw('type, COUNT(*) AS entries, COALESCE(SUM(amount), 0) AS amount')
+            ->groupBy('type')
+            ->get();
+
+        return $this->dayTotals($date, $stockRows, $cashRows);
+    }
+
+    /**
+     * One day's totals from its grouped rows (stock: stock_type, entries,
+     * grams, purity; cash: type, entries, amount). Shared by
+     * getOneDayTotals() and getDailyTotals(), so a bar always equals that
+     * day's report.
+     */
+    private function dayTotals(string $date, iterable $stockRows, iterable $cashRows): array
+    {
         $zero = ['entries' => 0, 'grams' => '0', 'purity' => '0'];
         $stock = $stockIn = $stockOut = $zero;
         foreach ($stockRows as $row) {
@@ -1158,11 +1174,6 @@ class ReportService
                 $stockOut = $this->addTotals($stockOut, $line);
             }
         }
-
-        $cashRows = $this->oneDayCashQuery([], $headId, $date, $date)->reorder()->toBase()
-            ->selectRaw('type, COUNT(*) AS entries, COALESCE(SUM(amount), 0) AS amount')
-            ->groupBy('type')
-            ->get();
 
         $cash = ['in' => ['entries' => 0, 'amount' => '0'], 'out' => ['entries' => 0, 'amount' => '0']];
         foreach ($cashRows as $row) {
@@ -1192,18 +1203,44 @@ class ReportService
 
     /**
      * One Day Action's totals for every day from $from to $to (both
-     * included), oldest first: the Dashboard's daily bars (2026-12-16). One
-     * getOneDayTotals() per day, so each bar is exactly that day's report.
+     * included), oldest first: the Dashboard's daily bars (2026-12-16).
+     * One stock and one cash query for the whole range, grouped by day
+     * (2026-12-26; it was two queries per day, each ~60 ms away on Aiven),
+     * then each day built by dayTotals(), as getOneDayTotals() builds it.
+     * The day is the date part of added_at / created_at, as whereDate().
      */
     public function getDailyTotals(?int $headId, string $from, string $to): array
     {
+        $stockDay = $this->dateOf('added_at');
+        $stockRows = $this->oneDayStockQuery([], $headId, $from, $to)->reorder()->toBase()
+            ->selectRaw("{$stockDay} AS day, stock_type, COUNT(*) AS entries, COALESCE(SUM(grams), 0) AS grams, COALESCE(SUM(purity), 0) AS purity")
+            ->groupByRaw("{$stockDay}, stock_type")
+            ->get()
+            ->groupBy(fn ($row) => substr((string) $row->day, 0, 10));
+
+        $cashDay = $this->dateOf('created_at');
+        $cashRows = $this->oneDayCashQuery([], $headId, $from, $to)->reorder()->toBase()
+            ->selectRaw("{$cashDay} AS day, type, COUNT(*) AS entries, COALESCE(SUM(amount), 0) AS amount")
+            ->groupByRaw("{$cashDay}, type")
+            ->get()
+            ->groupBy(fn ($row) => substr((string) $row->day, 0, 10));
+
         $days = [];
         $end = new \DateTimeImmutable($to);
         for ($day = new \DateTimeImmutable($from); $day <= $end; $day = $day->modify('+1 day')) {
-            $days[] = $this->getOneDayTotals($headId, $day->format('Y-m-d'));
+            $date = $day->format('Y-m-d');
+            $days[] = $this->dayTotals($date, $stockRows->get($date, []), $cashRows->get($date, []));
         }
 
         return $days;
+    }
+
+    /** SQL for a timestamp column's date, "YYYY-MM-DD" (PostgreSQL, and SQLite for the tests). */
+    private function dateOf(string $column): string
+    {
+        return \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'sqlite'
+            ? "date({$column})"
+            : "CAST({$column} AS DATE)";
     }
 
     private function addTotals(array $a, array $b): array
