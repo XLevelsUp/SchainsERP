@@ -9,8 +9,11 @@ withDefaults(
     badge?: string
     badgeClass?: string
     maxWidth?: string
+    // Extra classes for the title, e.g. plain-arrows ("Available => 9.253").
+    titleClass?: string
   }>(),
   {
+    titleClass: undefined,
     badge: undefined,
     badgeClass: 'bg-slate-600',
     maxWidth: 'max-w-6xl',
@@ -41,7 +44,7 @@ const titleId = useId()
       >
         <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div class="flex items-center gap-3">
-            <h2 :id="titleId" class="text-base font-semibold text-slate-900">{{ title }}</h2>
+            <h2 :id="titleId" class="text-base font-semibold text-slate-900" :class="titleClass">{{ title }}</h2>
             <span
               v-if="badge"
               class="rounded-full px-2.5 py-1 text-xs font-semibold text-white"

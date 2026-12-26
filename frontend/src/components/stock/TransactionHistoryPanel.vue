@@ -466,7 +466,7 @@ defineExpose({ refresh: () => load() })
       <div v-if="isLoading && rows.length === 0" class="py-6 text-center text-sm text-slate-500">
         Loading transactions…
       </div>
-      <table v-else class="min-w-full text-[13px] leading-[18px]">
+      <table v-else class="legacy-bordered min-w-full text-[13px] leading-[18px]">
         <thead class="sticky top-0 z-10 bg-white">
           <tr class="bg-gold-50 font-semibold text-ink-900">
             <td

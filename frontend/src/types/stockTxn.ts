@@ -13,10 +13,11 @@ export interface ItemChangeItemInput {
   // One touch (legacy, 2026-12-24): sent as req_touch too, which the server
   // takes from from_touch anyway.
   from_touch: number | null
-  remarks: string
-  item_remarks: string
-  // Per-item, not form-level — see StockOutItemInput's comment.
-  added_at: string
+  // The legacy dialog has no Date-Time or remarks (2026-12-26): the server
+  // dates the entry when saved and writes its own remark.
+  remarks?: string
+  item_remarks?: string
+  added_at?: string
 }
 
 // No user: Item Change is always on the logged-in user's own stock, and the
@@ -50,12 +51,12 @@ export interface ItemConversionItemInput {
   source_grams: number | null
   source_touch: number | null
   target_touch: number | null
-  remarks: string
-  item_remarks: string
+  // No Date-Time or remarks on the legacy dialog (2026-12-26): see Item Change.
+  remarks?: string
+  item_remarks?: string
   // No alloy items since 2026-12-24: the legacy Alloy column is worked out
   // (total − grams) and the server keeps it on the conversion.
-  // Per-item, not form-level — see StockOutItemInput's comment.
-  added_at: string
+  added_at?: string
 }
 
 // No user: like Item Change, always the logged-in user's own stock (2026-11-13).

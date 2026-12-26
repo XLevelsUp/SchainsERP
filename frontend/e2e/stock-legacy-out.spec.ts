@@ -50,6 +50,58 @@ test.describe('app', () => {
     await panel.getByRole('button', { name: 'Remove row' }).click()
   })
 
+  test('NEW OUT starts on GOLD and lists the head\'s items as "NAME => grams", names in full', async ({ page }, testInfo) => {
+    await openStocks(page)
+    await page.getByRole('button', { name: 'NEW OUT', exact: true }).click()
+    const panel = page.locator('section[aria-label="Out"]')
+    const itemBox = panel.getByLabel('Item', { exact: true })
+
+    // The legacy afterInsert picks GOLD (when the head holds it).
+    await expect(itemBox).toContainText(/GOLD => -?\d/, { timeout: 15_000 })
+    // The picked "GOLD => 414.011" reads in full in the closed box (column 200px, 2026-12-25).
+    const boxCut = await itemBox.locator('button span.truncate').first().evaluate((s) => s.scrollWidth > s.clientWidth + 1)
+    expect(boxCut).toBe(false)
+
+    // On the name: in this narrow box the centre is the clear (×) button.
+    await itemBox.click({ position: { x: 20, y: 15 } })
+    const options = page.getByRole('listbox').getByRole('option')
+    await expect(options.first()).toBeVisible()
+    const labels = await options.allInnerTexts()
+    expect(labels.length).toBeGreaterThan(0)
+    for (const label of labels) expect(label.trim()).toMatch(/^.+ => -?\d+(\.\d{1,3})?$/)
+
+    // No name is cut short: every label fits its line (it wraps instead).
+    const cut = await options.evaluateAll((els) =>
+      els.map((el) => el.querySelector('span')!).filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent),
+    )
+    expect(cut).toEqual([])
+    // "=>" as typed, not Inter's ⇒ arrow (2026-12-25).
+    const features = await options.first().locator('span').first().evaluate((s) => getComputedStyle(s).fontFeatureSettings)
+    expect(features).toContain('"calt" 0')
+    await shot(page, testInfo, 'app-stock-new-out-items')
+
+    // A FITEM item opens the Fitem pop-up: its title and Item list read "=>" too. Closed, never saved.
+    const fitem = labels.find((l) => /^FITEM/i.test(l.trim()))
+    if (fitem) {
+      await options.filter({ hasText: fitem.trim() }).first().click()
+      const dialog = page.getByRole('dialog')
+      // The title reads "Available => …" until the head's grams load; then the list has them too.
+      const title = dialog.getByRole('heading', { name: /Available => -?\d/ })
+      await expect(title).toBeVisible({ timeout: 30_000 })
+      await expect(title).toHaveCSS('font-feature-settings', '"calt" 0')
+      await dialog.getByLabel('Item', { exact: true }).click({ position: { x: 20, y: 15 } })
+      const fitemOptions = page.getByRole('listbox').getByRole('option')
+      for (const label of await fitemOptions.allInnerTexts()) expect(label.trim()).toMatch(/^FITEM.* => -?\d+(\.\d{1,3})?$/i)
+      await shot(page, testInfo, 'app-stock-fitem-items')
+      await page.keyboard.press('Escape')
+      await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+      await expect(dialog).toHaveCount(0)
+    } else {
+      await page.keyboard.press('Escape')
+    }
+    await panel.getByRole('button', { name: 'Remove row' }).click()
+  })
+
   test('NEW IN uses the legacy purity and FITEM opens the Fitem IN pop-up', async ({ page }, testInfo) => {
     await openStocks(page)
     await page.getByRole('button', { name: 'NEW IN', exact: true }).click()
@@ -66,7 +118,7 @@ test.describe('app', () => {
     await page.getByRole('option', { name: 'FITEM', exact: true }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText('Create new Fitem Entry')
-    await expect(dialog).toContainText('IN')
+    await expect(dialog.locator('[data-direction="in"]')).toBeVisible()
     await expect(dialog.getByLabel('MTouch')).toBeVisible()
     await expect(dialog).toContainText(/Available => \d/, { timeout: 30_000 }) // the head's FITEM grams (0 without a row)
     await shot(page, testInfo, 'app-stock-fitem-in')
@@ -75,35 +127,114 @@ test.describe('app', () => {
     await panel.getByRole('button', { name: 'Remove row' }).click()
   })
 
-  test('Item Change has one Touch and a Total', async ({ page }, testInfo) => {
+  // The legacy Metal Entry lot picker (2026-12-26), opened from NEW OUT's METAL; closed unsaved.
+  test('METAL on NEW OUT opens the legacy Metal Entry picker', async ({ page }, testInfo) => {
+    await openStocks(page)
+    await page.getByRole('button', { name: 'NEW OUT', exact: true }).click()
+    const panel = page.locator('section[aria-label="Out"]')
+    const itemBox = panel.getByLabel('Item', { exact: true })
+    await expect(itemBox).toContainText(/=>/, { timeout: 15_000 })
+    await itemBox.click({ position: { x: 20, y: 15 } })
+    const metal = page.getByRole('listbox').getByRole('option').filter({ hasText: /^metal =>/i }).first()
+    test.skip(!(await metal.count()), 'The head holds no METAL')
+    await metal.click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Metal Entry' })).toBeVisible()
+    for (const name of ['Required', 'Taken', 'Remaining']) await expect(dialog.getByLabel(name, { exact: true })).toBeVisible()
+    const headers = await dialog.locator('thead th').allInnerTexts()
+    expect(headers.map((h) => h.trim())).toEqual(['ID', 'Grams', 'Touch', 'Purity', 'Party Name', 'Taken', 'Balance'])
+    await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveCount(0)
+    await shot(page, testInfo, 'app-stock-metal-entry')
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click() // the ×: the legacy picker has no Close button
+    await expect(dialog).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Remove row' }).click()
+  })
+
+  // The legacy Item Change (2026-12-26): one line per entry, no Date-Time or
+  // remarks, both items on GOLD. Filled, never saved (stock writes blocked).
+  test('Item Change is one legacy line: From, To, Grams, Touch, Total, Action', async ({ page }, testInfo) => {
+    await page.route('**/api/v1/stock/**', (route) => (route.request().method() === 'GET' ? route.continue() : route.abort()))
     await openStocks(page)
     const button = page.getByRole('button', { name: 'ITEM CHANGE', exact: true })
     test.skip(!(await button.count()), 'The signed-in user has no Item Change permission')
     await button.click()
 
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByLabel('Touch', { exact: true })).toBeVisible()
-    await expect(dialog.getByText('Requested touch')).toHaveCount(0)
-    await expect(dialog.getByText('Total', { exact: true }).first()).toBeVisible()
+    const headers = await dialog.locator('thead th').allInnerTexts()
+    expect(headers.map((h) => h.trim())).toEqual(['From Item', 'To Item', 'Grams', 'Touch', 'Total', 'Action'])
+    await expect(dialog.getByText('Date-Time')).toHaveCount(0)
+    await expect(dialog.getByText('Remarks')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true }).last()).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+
+    // Every field of the entry on one line.
+    const row = dialog.locator('tr[data-row="item-change"]').first()
+    const tops = await row.locator('.legacy-h30, output').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    expect(new Set(tops).size).toBe(1)
+
+    // From and To start on GOLD (when the head holds it), named in full.
+    const from = row.getByLabel('From Item', { exact: true })
+    const to = row.getByLabel('To Item', { exact: true })
+    await expect(from).toContainText(/GOLD => -?\d/, { timeout: 15_000 })
+    await expect(to).toContainText(/GOLD => -?\d/)
+    const cut = await from.locator('button span.truncate').first().evaluate((s) => s.scrollWidth > s.clientWidth + 1)
+    expect(cut).toBe(false)
+
+    // Same item: typed grams are cleared (the legacy check).
+    await row.getByLabel('Grams').fill('1')
+    await expect(row.getByLabel('Grams')).toHaveValue('')
+
+    // Total = grams × touch ÷ 100 once To differs (0.5 × 90 ÷ 100 = 0.450),
+    // unless the head holds too little GOLD ("Stock Not Available").
+    await to.click({ position: { x: 20, y: 15 } })
+    const other = page.getByRole('listbox').getByRole('option').filter({ hasNotText: /^GOLD =>/ }).first()
+    if (await other.count()) {
+      await other.click()
+      await row.getByLabel('Touch').fill('90')
+      await row.getByLabel('Grams').fill('0.5')
+      if ((await row.getByLabel('Grams').inputValue()) === '0.5') await expect(row.getByLabel('Total')).toHaveText('0.450')
+    } else {
+      await page.keyboard.press('Escape')
+    }
     await shot(page, testInfo, 'app-stock-item-change')
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+    await expect(dialog).toHaveCount(0)
   })
 
-  test('Item Conversion shows Total and Alloy, with no alloy items', async ({ page }, testInfo) => {
+  test('Item Conversion is one legacy line with Total and Alloy', async ({ page }, testInfo) => {
+    await page.route('**/api/v1/stock/**', (route) => (route.request().method() === 'GET' ? route.continue() : route.abort()))
     await openStocks(page)
     const button = page.getByRole('button', { name: 'ITEM CONVERSION', exact: true })
     test.skip(!(await button.count()), 'The signed-in user has no Item Conversion permission')
     await button.click()
 
     const dialog = page.getByRole('dialog')
+    const headers = await dialog.locator('thead th').allInnerTexts()
+    expect(headers.map((h) => h.trim())).toEqual(['From Item', 'To Item', 'Grams', 'From Touch', 'Req Touch', 'Total', 'Alloy', 'Action'])
+    await expect(dialog.getByText('Date-Time')).toHaveCount(0)
     await expect(dialog.getByRole('button', { name: 'Add alloy' })).toHaveCount(0)
-    await dialog.getByLabel('Source grams').fill('10')
-    await dialog.getByLabel('Source touch').fill('90')
-    await dialog.getByLabel('Target touch').fill('75')
-    await expect(dialog).toContainText('12.000') // Total
-    await expect(dialog).toContainText('2.000') // Alloy = 12 − 10
+
+    const row = dialog.locator('tr[data-row="item-conversion"]').first()
+    const tops = await row.locator('.legacy-h30, output').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+    expect(new Set(tops).size).toBe(1)
+    // From starts on "Select", To on GOLD.
+    await expect(row.getByLabel('From Item', { exact: true })).toContainText('Select')
+    await expect(row.getByLabel('To Item', { exact: true })).toContainText(/GOLD => -?\d/, { timeout: 15_000 })
+
+    await row.getByLabel('From Touch').fill('90')
+    await row.getByLabel('Req Touch').fill('75')
+    await row.getByLabel('Grams').fill('10') // no From item yet: nothing to check against
+    await expect(row.getByLabel('Total')).toHaveText('12.000')
+    await expect(row.getByLabel('Alloy')).toHaveText('2.000') // 12 − 10
+
+    // An added line starts at From Touch 92 (the legacy afterInsert).
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(dialog.locator('tr[data-row="item-conversion"]').nth(1).getByLabel('From Touch')).toHaveValue('92')
     await shot(page, testInfo, 'app-stock-item-conversion')
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+    await expect(dialog).toHaveCount(0)
   })
 
   // The legacy GMS and Numeric Wastage dialogs (2026-12-24): fields and
@@ -194,6 +325,31 @@ test.describe('app', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
+  // Phone Number Search lists users as the Users dropdown does, and the other way round (2026-12-24).
+  test('Phone Number Search and the Users dropdown find each other\'s users', async ({ page }, testInfo) => {
+    await openStocks(page)
+    // Users -> phone: read a user's phone off the dropdown, search it there too.
+    await page.locator('#stock-user-picker').click()
+    const first = page.getByRole('option').first()
+    await expect(first).toBeVisible({ timeout: 30_000 })
+    const label = (await first.innerText()).trim()
+    const phone = /, (\d{10})\)/.exec(label)?.[1]
+    expect(phone, label).toBeTruthy()
+    await page.getByPlaceholder('Search…').fill(phone!.slice(0, 6))
+    await expect(page.getByRole('option', { name: label })).toBeVisible()
+    await page.keyboard.press('Escape')
+    // Phone -> users: the first digits open the list with the same label.
+    const box = page.locator('#stock-phone-search')
+    await box.fill(phone!.slice(0, 5))
+    const list = page.getByRole('listbox', { name: 'Users with this phone number' })
+    await expect(list.getByRole('option', { name: label })).toBeVisible()
+    await shot(page, testInfo, 'app-stock-phone-search')
+    await list.getByRole('option', { name: label }).click()
+    await expect(page.locator('#stock-user-picker')).toContainText(label.slice(0, 20))
+    await expect(box).toHaveValue(phone!)
+    await expect(list).toHaveCount(0)
+  })
+
   test('a user picked in the Numeric Wastage OUT dialog is picked on the page too', async ({ page }) => {
     await page.route('**/api/v1/stock/**', (route) => (route.request().method() === 'GET' ? route.continue() : route.abort()))
     await openStocks(page)
@@ -271,9 +427,13 @@ test.describe('app layout', () => {
         })
       })
       expect(lines.length).toBeGreaterThan(8)
+      // Three lines 38px apart (8 / 46 / 84 from the row's top), measured
+      // from the first line so the cell borders (2026-12-26) don't count.
+      const first = Math.min(...lines.map((field) => field.y))
+      expect([8, 9]).toContain(first)
       for (const field of lines) {
         expect(field.h).toBe(30)
-        expect([8, 46, 84]).toContain(field.y)
+        expect([0, 38, 76]).toContain(field.y - first)
       }
       expect(lines.some((field) => field.divider === '1px')).toBe(true)
     }

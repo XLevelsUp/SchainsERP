@@ -22,7 +22,10 @@ class ItemConversionRequest extends FormRequest
             'items' => 'required|array|min:1',
             'items.*.stock_in_id' => 'nullable|integer|exists:stock_details,stock_id',
             'items.*.source_item_id' => 'required|integer|exists:items,item_id',
-            'items.*.target_item_id' => 'required|integer|exists:items,item_id|different:items.*.source_item_id',
+            // The same item on both sides is allowed (2026-12-26): GOLD at 90
+            // re-alloyed to GOLD at 75 is a conversion; the legacy screen has
+            // no From = To check here (only Item Change refuses it).
+            'items.*.target_item_id' => 'required|integer|exists:items,item_id',
             'items.*.source_grams' => 'required|numeric|gt:0',
             'items.*.source_touch' => 'required|numeric|between:0,100',
             // Converted grams = source grams × source touch ÷ target touch, so

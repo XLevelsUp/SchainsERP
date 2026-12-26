@@ -244,7 +244,7 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
   -->
   <div class="relative overflow-x-auto">
     <table
-      class="legacy-grid w-full min-w-[717px] table-fixed border-collapse text-sm text-slate-900 [&_td+td]:border-l [&_td+td]:border-slate-200 [&_th+th]:border-l [&_th+th]:border-slate-200"
+      class="legacy-grid legacy-bordered w-full min-w-[717px] table-fixed border-collapse text-sm text-slate-900 [&_td+td]:border-l [&_td+td]:border-slate-200 [&_th+th]:border-l [&_th+th]:border-slate-200"
     >
       <colgroup>
         <col class="w-[160px]" />

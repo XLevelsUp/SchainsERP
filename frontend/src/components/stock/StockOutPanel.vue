@@ -8,6 +8,7 @@ import MetalPickerModal from '@/components/stock/MetalPickerModal.vue'
 import FitemEntryModal from '@/components/stock/FitemEntryModal.vue'
 import { stockLookupsApi } from '@/lib/stockLookupsApi'
 import { useItemBalances } from '@/lib/ownItemBalances'
+import { defaultStockOutItemId, stockOutItemOptions } from '@/lib/stockOutItems'
 import {
   exceedsAvailable,
   gramsByItem,
@@ -101,11 +102,11 @@ const emit = defineEmits<{ saved: []; missingUser: [] }>()
 
 const toast = useToastStore()
 
-// The head's grams of each item: the dropdown hint and "Stock Not Available".
+// The head's grams of each item: the dropdown and "Stock Not Available".
+// Legacy list (2026-12-25): only the head's Head Stocks items, Orders No
+// order, "GOLD => 414.011"; a new row starts on GOLD (lib/stockOutItems.ts).
 const balances = useItemBalances(() => props.headId)
-const itemOptions = computed(() =>
-  props.items.map((i) => ({ value: i.item_id, label: i.item_name, hint: balances.balanceHint(i.item_id) })),
-)
+const itemOptions = computed(() => stockOutItemOptions(props.items, balances.gramsByItem.value))
 async function reloadItemOptions() {
   await Promise.all([props.reloadItems?.(), balances.load()])
 }
@@ -149,6 +150,10 @@ function makeEmptyRow(): StockOutItemInput {
 // type anything.
 function addRow() {
   rows.value.push(makeEmptyRow())
+  // The legacy afterInsert sets GOLD and fires its change: same as picking it.
+  const goldId = defaultStockOutItemId(props.items, itemOptions.value)
+  const index = rows.value.length - 1
+  if (goldId !== null) onItemSelect(rows.value[index]!, index, goldId)
 }
 
 function removeRow(index: number) {
@@ -363,11 +368,11 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
   -->
   <div class="relative overflow-x-auto">
     <table
-      class="legacy-grid w-full min-w-[717px] table-fixed border-collapse text-sm text-slate-900 [&_td+td]:border-l [&_td+td]:border-slate-200 [&_th+th]:border-l [&_th+th]:border-slate-200"
+      class="legacy-grid legacy-bordered w-full min-w-[780px] table-fixed border-collapse text-sm text-slate-900 [&_td+td]:border-l [&_td+td]:border-slate-200 [&_th+th]:border-l [&_th+th]:border-slate-200"
     >
       <colgroup>
         <col class="w-[160px]" />
-        <col class="w-[137px]" />
+        <col class="w-[200px]" />
         <col class="w-[87px]" />
         <col class="w-[67px]" />
         <col class="w-[104px]" />
@@ -412,6 +417,9 @@ defineExpose({ addRow, submit, clear, hasRows, totals })
                   placeholder="Item"
                   aria-label="Item"
                   :options="itemOptions"
+                  wrap-labels
+                  plain-arrows
+                  :panel-min-width="180"
                   :reload="reloadItemOptions"
                   :error="fieldErrors[`${index}.item_id`]"
                   @update:model-value="(v) => onItemSelect(row, index, v as number | null)"

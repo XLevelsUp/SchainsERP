@@ -208,3 +208,21 @@
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
+
+/* "=>" as typed, as the legacy lists read ("GOLD => 414.011"): Inter's
+   contextual alternates would draw it as one arrow (⇒). 2026-12-25. */
+@utility plain-arrows {
+  font-feature-settings: 'calt' 0;
+}
+
+/* A table drawn with every cell boxed, as the legacy "table-bordered":
+   the Stocks page's Head Stocks, Transaction History and OUT / IN grids
+   (asked for 2026-12-26). Borders only; spacing stays the table's own. */
+@utility legacy-bordered {
+  border-collapse: collapse;
+  border: 1px solid var(--color-slate-300);
+  & th,
+  & td {
+    border: 1px solid var(--color-slate-300);
+  }
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch, nextTick } from 'vue'
 import { Minus } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -155,7 +155,8 @@ function checkAvailable(row: NwRow) {
   const message = availabilityError(row.item_id)
   if (message) {
     toast.show(message, 'error')
-    row.grams = null
+    // Cleared on the next tick: set and cleared in one tick, the box would keep the typed text.
+    void nextTick(() => (row.grams = null))
   }
 }
 

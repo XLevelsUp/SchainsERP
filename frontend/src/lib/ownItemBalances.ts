@@ -64,7 +64,9 @@ export function useItemBalances(userId: () => number | null | undefined) {
     return gramsByItem.value ? (gramsByItem.value.get(itemId) ?? 0) : null
   }
 
-  return { load, loadError, balanceHint, gramsOf }
+  // The map itself (item → grams, held items only; null until loaded), for
+  // dropdowns that list only the items held (lib/stockOutItems.ts).
+  return { load, loadError, balanceHint, gramsOf, gramsByItem }
 }
 
 export function useOwnItemBalances() {

@@ -37,8 +37,22 @@ const props = withDefaults(
     // What X goes back to when that isn't the list's "all" choice or empty,
     // e.g. a sort order's default.
     clearTo?: T
+    // Long option labels wrap onto more lines instead of being cut short
+    // (the legacy select2 lists do), e.g. "FITEM(H MADE) => 91.692".
+    wrapLabels?: boolean
+    // The open list is at least this wide (px), even under a narrow box;
+    // it shifts left to stay on screen. Omitted: exactly the box's width.
+    panelMinWidth?: number
+    // "=>" in labels shows as typed, not as Inter's ⇒ (the legacy lists).
+    plainArrows?: boolean
+    // No X in the box (a required pick, as the legacy native selects).
+    noClear?: boolean
   }>(),
   {
+    wrapLabels: false,
+    plainArrows: false,
+    noClear: false,
+    panelMinWidth: undefined,
     id: undefined,
     label: undefined,
     error: undefined,
@@ -93,10 +107,14 @@ async function updatePosition() {
   const spaceBelow = window.innerHeight - triggerRect.bottom
   const openUpward = spaceBelow < panelRect.height + gap && triggerRect.top > panelRect.height + gap
 
+  const width = Math.max(triggerRect.width, props.panelMinWidth ?? 0)
+  const left = width > triggerRect.width
+    ? Math.max(gap, Math.min(triggerRect.left, window.innerWidth - width - gap))
+    : triggerRect.left
   position.value = {
     top: openUpward ? triggerRect.top - panelRect.height - gap : triggerRect.bottom + gap,
-    left: triggerRect.left,
-    width: triggerRect.width,
+    left,
+    width,
   }
   isPositioned.value = true
 }
@@ -225,7 +243,7 @@ onBeforeUnmount(removeListeners)
         @click="toggle"
       >
         <span class="flex min-w-0 items-baseline gap-1.5">
-          <span class="truncate" :class="selectedOption ? '' : 'text-slate-400'">
+          <span class="truncate" :class="[selectedOption ? '' : 'text-slate-400', plainArrows ? 'plain-arrows' : '']">
             {{ selectedOption?.label ?? placeholder ?? 'Select…' }}
           </span>
           <span v-if="selectedOption?.hint" class="shrink-0 font-figure text-xs tabular-nums text-slate-500">
@@ -234,7 +252,7 @@ onBeforeUnmount(removeListeners)
         </span>
         <span class="flex shrink-0 items-center gap-1">
           <span
-            v-if="selectedOption && !disabled && modelValue !== clearTarget"
+            v-if="!noClear && selectedOption && !disabled && modelValue !== clearTarget"
             role="button"
             aria-label="Clear selection"
             class="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
@@ -304,7 +322,10 @@ onBeforeUnmount(removeListeners)
             @click="selectOption(option)"
             @mouseenter="highlightedIndex = index"
           >
-            <span class="min-w-0 flex-1 truncate">{{ option.label }}</span>
+            <span
+              class="min-w-0 flex-1"
+              :class="[wrapLabels ? 'break-words whitespace-normal' : 'truncate', plainArrows ? 'plain-arrows' : '']"
+            >{{ option.label }}</span>
             <span
               v-if="option.hint"
               class="shrink-0 font-figure text-xs tabular-nums"

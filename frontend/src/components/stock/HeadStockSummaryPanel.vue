@@ -159,7 +159,7 @@ defineExpose({ refresh: load })
       Loading head stocks…
     </div>
 
-    <table v-else-if="summary" class="ml-[15px] w-[calc(100%-60px)] min-w-[290px] max-w-[460px] table-fixed text-[14px] leading-[21px] text-slate-900">
+    <table v-else-if="summary" class="legacy-bordered [&_td]:px-[2px] [&_th]:px-[2px] ml-[15px] w-[calc(100%-60px)] min-w-[290px] max-w-[460px] table-fixed text-[14px] leading-[21px] text-slate-900">
       <colgroup>
         <col class="w-[112px]" />
         <col class="w-[24px]" />
@@ -181,7 +181,7 @@ defineExpose({ refresh: load })
           <td colspan="5" class="py-3 text-center text-slate-500">No items mapped yet.</td>
         </tr>
         <tr v-for="item in summary.items" :key="item.item_id" class="border-t border-slate-200/70">
-          <td class="truncate font-semibold" :title="item.item_name">{{ item.item_name }}</td>
+          <td class="font-semibold break-words" :title="item.item_name">{{ item.item_name }}</td>
           <td></td>
           <td class="text-right font-figure tabular-nums">{{ formatNumber(item.grams) }}</td>
           <td class="pl-[3px] text-right font-figure tabular-nums">{{ formatNumber(item.percentage) }}</td>

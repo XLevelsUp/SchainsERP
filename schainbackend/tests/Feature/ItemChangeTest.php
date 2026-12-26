@@ -218,6 +218,29 @@ class ItemChangeTest extends TestCase
             ->assertStatus(201);
     }
 
+    /** The same item on both sides (2026-12-26): GOLD at 90 → GOLD at 75 keeps the alloy in GOLD. */
+    public function test_conversion_accepts_the_same_item_on_both_sides(): void
+    {
+        Passport::actingAs(AuthUser::findOrFail($this->head->user_id));
+        // 10 g of the 50 g Metal at 90 → Metal at 75: 10 × 90 ÷ 75 = 12 g, 9 pure.
+        $line = ['source_item_id' => $this->metal->item_id, 'target_item_id' => $this->metal->item_id,
+            'source_grams' => 10, 'source_touch' => 90, 'target_touch' => 75];
+
+        $this->postJson('/api/v1/stock/item-conversion', ['items' => [$line]])->assertStatus(201);
+
+        // Metal: 50 − 10 + 12 = 52 g; purity 45 − 9 + 9 = 45.
+        $this->assertSame([52.0, 45.0], $this->itemTotals($this->head, $this->metal));
+        $head = $this->head->fresh();
+        $this->assertEqualsWithDelta(52, (float) $head->grams_grand_total, 0.0001);
+        $this->assertEqualsWithDelta(45, (float) $head->purity_grand_total, 0.0001);
+        $this->assertTotalsEqualItems($head);
+        $this->assertSame(1, UsersItemsMapping::where('user_id', $this->head->user_id)->count());
+        $conversion = \App\Models\GoldConversion::firstOrFail();
+        $this->assertEqualsWithDelta(2, (float) $conversion->alloy_grams, 0.0001);
+        // Both rows (OUT 10 g, IN 12 g) are recorded against Metal.
+        $this->assertSame(2, StockDetails::where('type', 'ITEMCONVERSION')->where('item_id', $this->metal->item_id)->count());
+    }
+
     /** [grams, purity] of one item for one user. */
     private function itemTotals(UserDetail $user, Item $item): array
     {
