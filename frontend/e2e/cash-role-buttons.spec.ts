@@ -5,7 +5,7 @@ import { adminCredentials, appCredentials, shot, signInToAdminConsole } from './
 // every browser test here (the database is the shared one): the Roles View
 // is opened and closed without saving, and Cash Management is only looked at.
 
-const ALL_SEVEN = ['PAY', 'Purchase Gold', 'Gold To Cash', 'RECEIVE', 'Cash To Gold', 'Sale Gold', 'Auto Entry']
+const ALL_SEVEN = ['OUT', 'PurchaseGold', 'GoldToCash', 'IN', 'AUTO_ENTRY', 'CashToGold', 'SaleGold']
 
 test.describe('admin console', () => {
   test.skip(!adminCredentials.user, 'Set E2E_ADMIN_USER / E2E_ADMIN_PASSWORD in .env.e2e')
@@ -69,8 +69,8 @@ test.describe('app', () => {
 
     // Exactly the role's buttons show (SALARY starts on PAY and RECEIVE).
     const labels: Record<string, string> = {
-      PAY: 'PAY', PURCHASE_GOLD: 'Purchase Gold', GOLD_TO_CASH: 'Gold To Cash', RECEIVE: 'RECEIVE',
-      CASH_TO_GOLD: 'Cash To Gold', SALE_GOLD: 'Sale Gold', AUTO_ENTRY: 'Auto Entry',
+      PAY: 'OUT', PURCHASE_GOLD: 'PurchaseGold', GOLD_TO_CASH: 'GoldToCash', RECEIVE: 'IN',
+      CASH_TO_GOLD: 'CashToGold', SALE_GOLD: 'SaleGold', AUTO_ENTRY: 'AUTO_ENTRY',
     }
     const expected = (rows[0]!.cash_actions ?? Object.keys(labels)).map((key) => labels[key])
     const shown: string[] = []

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, Eye, Printer } from 'lucide-vue-next'
+import { Eye, Printer } from 'lucide-vue-next'
+import BaseButton from '@/components/ui/BaseButton.vue'
 import ColumnPicker from '@/components/ui/ColumnPicker.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import { useTableColumns } from '@/lib/useTableColumns'
@@ -9,7 +10,9 @@ import CashTxnDetailModal from './CashTxnDetailModal.vue'
 import GoldCorrectionHost from './GoldCorrectionHost.vue'
 import { cashTxnDetailsApi } from '@/lib/cashTxnDetailsApi'
 import { ApiError } from '@/lib/api'
-import { formatDateOnly } from '@/lib/date'
+import { formatDateOnly, formatDateTime } from '@/lib/date'
+import { cashRowTint, cashTotalText, type TickedEntry } from '@/lib/cashManagement'
+import { CASH_HISTORY_COLUMNS } from '@/lib/cashHistoryPrint'
 import { cashMethodLabel, cashTypeBadge } from '@/lib/cashTxnTypes'
 import NumericWastageCorrectionModal from '@/components/stock/NumericWastageCorrectionModal.vue'
 import type {
@@ -32,6 +35,12 @@ import type { DataTableColumn } from '@/types/table'
 | (PENDING_WORK.md #36, fixed). `refreshKey` is a plain prop the parent
 | bumps after a save so the just-recorded entry shows up without a manual
 | reload.
+|
+| Legacy layout (2026-12-26): the legacy columns (ID with the receipt,
+| Given To, Given By, Category, Source, Cash, Type, Remarks, Remainders,
+| Added At, Hidden), the whole total above and below, Load More (10 more
+| each press) instead of pages, EXPENSE rows pink and INCOME blue. The
+| Hidden tick boxes (v-model:selected) feed the page's Hide pair.
 |--------------------------------------------------------------------------
 */
 
@@ -43,6 +52,8 @@ const props = defineProps<{
   toDate?: string
   refreshKey?: number
 }>()
+/** The ticked Hidden boxes (id and amount); the page pairs one In with one Out. */
+const selected = defineModel<TickedEntry[]>('selected', { default: () => [] })
 
 const PER_PAGE = 10
 
@@ -50,19 +61,24 @@ const rows = ref<CashTxnHistoryRow[]>([])
 const page = ref(1)
 const lastPage = ref(1)
 const total = ref(0)
+const totalAmount = ref<string | null>(null)
 const isLoading = ref(true)
+const isLoadingMore = ref(false)
 const loadError = ref('')
 
-const columns: DataTableColumn<CashTxnHistoryRow>[] = [
-  { key: 'txn_id', label: 'ID', locked: true },
-  { key: 'added_at', label: 'Date' },
-  { key: 'type', label: 'Type' },
-  { key: 'category', label: 'Category' },
-  { key: 'amount', label: 'Amount', align: 'right' },
-  { key: 'payment_method', label: 'Method' },
-  { key: 'remarks', label: 'Remarks' },
-]
+// Shared with the Print (lib/cashHistoryPrint.ts), table key 'cash-history'.
+const columns: DataTableColumn<CashTxnHistoryRow>[] = CASH_HISTORY_COLUMNS
 const tableColumns = useTableColumns('cash-history', columns)
+const hasMore = computed(() => page.value < lastPage.value)
+const totalText = computed(() => cashTotalText(totalAmount.value ?? 0))
+
+function isTicked(txnId: number) {
+  return selected.value.some((e) => e.txn_id === txnId)
+}
+function toggleSelected(row: CashTxnHistoryRow, on: boolean) {
+  const rest = selected.value.filter((e) => e.txn_id !== row.txn_id)
+  selected.value = on ? [...rest, { txn_id: row.txn_id, amount: row.amount }] : rest
+}
 
 const printTxnId = ref<number | null>(null)
 const detailTxnId = ref<number | null>(null)
@@ -103,15 +119,13 @@ function methodLabel(row: CashTxnHistoryRow) {
   return cashMethodLabel(row.payment_method, row.bank?.bank_name, row.amnt_transfer_from_head)
 }
 
-const rangeLabel = computed(() => {
-  if (total.value === 0) return '0 of 0'
-  const from = (page.value - 1) * PER_PAGE + 1
-  const to = Math.min(page.value * PER_PAGE, total.value)
-  return `${from}–${to} of ${total.value}`
-})
-
-async function load() {
-  isLoading.value = true
+// First page (`more` false) replaces the rows; Load More appends the next.
+async function load(more = false) {
+  if (more) isLoadingMore.value = true
+  else {
+    isLoading.value = true
+    page.value = 1
+  }
   loadError.value = ''
   try {
     const query = {
@@ -126,33 +140,33 @@ async function load() {
       props.direction === 'in'
         ? await cashTxnDetailsApi.getInHistory(query)
         : await cashTxnDetailsApi.getOutHistory(query)
-    rows.value = result.data
+    rows.value = more ? [...rows.value, ...result.data] : result.data
     lastPage.value = result.meta.last_page
     total.value = result.meta.total
+    totalAmount.value = result.meta.total_amount ?? null
+    // A ticked entry no longer listed (hidden, or another head) is unticked.
+    if (!more) selected.value = selected.value.filter((e) => result.data.some((r) => r.txn_id === e.txn_id))
   } catch (err) {
+    if (more) page.value -= 1
     loadError.value = err instanceof ApiError ? err.message : 'Failed to load history.'
   } finally {
     isLoading.value = false
+    isLoadingMore.value = false
   }
 }
 
-onMounted(load)
+function loadMore() {
+  if (!hasMore.value || isLoadingMore.value) return
+  page.value += 1
+  void load(true)
+}
+
+onMounted(() => load())
 
 watch(
   () => [props.headId, props.userId, props.fromDate, props.toDate, props.refreshKey],
-  () => {
-    page.value = 1
-    load()
-  },
+  () => load(),
 )
-watch(page, load)
-
-function prevPage() {
-  if (page.value > 1) page.value -= 1
-}
-function nextPage() {
-  if (page.value < lastPage.value) page.value += 1
-}
 </script>
 
 <template>
@@ -169,14 +183,29 @@ function nextPage() {
     </div>
 
     <template v-else>
-      <!-- size="sm": these always render two-up on Cash Management. -->
-      <div class="mb-2 flex justify-end">
-        <ColumnPicker :table="tableColumns" />
+      <!-- The whole total, above the table and again below it (legacy). -->
+      <div class="mb-1 flex items-center justify-between gap-2">
+        <p
+          class="flex-1 rounded-md bg-amber-50 px-3 py-1.5 text-center font-figure text-[15px] font-semibold tabular-nums text-ink-900"
+          :data-testid="`cash-${direction}-total`"
+        >
+          {{ totalText }}
+        </p>
+        <ColumnPicker :table="tableColumns" icon-only />
       </div>
-      <DataTable :columns="tableColumns.columns" :rows="rows" size="sm" empty-message="No entries recorded yet.">
+      <!-- size="sm": these always render two-up on Cash Management. -->
+      <DataTable
+        :columns="tableColumns.columns"
+        :rows="rows"
+        size="sm"
+        :row-class="(row) => cashRowTint(row.type)"
+        empty-message="No entries recorded yet."
+      >
         <template #added_at="{ value }">
-          <span class="font-figure whitespace-nowrap tabular-nums">{{ formatDateOnly(value as string | null) }}</span>
+          <span class="font-figure whitespace-nowrap tabular-nums">{{ formatDateTime(value as string | null) }}</span>
         </template>
+        <template #given_to="{ row }">{{ row.given_to_user?.name ?? '—' }}</template>
+        <template #given_by="{ row }">{{ row.given_by_user?.name ?? '—' }}</template>
         <template #type="{ value }">
           <span
             class="inline-flex rounded px-1.5 py-0.5 font-figure text-[11px] leading-4 font-semibold tracking-[0.06em] whitespace-nowrap uppercase"
@@ -188,13 +217,33 @@ function nextPage() {
         <template #category="{ row }">{{ row.category?.category_name ?? '—' }}</template>
         <template #amount="{ value }">
           <span class="font-figure text-[15px] font-semibold tabular-nums text-ink-900">
-            {{ Number(value).toLocaleString() }}
+            {{ Number(value).toLocaleString('en-IN') }}
           </span>
         </template>
         <template #payment_method="{ row }">
           <span class="whitespace-nowrap">{{ methodLabel(row) }}</span>
         </template>
         <template #remarks="{ value }"><span class="block max-w-[18rem] truncate print:max-w-none print:whitespace-normal" :title="(value as string) || undefined">{{ value || '—' }}</span></template>
+        <template #remainder="{ row }">
+          <span
+            v-if="row.remainder || row.remainder_at"
+            class="block max-w-[14rem] truncate"
+            :title="[row.remainder, row.remainder_at ? formatDateOnly(row.remainder_at) : ''].filter(Boolean).join(' · ')"
+          >
+            {{ row.remainder || '' }}<span v-if="row.remainder_at" class="ml-1 font-figure text-slate-500 tabular-nums">{{ formatDateOnly(row.remainder_at) }}</span>
+          </span>
+          <span v-else class="text-slate-400">—</span>
+        </template>
+        <template #hidden="{ row }">
+          <input
+            type="checkbox"
+            class="h-3.5 w-3.5 accent-ink-900"
+            :aria-label="`Tick ${direction === 'in' ? 'In' : 'Out'} entry ${row.txn_id} to hide`"
+            :checked="isTicked(row.txn_id)"
+            :data-hide-box="row.txn_id"
+            @change="toggleSelected(row, ($event.target as HTMLInputElement).checked)"
+          />
+        </template>
         <template #txn_id="{ value }">
           <div class="flex items-center gap-1">
             <span class="font-figure tabular-nums text-slate-500">{{ value }}</span>
@@ -221,6 +270,26 @@ function nextPage() {
           </div>
         </template>
       </DataTable>
+      <p
+        v-if="rows.length > 0"
+        class="mt-1 rounded-md bg-amber-50 px-3 py-1.5 text-center font-figure text-[15px] font-semibold tabular-nums text-ink-900"
+      >
+        {{ totalText }}
+      </p>
+
+      <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+        <span class="font-figure tabular-nums">{{ rows.length }} of {{ total }}</span>
+        <BaseButton
+          v-if="hasMore"
+          size="sm"
+          variant="secondary"
+          :loading="isLoadingMore"
+          :disabled="isLoadingMore"
+          @click="loadMore"
+        >
+          Load More
+        </BaseButton>
+      </div>
 
       <ThermalPrintModal
         v-if="printTxnId !== null"
@@ -254,31 +323,6 @@ function nextPage() {
         @close="numericWastageCorrection = null"
         @saved="finishNumericWastageCorrection"
       />
-
-      <div v-if="total > 0" class="mt-2 flex items-center justify-between text-xs text-slate-500">
-        <span class="font-figure tabular-nums">{{ rangeLabel }}</span>
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            class="rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="page === 1"
-            aria-label="Previous page"
-            @click="prevPage"
-          >
-            <ChevronLeft class="h-4 w-4" />
-          </button>
-          <span>Page {{ page }} of {{ lastPage }}</span>
-          <button
-            type="button"
-            class="rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="page === lastPage"
-            aria-label="Next page"
-            @click="nextPage"
-          >
-            <ChevronRight class="h-4 w-4" />
-          </button>
-        </div>
-      </div>
     </template>
   </div>
 </template>

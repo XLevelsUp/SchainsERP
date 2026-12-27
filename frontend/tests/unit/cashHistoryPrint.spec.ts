@@ -14,8 +14,8 @@ import CashHistoryPrint from '@/components/cash-txn/CashHistoryPrint.vue'
 import type { CashTxnHistoryPage, CashTxnHistoryRow } from '@/types'
 
 // Cash Management's Print (agreed 2026-12-19): every Paid line, then every
-// Received line on a new page, the table's shown columns plus the other
-// party, a total per section.
+// Received line on a new page, the table's shown columns (the legacy ones
+// since 2026-12-26, Given To / Given By included), a total per section.
 
 vi.mock('@/lib/cashTxnDetailsApi', () => ({
   cashTxnDetailsApi: { getOutHistory: vi.fn(), getInHistory: vi.fn() },
@@ -54,17 +54,16 @@ function page(data: CashTxnHistoryRow[], current: number, last: number): CashTxn
 afterEach(() => vi.clearAllMocks())
 
 describe('print columns and cells', () => {
-  it('puts the other party after Date, named for the section', () => {
+  it('prints the legacy columns in the legacy order, without the Hidden tick boxes', () => {
     expect(cashPrintColumns(CASH_HISTORY_COLUMNS, 'out').map((c) => c.label)).toEqual([
-      'ID', 'Date', 'Paid To', 'Type', 'Category', 'Amount', 'Method', 'Remarks',
+      'ID', 'Given To', 'Given By', 'Category', 'Source', 'Cash', 'Type', 'Remarks', 'Remainders', 'Added At',
     ])
-    expect(cashPrintColumns(CASH_HISTORY_COLUMNS, 'in').map((c) => c.label)).toContain('Received From')
   })
 
-  it('follows the shown columns: hidden ones drop out, the party goes first without Date', () => {
+  it('follows the shown columns: hidden ones drop out, the order is kept', () => {
     const shown = CASH_HISTORY_COLUMNS.filter((c) => c.key !== 'added_at' && c.key !== 'category')
-    expect(cashPrintColumns([shown[2]!, ...shown.slice(0, 2), ...shown.slice(3)], 'out').map((c) => c.key)).toEqual([
-      'party', 'amount', 'txn_id', 'type', 'payment_method', 'remarks',
+    expect(cashPrintColumns([shown[4]!, ...shown.slice(0, 4), ...shown.slice(5)], 'out').map((c) => c.key)).toEqual([
+      'amount', 'txn_id', 'given_to', 'given_by', 'payment_method', 'type', 'remarks', 'remainder',
     ])
   })
 
@@ -76,20 +75,20 @@ describe('print columns and cells', () => {
       cells(row({ txn_id: 7, amount: '187944', remarks: '  salary  ', category: { category_id: 1, category_name: 'SALARY' } })),
     ).toEqual({
       txn_id: '7',
+      given_to: 'RABI SAMANTA',
+      given_by: 'NIHAA(RAMESH)',
       added_at: '19-Dec-2026 09:05 AM',
-      party: 'RABI SAMANTA',
       type: 'Pay',
       category: 'SALARY',
       amount: '1,87,944.00',
       payment_method: 'Cash on hand',
       remarks: 'salary',
+      remainder: '—',
     })
     expect(cells(row({ amnt_transfer_from_head: false })).payment_method).toBe('Recorded only')
     expect(cells(row({ payment_method: 'BANK', bank: { bank_id: 2, bank_name: 'SBI' } })).payment_method).toBe('SBI')
-    expect(cells(row({ given_to_user: null })).party).toBe('—')
-
-    const received = cashPrintColumns(CASH_HISTORY_COLUMNS, 'in').find((c) => c.key === 'party')!
-    expect(received.text(row({ given_by_user: user(29, 'ZZ CUSTOMER') }))).toBe('ZZ CUSTOMER')
+    expect(cells(row({ given_to_user: null })).given_to).toBe('—')
+    expect(cells(row({ remainder: 'Collect', remainder_at: '2026-12-30' })).remainder).toBe('Collect 30-Dec-2026')
   })
 
   it('adds totals in paise and describes the dates', () => {
@@ -158,7 +157,7 @@ describe('CashHistoryPrint', () => {
     expect(paid.find('header').text()).toContain('NIHAA(RAMESH) and RABI SAMANTA · 01-Dec-2026 to 19-Dec-2026 · 2 entries')
     expect(paid.find('header').text()).toContain('Printed 19-Dec-2026 10:00 AM')
     expect(paid.findAll('thead th').map((th) => th.text())).toEqual([
-      'ID', 'Date', 'Paid To', 'Type', 'Category', 'Amount', 'Method', 'Remarks',
+      'ID', 'Given To', 'Given By', 'Category', 'Source', 'Cash', 'Type', 'Remarks', 'Remainders', 'Added At',
     ])
     expect(paid.findAll('tbody tr').map((tr) => tr.find('td').text())).toEqual(['5', '4'])
     const total = paid.findAll('tfoot td').map((td) => td.text())
@@ -167,7 +166,7 @@ describe('CashHistoryPrint', () => {
 
     const received = sections[1]!
     expect(received.find('h1').text()).toBe('Cash history: Received')
-    expect(received.findAll('thead th').map((th) => th.text())).toContain('Received From')
+    expect(received.findAll('thead th').map((th) => th.text())).toContain('Given By')
     expect(received.find('tbody tr').text()).toContain('RABI SAMANTA')
     expect(received.findAll('tfoot td').map((td) => td.text())).toContain('250.00')
   })

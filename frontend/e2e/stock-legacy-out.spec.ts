@@ -254,6 +254,18 @@ test.describe('app', () => {
       }
       await expect(dialog.getByLabel('Hallmark')).toHaveValue('92')
       await expect(dialog.getByLabel('MTouch', { exact: true })).toHaveValue('92')
+      // Items read "GOLD => 300.011" (the head's grams), and a picked one isn't cut.
+      if (button === 'GMS OUT') {
+        await dialog.getByLabel('Item', { exact: true }).click()
+        const options = page.getByRole('option')
+        await expect(options.first()).toHaveText(/ => -?\d/)
+        const longest = (await options.allInnerTexts()).reduce((a, b) => (b.length > a.length ? b : a))
+        await options.filter({ hasText: longest }).first().click()
+        const shown = dialog.getByLabel('Item', { exact: true }).locator('span').filter({ hasText: longest }).first()
+        expect(await shown.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+        await dialog.getByText('Close', { exact: true }).click()
+        await page.getByRole('button', { name: button, exact: true }).click()
+      }
       // MTouch Wastage = net × Hallmark ÷ MTouch − net; Total = net × Hallmark ÷ 100.
       // IN takes no stock from the head, so its grams are never refused.
       if (button === 'GMS IN') {

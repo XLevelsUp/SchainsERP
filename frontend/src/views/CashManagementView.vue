@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useCompactPage } from '@/lib/density'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import { ArrowLeftRight, Printer } from 'lucide-vue-next'
+import { IndianRupee, Printer } from 'lucide-vue-next'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import DirectionTag from '@/components/ui/DirectionTag.vue'
+import BaseModal from '@/components/ui/BaseModal.vue'
 import CashTxnEntryModal from '@/components/cash-txn/CashTxnEntryModal.vue'
 import CashToGoldModal from '@/components/cash-txn/CashToGoldModal.vue'
 import GoldToCashModal from '@/components/cash-txn/GoldToCashModal.vue'
@@ -20,7 +20,8 @@ import { userDetailsApi } from '@/lib/userDetailsApi'
 import { rolesApi } from '@/lib/rolesApi'
 import { bankDetailsApi } from '@/lib/bankDetailsApi'
 import { itemsApi } from '@/lib/itemsApi'
-import { userOptionLabel } from '@/lib/userLabel'
+import { cashUserLabel, hidePairState, type TickedEntry } from '@/lib/cashManagement'
+import { amountInWords } from '@/lib/amountInWords'
 import { keepIfOffered, onlyHeads, signedInHead, withoutUser } from '@/lib/headUsers'
 import { useAuthStore } from '@/stores/auth'
 import { api, ApiError } from '@/lib/api'
@@ -173,14 +174,14 @@ async function onRoleFilterChange(role: string) {
 }
 
 const headOptions = computed(() =>
-  onlyHeads(allUsers.value).map((h) => ({ value: h.id, label: userOptionLabel(h) })),
+  onlyHeads(allUsers.value).map((h) => ({ value: h.id, label: cashUserLabel(h) })),
 )
 const roleOptions = computed(() => [
   { value: '', label: 'All roles' },
   ...roles.value.map((r) => ({ value: r.role, label: r.role })),
 ])
 const userOptions = computed(() =>
-  filteredUsers.value.map((u) => ({ value: u.id, label: userOptionLabel(u) })),
+  filteredUsers.value.map((u) => ({ value: u.id, label: cashUserLabel(u) })),
 )
 
 const headUser = computed(() => allUsers.value.find((h) => h.id === headId.value) ?? null)
@@ -385,106 +386,198 @@ async function printHistory() {
   }
 }
 
+// ---- ₹ buttons (legacy, 2026-12-26) ----------------------------------------
+// The party's cash balance in words, as the legacy pop-up.
+const words = ref<{ name: string; text: string } | null>(null)
+function showWords(name: string, cash: number) {
+  words.value = { name, text: amountInWords(cash) ?? '—' }
+}
+
+// ---- Hide a pair (legacy "Hidden" tick boxes, 2026-12-26) -------------------
+// One In and one Out entry of the same amount: Hide takes both off the lists.
+const tickedIn = ref<TickedEntry[]>([])
+const tickedOut = ref<TickedEntry[]>([])
+const hidePair = computed(() => hidePairState({ in: tickedIn.value, out: tickedOut.value }))
+const isHiding = ref(false)
+async function hideTickedPair() {
+  const pair = hidePair.value
+  if (!pair.ready || isHiding.value) return
+  isHiding.value = true
+  try {
+    await cashTxnDetailsApi.hidePair(pair.inId, pair.outId)
+    toast.show('Entries hidden.', 'success')
+    tickedIn.value = []
+    tickedOut.value = []
+    historyRefreshKey.value += 1
+  } catch (err) {
+    toast.show(err instanceof ApiError ? err.message : 'Failed to hide the entries.', 'error')
+  } finally {
+    isHiding.value = false
+  }
+}
+// A new head or user starts with nothing ticked.
+watch([headId, userId], () => {
+  tickedIn.value = []
+  tickedOut.value = []
+})
+
 // Compact density (2026-12-11): small controls, tight spacing (lib/density.ts).
 useCompactPage()
 </script>
 
 <template>
   <div>
-    <PageHeader
-      title="Cash Management"
-      description="Pick a Head and a User to record cash, gold, or conversion transactions between them."
-    />
+    <PageHeader title="Cash Management" />
 
     <!--
-      The two parties, each with its balance directly beneath it. Head sits
-      left and the User right, with Roles grouped beside Users because it
-      only narrows that picker. Tab order is unchanged: Head, Roles, Users.
+      The legacy filter block (2026-12-26): Head, Roles and Users on one row,
+      each party with a ₹ button (its cash in words); the salary box under
+      Users; From Date and Date below, with Print (and Hide) beside them.
     -->
     <BaseCard :padded="false" class="mb-3">
-      <div
-        class="grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.6fr)] sm:items-start"
-      >
-        <div class="space-y-2">
-          <BaseSelect
-            id="head"
-            :model-value="headId"
-            label="Head"
-            size="sm"
-            placeholder="Select a head…"
-            :options="headOptions"
-            :reload="reloadHeads"
-            @update:model-value="(v) => onHeadChange(v as number | null)"
-          />
+      <div class="grid gap-x-[30px] gap-y-3 p-4 lg:grid-cols-3">
+        <div class="space-y-1">
+          <div class="flex items-end gap-1">
+            <div class="min-w-0 flex-1">
+              <BaseSelect
+                id="head"
+                :model-value="headId"
+                label="Head"
+                size="sm"
+                placeholder="Select Head ..."
+                plain-arrows
+                :options="headOptions"
+                :reload="reloadHeads"
+                @update:model-value="(v) => onHeadChange(v as number | null)"
+              />
+            </div>
+            <BaseButton
+              v-if="headUser"
+              size="sm"
+              variant="secondary"
+              class="shrink-0 px-2"
+              title="Head's cash in words"
+              aria-label="Head's cash in words"
+              data-testid="cm-head-words"
+              :disabled="headBalance.loading"
+              @click="showWords(headUser.name, headBalance.cash)"
+            >
+              <IndianRupee class="h-4 w-4" />
+            </BaseButton>
+          </div>
           <p v-if="headUser && headBalance.loading" class="text-xs text-slate-500">Loading balance…</p>
           <dl v-else-if="headUser" class="flex flex-wrap gap-x-5 gap-y-1">
             <div class="flex items-baseline gap-1.5">
               <dt class="text-xs text-slate-500">Cash</dt>
-              <dd class="font-figure text-sm font-medium tabular-nums text-ink-900">
-                {{ balanceText(headBalance.cash) }}
-              </dd>
+              <dd class="font-figure text-sm font-medium tabular-nums text-ink-900">{{ balanceText(headBalance.cash) }}</dd>
             </div>
             <div class="flex items-baseline gap-1.5">
               <dt class="text-xs text-slate-500">RTGS</dt>
-              <dd class="font-figure text-sm font-medium tabular-nums text-ink-900">
-                {{ balanceText(headBalance.rtgs) }}
-              </dd>
+              <dd class="font-figure text-sm font-medium tabular-nums text-ink-900">{{ balanceText(headBalance.rtgs) }}</dd>
             </div>
           </dl>
         </div>
 
-        <div class="hidden pt-7 text-slate-300 sm:block" aria-hidden="true">
-          <ArrowLeftRight class="h-5 w-5" />
+        <div>
+          <BaseSelect
+            id="role"
+            :model-value="roleFilter"
+            label="Roles :"
+            size="sm"
+            :options="roleOptions"
+            :reload="reloadRoles"
+            @update:model-value="(v) => onRoleFilterChange(v as string)"
+          />
         </div>
 
-        <div class="space-y-2">
-          <div class="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
-            <BaseSelect
-              id="role"
-              :model-value="roleFilter"
-              label="Roles"
+        <div class="space-y-1">
+          <div class="flex items-end gap-1">
+            <div class="min-w-0 flex-1">
+              <BaseSelect
+                id="user"
+                :model-value="userId"
+                label="Users :"
+                size="sm"
+                placeholder="Choose User..."
+                plain-arrows
+                :options="userOptions"
+                :reload="reloadFilteredUsers"
+                @update:model-value="(v) => (userId = v as number | null)"
+              />
+            </div>
+            <BaseButton
+              v-if="selectedUser"
               size="sm"
-              :options="roleOptions"
-              :reload="reloadRoles"
-              @update:model-value="(v) => onRoleFilterChange(v as string)"
-            />
-            <BaseSelect
-              id="user"
-              :model-value="userId"
-              label="Users"
-              size="sm"
-              placeholder="Choose user…"
-              :options="userOptions"
-              :reload="reloadFilteredUsers"
-              @update:model-value="(v) => (userId = v as number | null)"
-            />
+              variant="secondary"
+              class="shrink-0 px-2"
+              title="User's cash in words"
+              aria-label="User's cash in words"
+              data-testid="cm-user-words"
+              :disabled="userBalance.loading"
+              @click="showWords(selectedUser.name, userBalance.cash)"
+            >
+              <IndianRupee class="h-4 w-4" />
+            </BaseButton>
           </div>
           <p v-if="selectedUser && userBalance.loading" class="text-xs text-slate-500">Loading balance…</p>
           <dl v-else-if="selectedUser" class="flex flex-wrap gap-x-5 gap-y-1">
             <div class="flex items-baseline gap-1.5">
               <dt class="text-xs text-slate-500">Cash</dt>
-              <dd class="font-figure text-sm font-medium tabular-nums text-ink-900">
-                {{ balanceText(userBalance.cash) }}
-              </dd>
+              <dd class="font-figure text-sm font-medium tabular-nums text-ink-900">{{ balanceText(userBalance.cash) }}</dd>
             </div>
             <div class="flex items-baseline gap-1.5">
               <dt class="text-xs text-slate-500">RTGS</dt>
-              <dd class="font-figure text-sm font-medium tabular-nums text-ink-900">
-                {{ balanceText(userBalance.rtgs) }}
-              </dd>
+              <dd class="font-figure text-sm font-medium tabular-nums text-ink-900">{{ balanceText(userBalance.rtgs) }}</dd>
             </div>
           </dl>
           <!-- A salary person's latest saved salary and what's still owed (2026-12-17). -->
-          <div
-            v-if="selectedUser && salaryBox"
-            class="inline-block rounded-md bg-emerald-700 px-3 py-2 text-center text-sm leading-snug text-white"
-            data-testid="cm-salary-box"
-            role="status"
-          >
-            <p class="font-figure tabular-nums">{{ salaryBox.period }}</p>
-            <p class="font-figure font-semibold tabular-nums">{{ salaryBox.total }}</p>
-            <p v-if="salaryBox.balance" class="font-figure tabular-nums">({{ salaryBox.balance }})</p>
+          <div v-if="selectedUser && salaryBox" class="flex justify-center pt-1">
+            <div
+              class="inline-block rounded-md bg-emerald-700 px-3 py-2 text-center text-sm leading-snug text-white"
+              data-testid="cm-salary-box"
+              role="status"
+            >
+              <p class="font-figure tabular-nums">{{ salaryBox.period }}</p>
+              <p class="font-figure font-semibold tabular-nums">{{ salaryBox.total }}</p>
+              <p v-if="salaryBox.balance" class="font-figure tabular-nums">({{ salaryBox.balance }})</p>
+            </div>
           </div>
+        </div>
+
+        <BaseInput id="history-from-date" v-model="historyFromDate" label="From Date" type="date" size="sm" clearable />
+        <BaseInput id="history-to-date" v-model="historyToDate" label="Date" type="date" size="sm" clearable />
+        <div class="flex flex-wrap items-end gap-2">
+          <BaseButton
+            v-if="canShowHistory"
+            size="sm"
+            variant="outflow"
+            :icon="Printer"
+            :loading="isPrinting"
+            title="Print every Out line, then every In line on a new page, for the Head, User and dates (Save as PDF in the print dialog)"
+            @click="printHistory"
+          >
+            Print
+          </BaseButton>
+          <BaseButton
+            v-if="hidePair.ready"
+            size="sm"
+            variant="secondary"
+            :loading="isHiding"
+            :disabled="isHiding"
+            data-testid="cm-hide-pair"
+            title="Hide the ticked In and Out entries from both lists"
+            @click="hideTickedPair"
+          >
+            Hide
+          </BaseButton>
+          <p
+            v-else-if="hidePair.message"
+            class="text-xs font-medium text-red-600"
+            role="status"
+            data-testid="cm-hide-message"
+          >
+            {{ hidePair.message }}
+          </p>
         </div>
       </div>
     </BaseCard>
@@ -504,165 +597,93 @@ useCompactPage()
     </div>
 
     <template v-else>
-      <!--
-        Same seven actions, same order, same modals. Colour now follows the
-        cash direction (oxblood = cash leaves the head, verdigris = cash
-        reaches it) instead of one colour per button, and each group names
-        both parties, so the direction can be checked before opening a form.
-      -->
-      <section v-if="canQuickCreate" aria-labelledby="manual-entries-heading">
-        <h2 id="manual-entries-heading" class="mb-2 text-sm font-semibold text-slate-900">
-          Manual Entries
-        </h2>
-        <p
-          v-if="!payGroupShown && !receiveGroupShown"
-          data-testid="cash-no-actions"
-          class="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600"
-        >
-          {{ selectedUser?.type ?? 'This user\'s role' }} users have no Cash Management buttons. They're set in the
-          admin console (Roles).
-        </p>
-        <BaseCard v-else :padded="false">
-          <div
-            class="grid divide-y divide-slate-200 lg:divide-y-0"
-            :class="payGroupShown && receiveGroupShown ? 'lg:grid-cols-2 lg:divide-x' : ''"
-          >
-            <div v-if="payGroupShown" data-testid="cash-pay-group" class="space-y-3 p-4">
-              <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <DirectionTag direction="out">Pay</DirectionTag>
-                <span class="truncate text-xs text-slate-500">
-                  {{ headUser?.name }} <span aria-hidden="true">→</span><span class="sr-only">to</span>
-                  {{ selectedUser?.name }}
-                </span>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <BaseButton v-if="allows('PAY')" variant="outflow" @click="openModal('out')">PAY</BaseButton>
-                <BaseButton v-if="allows('PURCHASE_GOLD')" variant="outflow-soft" @click="openModal('purchase-gold')">
-                  Purchase Gold
-                </BaseButton>
-                <BaseButton v-if="allows('GOLD_TO_CASH')" variant="outflow-soft" @click="openModal('gold-to-cash')">
-                  Gold To Cash
-                </BaseButton>
-              </div>
-            </div>
-
-            <div v-if="receiveGroupShown" data-testid="cash-receive-group" class="space-y-3 p-4">
-              <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <DirectionTag direction="in">Receive</DirectionTag>
-                <span class="truncate text-xs text-slate-500">
-                  {{ selectedUser?.name }} <span aria-hidden="true">→</span><span class="sr-only">to</span>
-                  {{ headUser?.name }}
-                </span>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <BaseButton v-if="allows('RECEIVE')" variant="inflow" @click="openModal('in')">RECEIVE</BaseButton>
-                <BaseButton v-if="allows('CASH_TO_GOLD')" variant="inflow-soft" @click="openModal('cash-to-gold')">
-                  Cash To Gold
-                </BaseButton>
-                <BaseButton v-if="allows('SALE_GOLD')" variant="inflow-soft" @click="openModal('sale-gold')">
-                  Sale Gold
-                </BaseButton>
-                <BaseButton v-if="allows('AUTO_ENTRY')" variant="inflow-soft" @click="openModal('auto-entry')">
-                  Auto Entry
-                </BaseButton>
-              </div>
-            </div>
-          </div>
-        </BaseCard>
-      </section>
-
       <p
-        v-else-if="headId !== null && userId !== null"
-        class="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600"
+        v-if="canQuickCreate && !payGroupShown && !receiveGroupShown"
+        data-testid="cash-no-actions"
+        class="mb-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600"
+      >
+        {{ selectedUser?.type ?? 'This user\'s role' }} users have no Cash Management buttons. They're set in the
+        admin console (Roles).
+      </p>
+      <p
+        v-else-if="!canQuickCreate && headId !== null && userId !== null"
+        class="mb-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600"
       >
         Pick a different User than the Head to record a transaction between them.
       </p>
       <p
-        v-else-if="headId !== null"
+        v-else-if="headId === null"
         class="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600"
       >
-        Select a User above to record a new transaction with this head.
-      </p>
-      <p v-else class="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600">
         Select a Head above to get started.
       </p>
 
-      <section v-if="canShowHistory" class="mt-8" aria-labelledby="cash-history-heading">
-        <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="cash-history-heading" class="text-sm font-semibold text-slate-900">Cash history</h2>
-            <p class="mt-0.5 text-xs text-slate-500">
-              <template v-if="selectedUser">Between {{ headUser?.name }} and {{ selectedUser.name }}.</template>
-              <template v-else>Everything {{ headUser?.name }} paid or received. Pick a User to narrow it.</template>
-            </p>
-          </div>
-          <div class="flex w-full items-end gap-2 sm:w-auto">
-            <div class="grid flex-1 grid-cols-2 gap-2 sm:w-80 sm:flex-none">
-              <BaseInput
-                id="history-from-date"
-                v-model="historyFromDate"
-                label="From date"
-                type="date"
-                size="sm"
-                clearable
-              />
-              <BaseInput
-                id="history-to-date"
-                v-model="historyToDate"
-                label="To date"
-                type="date"
-                size="sm"
-                clearable
-              />
-            </div>
-            <BaseButton
-              variant="secondary"
-              size="sm"
-              :icon="Printer"
-              :loading="isPrinting"
-              title="Print every Paid line, then every Received line on a new page (Save as PDF in the print dialog)"
-              @click="printHistory"
-            >
-              Print
+      <!--
+        "Out :" and "In :" side by side (legacy): each group's buttons above
+        its table, in the legacy order and labels; the stock Transaction
+        History under the In table.
+      -->
+      <div v-if="canShowHistory" class="grid gap-x-[30px] gap-y-6 xl:grid-cols-2">
+        <section aria-labelledby="cash-out-heading" class="min-w-0">
+          <h2 id="cash-out-heading" class="mb-2 text-lg text-slate-900">Out :</h2>
+          <div v-if="canQuickCreate && payGroupShown" data-testid="cash-pay-group" class="mb-2 flex flex-wrap gap-1">
+            <BaseButton v-if="allows('PAY')" size="sm" variant="outflow" @click="openModal('out')">OUT</BaseButton>
+            <BaseButton v-if="allows('PURCHASE_GOLD')" size="sm" variant="outflow-soft" @click="openModal('purchase-gold')">
+              PurchaseGold
+            </BaseButton>
+            <BaseButton v-if="allows('GOLD_TO_CASH')" size="sm" variant="outflow-soft" title="( Head given cash for return GOLD )" @click="openModal('gold-to-cash')">
+              GoldToCash
             </BaseButton>
           </div>
-        </div>
+          <CashTxnHistoryTable
+            v-model:selected="tickedOut"
+            direction="out"
+            :head-id="headId!"
+            :user-id="userId"
+            :from-date="historyFromDate"
+            :to-date="historyToDate"
+            :refresh-key="historyRefreshKey"
+          />
+        </section>
 
-        <div class="grid gap-3 lg:grid-cols-2">
-          <div>
-            <h3 class="mb-2"><DirectionTag direction="out">Out history</DirectionTag></h3>
-            <CashTxnHistoryTable
-              direction="out"
-              :head-id="headId!"
-              :user-id="userId"
-              :from-date="historyFromDate"
-              :to-date="historyToDate"
-              :refresh-key="historyRefreshKey"
-            />
+        <section aria-labelledby="cash-in-heading" class="min-w-0">
+          <h2 id="cash-in-heading" class="mb-2 text-lg text-slate-900">In :</h2>
+          <div v-if="canQuickCreate && receiveGroupShown" data-testid="cash-receive-group" class="mb-2 flex flex-wrap gap-1">
+            <BaseButton v-if="allows('RECEIVE')" size="sm" variant="inflow" @click="openModal('in')">IN</BaseButton>
+            <BaseButton v-if="allows('AUTO_ENTRY')" size="sm" variant="inflow-soft" @click="openModal('auto-entry')">
+              AUTO_ENTRY
+            </BaseButton>
+            <BaseButton v-if="allows('CASH_TO_GOLD')" size="sm" variant="inflow-soft" title="( Customer given cash for giving GOLD )" @click="openModal('cash-to-gold')">
+              CashToGold
+            </BaseButton>
+            <BaseButton v-if="allows('SALE_GOLD')" size="sm" variant="inflow-soft" @click="openModal('sale-gold')">
+              SaleGold
+            </BaseButton>
           </div>
-          <div>
-            <h3 class="mb-2"><DirectionTag direction="in">In history</DirectionTag></h3>
-            <CashTxnHistoryTable
-              direction="in"
-              :head-id="headId!"
-              :user-id="userId"
-              :from-date="historyFromDate"
-              :to-date="historyToDate"
-              :refresh-key="historyRefreshKey"
-            />
-          </div>
-        </div>
-      </section>
+          <CashTxnHistoryTable
+            v-model:selected="tickedIn"
+            direction="in"
+            :head-id="headId!"
+            :user-id="userId"
+            :from-date="historyFromDate"
+            :to-date="historyToDate"
+            :refresh-key="historyRefreshKey"
+          />
 
-      <section v-if="canShowHistory" class="mt-8" aria-labelledby="stock-history-heading">
-        <h2 id="stock-history-heading" class="text-sm font-semibold text-slate-900">Stock history</h2>
-        <p class="mt-0.5 mb-3 text-xs text-slate-500">
-          The gold side of Purchase Gold, Sale Gold, Cash To Gold and Gold To Cash. Not filtered by the
-          dates above.
-        </p>
-        <StockCashHistoryTable :head-id="headId!" :user-id="userId" :refresh-key="historyRefreshKey" />
-      </section>
+          <section class="mt-6" aria-labelledby="stock-history-heading">
+            <h3 id="stock-history-heading" class="text-sm text-slate-900">Transaction History :</h3>
+            <p class="mt-0.5 mb-2 text-xs text-slate-500">
+              The gold side of Purchase Gold, Sale Gold, Cash To Gold and Gold To Cash. Not filtered by the dates above.
+            </p>
+            <StockCashHistoryTable :head-id="headId!" :user-id="userId" :refresh-key="historyRefreshKey" />
+          </section>
+        </section>
+      </div>
     </template>
+
+    <BaseModal v-if="words" :title="words.name" max-width="max-w-md" @close="words = null">
+      <p class="text-center text-xl font-semibold capitalize text-ink-900" data-testid="cm-words-text">{{ words.text }}</p>
+    </BaseModal>
 
     <CashTxnEntryModal
       v-if="(activeModal === 'out' || activeModal === 'in') && headUser && selectedUser"

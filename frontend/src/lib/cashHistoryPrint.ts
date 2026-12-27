@@ -11,9 +11,12 @@ import type { CashTxnHistoryQuery, CashTxnHistoryRow, DataTableColumn } from '@/
 | page's Head, User and From / To dates (all pages, not only the 10 shown):
 | the Paid lines (Out history) first, then the Received lines (In history)
 | starting on a new page, through the browser's print dialog ("Save as PDF").
-| Each line has the table's shown columns (its Columns picker applies) plus
-| the other party, and each section ends with its total. Stock history is
-| not printed (agreed).
+| Each line has the table's shown columns (its Columns picker applies), and
+| each section ends with its total. Stock history is not printed (agreed).
+| Since 2026-12-26 the table has the legacy Given To / Given By columns, so
+| the separate Paid To / Received From column is gone; the Hidden tick
+| boxes aren't printed. Legacy's Print ignores Head and User; ours keeps
+| them (agreed 2026-12-26).
 |--------------------------------------------------------------------------
 */
 
@@ -24,13 +27,19 @@ export type CashHistoryDirection = 'out' | 'in'
  * so the print reads the same Columns setup. Keep the two in step.
  */
 export const CASH_HISTORY_COLUMNS: DataTableColumn<CashTxnHistoryRow>[] = [
+  // The legacy order and headings (2026-12-26); the keys are the released ones
+  // (saved column setups refer to them), plus given_to / given_by / remainder / hidden.
   { key: 'txn_id', label: 'ID', locked: true },
-  { key: 'added_at', label: 'Date' },
-  { key: 'type', label: 'Type' },
+  { key: 'given_to' as keyof CashTxnHistoryRow, label: 'Given To' },
+  { key: 'given_by' as keyof CashTxnHistoryRow, label: 'Given By' },
   { key: 'category', label: 'Category' },
-  { key: 'amount', label: 'Amount', align: 'right' },
-  { key: 'payment_method', label: 'Method' },
+  { key: 'payment_method', label: 'Source' },
+  { key: 'amount', label: 'Cash', align: 'right' },
+  { key: 'type', label: 'Type' },
   { key: 'remarks', label: 'Remarks' },
+  { key: 'remainder', label: 'Remainders' },
+  { key: 'added_at', label: 'Added At' },
+  { key: 'hidden' as keyof CashTxnHistoryRow, label: 'Hidden', pinned: 'end' },
 ]
 
 export const CASH_HISTORY_TABLE_KEY = 'cash-history'
@@ -38,11 +47,6 @@ export const CASH_HISTORY_TABLE_KEY = 'cash-history'
 export const SECTION_TITLES: Record<CashHistoryDirection, string> = {
   out: 'Paid',
   in: 'Received',
-}
-
-export const PARTY_LABELS: Record<CashHistoryDirection, string> = {
-  out: 'Paid To',
-  in: 'Received From',
 }
 
 export interface CashPrintColumn {
@@ -60,12 +64,6 @@ export function formatPrintAmount(value: string | number | null | undefined): st
   return Number.isFinite(n) ? amountFormat.format(n) : '—'
 }
 
-/** Who the head paid (Paid) or who paid the head (Received). */
-export function partyName(row: CashTxnHistoryRow, direction: CashHistoryDirection): string {
-  const party = direction === 'out' ? row.given_to_user : row.given_by_user
-  return party?.name || '—'
-}
-
 const CELL_TEXT: Record<string, (row: CashTxnHistoryRow) => string> = {
   txn_id: (row) => String(row.txn_id),
   added_at: (row) => formatDateTime(row.added_at),
@@ -74,32 +72,27 @@ const CELL_TEXT: Record<string, (row: CashTxnHistoryRow) => string> = {
   amount: (row) => formatPrintAmount(row.amount),
   payment_method: (row) => cashMethodLabel(row.payment_method, row.bank?.bank_name, row.amnt_transfer_from_head),
   remarks: (row) => row.remarks?.trim() || '—',
+  given_to: (row) => row.given_to_user?.name || '—',
+  given_by: (row) => row.given_by_user?.name || '—',
+  remainder: (row) =>
+    [row.remainder?.trim(), row.remainder_at ? formatDateOnly(row.remainder_at) : ''].filter(Boolean).join(' ') || '—',
 }
 
 /**
- * The printed columns: the table's shown columns in their order, with the
- * other party right after Date (or first, when Date is hidden). Unknown keys
- * are skipped.
+ * The printed columns: the table's shown columns in their order. Keys with
+ * nothing to print (the Hidden tick boxes) are skipped. `direction` is kept
+ * for the callers; the party is in the Given To / Given By columns now.
  */
 export function cashPrintColumns(
   shown: readonly { key: string | number | symbol; label: string }[],
-  direction: CashHistoryDirection,
+  _direction?: CashHistoryDirection,
 ): CashPrintColumn[] {
-  const columns: CashPrintColumn[] = shown
+  return shown
     .filter((column) => String(column.key) in CELL_TEXT)
     .map((column) => {
       const key = String(column.key)
       return { key, label: column.label, numeric: key === 'amount', text: CELL_TEXT[key]! }
     })
-  const party: CashPrintColumn = {
-    key: 'party',
-    label: PARTY_LABELS[direction],
-    numeric: false,
-    text: (row) => partyName(row, direction),
-  }
-  const dateAt = columns.findIndex((column) => column.key === 'added_at')
-  columns.splice(dateAt + 1, 0, party)
-  return columns
 }
 
 /** The section's total, worked out in paise so no float drift creeps in. */

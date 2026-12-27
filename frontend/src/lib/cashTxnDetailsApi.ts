@@ -131,6 +131,13 @@ export const cashTxnDetailsApi = {
   // Management's green box for a salary person. Readable by whoever may read
   // that user's cash records; the balance is null for a viewer who may not
   // see it.
+  // Hide one In and one Out entry of the same amount (legacy "Hidden" tick
+  // boxes, 2026-12-26): both leave the lists; no balance moves.
+  hidePair: (inId: number, outId: number) =>
+    api
+      .post<ApiResponse<{ in_id: number; out_id: number }>>(`${RESOURCE}/hide-pair`, { in_id: inId, out_id: outId })
+      .then((r) => r.data),
+
   getSalarySummary: (userId: number) =>
     api
       .get<ApiResponse<CashSalarySummary>>(`${RESOURCE}/salary-summary?user_id=${encodeURIComponent(String(userId))}`)

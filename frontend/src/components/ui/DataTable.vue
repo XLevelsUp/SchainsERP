@@ -25,12 +25,15 @@ const props = withDefaults(
     size?: 'md' | 'compact' | 'sm'
     flush?: boolean
     maxHeight?: string
+    /** Optional: extra classes per row (e.g. Cash Management's legacy tints). */
+    rowClass?: (row: T) => string
   }>(),
   {
     emptyMessage: undefined,
     size: 'compact',
     flush: false,
     maxHeight: undefined,
+    rowClass: undefined,
   },
 )
 
@@ -76,7 +79,7 @@ const dense = (): boolean => pageCompact && props.size === 'compact'
             {{ emptyMessage ?? 'No data yet.' }}
           </td>
         </tr>
-        <tr v-for="(row, index) in rows" :key="index" class="hover:bg-slate-50">
+        <tr v-for="(row, index) in rows" :key="index" class="hover:bg-slate-50" :class="rowClass?.(row)">
           <td
             v-for="column in columns"
             :key="String(column.key)"

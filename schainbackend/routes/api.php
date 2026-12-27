@@ -189,6 +189,8 @@ Route::prefix('v1')->group(function () {
                 ->middleware('cash.action:PAY,recipient_id|given_to');
             Route::post('cash-txn-details/auto-entry', [CashTxnDetailController::class, 'autoEntry'])
                 ->middleware('cash.action:AUTO_ENTRY,cash_user_id');
+            // Cash Management's Hide: one In and one Out entry of the same amount (2026-12-26).
+            Route::post('cash-txn-details/hide-pair', [CashTxnDetailController::class, 'hidePair']);
             Route::post('cash-to-gold', [CashToGoldController::class, 'store'])
                 ->middleware('cash.action:CASH_TO_GOLD,customer_id');
             Route::post('gold-to-cash', [GoldToCashController::class, 'store'])

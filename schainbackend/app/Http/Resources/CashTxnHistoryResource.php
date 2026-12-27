@@ -25,7 +25,8 @@ class CashTxnHistoryResource extends JsonResource
             'is_hide' => (bool) $this->is_hide,
             // false = Pay with "Amount Transfer From Head" No: recorded, no balance moved (2026-12-19).
             'amnt_transfer_from_head' => $this->amnt_transfer_from_head !== false,
-            'added_at' => $this->created_at ? $this->created_at->toDateString() : null,
+            // Date and time (2026-12-26): the legacy Added At column and the Print show both.
+            'added_at' => $this->created_at ? $this->created_at->format('Y-m-d H:i:s') : null,
             
             // Nested relations with constrained data
             'given_by_user' => $this->whenLoaded('givenByUser', function () {

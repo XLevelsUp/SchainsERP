@@ -13,6 +13,7 @@ import { useItemBalances } from '@/lib/ownItemBalances'
 import { exceedsAvailable, gramsByItem, stockNotAvailableMessage } from '@/lib/stockFormulas'
 import { GMS_NEW_ROW_TOUCH, gmsMtouchWastage, gmsTotal, gmsTotals } from '@/lib/gmsEntry'
 import { isMetalItem } from '@/lib/metalItem'
+import { stockOutItemOptions } from '@/lib/stockOutItems'
 import { ApiError } from '@/lib/api'
 import { useToastStore } from '@/stores/toast'
 import type { CustomerTouchUserMapping, GmsOutItemInput, Item, MetalPickerSelection, UserDetailListItem } from '@/types'
@@ -73,12 +74,9 @@ const toast = useToastStore()
 const isIn = computed(() => props.direction === 'in')
 const balances = useItemBalances(() => props.headId)
 
-const itemOptions = computed(() =>
-  props.items.map((i) => ({ value: i.item_id, label: i.item_name, hint: balances.balanceHint(i.item_id) })),
-)
-async function reloadItemOptions() {
-  await Promise.all([props.reloadItems?.(), balances.load()])
-}
+// The legacy list (OUT and IN alike): the head's Head Stocks items, Orders
+// No order, each read "GOLD => 414.011" (lib/stockOutItems.ts, as NEW OUT).
+const itemOptions = computed(() => stockOutItemOptions(props.items, balances.gramsByItem.value))
 const userOptions = computed(() =>
   props.users.filter((u) => u.id !== props.headId).map((u) => ({ value: u.id, label: stockUserLabel(u) })),
 )
@@ -265,14 +263,15 @@ function fmtPlain(value: number) {
           class="legacy-grid w-full min-w-[820px] table-fixed border-collapse text-sm text-slate-900 [&_td+td]:border-l [&_td+td]:border-slate-200 [&_th+th]:border-l [&_th+th]:border-slate-200"
         >
           <colgroup>
-            <col class="w-[150px]" />
-            <col class="w-[90px]" />
-            <col class="w-[90px]" />
-            <col class="w-[90px]" />
-            <col class="w-[90px]" />
-            <col class="w-[90px]" />
-            <col class="w-[90px]" />
-            <col class="w-[90px]" />
+            <!-- Item 230: the longest "FITEM(H MADE) => 91.692" reads in full. -->
+            <col class="w-[230px]" />
+            <col class="w-[80px]" />
+            <col class="w-[80px]" />
+            <col class="w-[80px]" />
+            <col class="w-[80px]" />
+            <col class="w-[80px]" />
+            <col class="w-[86px]" />
+            <col class="w-[82px]" />
             <col />
           </colgroup>
           <thead>
@@ -297,7 +296,10 @@ function fmtPlain(value: number) {
                     placeholder="Item"
                     aria-label="Item"
                     :options="itemOptions"
-                    :reload="reloadItemOptions"
+                    wrap-labels
+                    plain-arrows
+                    no-clear
+                    :panel-min-width="180"
                     @update:model-value="(v) => onItemSelect(row, index, v as number | null)"
                   />
                 </div>

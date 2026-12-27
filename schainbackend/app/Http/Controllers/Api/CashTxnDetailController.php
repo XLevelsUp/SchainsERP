@@ -48,7 +48,7 @@ class CashTxnDetailController extends Controller
             $page = $request->query('page', 1);
             
             $cacheTag = "cash_history_{$headId}_{$cashUserId}";
-            $cacheKey = "out_history_{$headId}_{$cashUserId}_{$fromDate}_{$toDate}_page_{$page}_perPage_{$perPage}";
+            $cacheKey = "out_history_v2_{$headId}_{$cashUserId}_{$fromDate}_{$toDate}_page_{$page}_perPage_{$perPage}";
 
             $rememberClosure = function () use ($headId, $cashUserId, $fromDate, $toDate, $perPage) {
                 $query = CashTxnDetail::with([
@@ -59,7 +59,9 @@ class CashTxnDetailController extends Controller
                 ])
                     // AUTO_ENTRY: the head's own petty expense, head -> user, only the
                     // head's cash moves (2026-12-22; it used to match neither history).
-                    ->whereIn('type', ['EXPENSE', 'PURCHASE_GOLD', 'GOLD_TO_CASH', 'OUT_CASH_CONVERTER', 'AUTO_ENTRY']);
+                    ->whereIn('type', ['EXPENSE', 'PURCHASE_GOLD', 'GOLD_TO_CASH', 'OUT_CASH_CONVERTER', 'AUTO_ENTRY'])
+                    // A hidden pair (Hide, 2026-12-26) leaves both lists, as on the legacy screen.
+                    ->where(fn ($q) => $q->where('is_hide', false)->orWhereNull('is_hide'));
 
                 if ($headId) {
                     $query->where(function($q) use ($headId, $cashUserId) {
@@ -77,8 +79,10 @@ class CashTxnDetailController extends Controller
                     ]);
                 }
 
+                // The legacy total above and below the table covers every matching entry, not one page.
+                $totalAmount = (clone $query)->sum('amount');
                 $outHistory = $query->orderBy('txn_id', 'desc')->paginate($perPage);
-                return CashTxnHistoryResource::collection($outHistory)->response()->getData(true);
+                return self::withTotalAmount(CashTxnHistoryResource::collection($outHistory)->response()->getData(true), $totalAmount);
             };
 
             if (\Illuminate\Support\Facades\Cache::supportsTags()) {
@@ -124,7 +128,7 @@ class CashTxnDetailController extends Controller
             $page = $request->query('page', 1);
 
             $cacheTag = "cash_history_{$headId}_{$cashUserId}";
-            $cacheKey = "in_history_{$headId}_{$cashUserId}_{$fromDate}_{$toDate}_page_{$page}_perPage_{$perPage}";
+            $cacheKey = "in_history_v2_{$headId}_{$cashUserId}_{$fromDate}_{$toDate}_page_{$page}_perPage_{$perPage}";
 
             $rememberClosure = function () use ($headId, $cashUserId, $fromDate, $toDate, $perPage) {
                 $query = CashTxnDetail::with([
@@ -134,7 +138,8 @@ class CashTxnDetailController extends Controller
                     'bank:bank_id,account_name'
                 ])
                     // SALARY: a saved salary period, the salary person -> the head (2026-12-17).
-                    ->whereIn('type', ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'IN_CASH_CONVERTER', \App\Support\SalaryCashLink::TYPE]);
+                    ->whereIn('type', ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'IN_CASH_CONVERTER', \App\Support\SalaryCashLink::TYPE])
+                    ->where(fn ($q) => $q->where('is_hide', false)->orWhereNull('is_hide'));
 
                 if ($headId) {
                     $query->where(function($q) use ($headId, $cashUserId) {
@@ -152,8 +157,9 @@ class CashTxnDetailController extends Controller
                     ]);
                 }
 
+                $totalAmount = (clone $query)->sum('amount');
                 $inHistory = $query->orderBy('txn_id', 'desc')->paginate($perPage);
-                return CashTxnHistoryResource::collection($inHistory)->response()->getData(true);
+                return self::withTotalAmount(CashTxnHistoryResource::collection($inHistory)->response()->getData(true), $totalAmount);
             };
 
             if (\Illuminate\Support\Facades\Cache::supportsTags()) {
@@ -176,6 +182,83 @@ class CashTxnDetailController extends Controller
             ], 500);
         }
     }
+
+    /** meta.total_amount: the sum of every matching entry, two decimals. */
+    private static function withTotalAmount(array $data, $total): array
+    {
+        $data['meta']['total_amount'] = bcadd((string) ($total ?? '0'), '0', 2);
+
+        return $data;
+    }
+
+    /**
+     * ============================================================
+     * HIDE A PAIR (legacy "Hidden" tick boxes, 2026-12-26)
+     * ============================================================
+     * One In entry and one Out entry of the head's Cash Management lists,
+     * for the same amount: both are marked is_hide and leave the lists (and
+     * their totals). No balance moves; the Cash Transactions Report keeps
+     * them, marked "(HIDE)". Legacy: POST cash-txn-details/hide-entry.
+     */
+    public function hidePair(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'in_id' => 'required|integer',
+            'out_id' => 'required|integer|different:in_id',
+        ]);
+
+        $in = CashTxnDetail::where('txn_id', $validated['in_id'])
+            ->whereIn('type', self::IN_TYPES)->first();
+        $out = CashTxnDetail::where('txn_id', $validated['out_id'])
+            ->whereIn('type', self::OUT_TYPES)->first();
+
+        if (! $in) {
+            return response()->json(['success' => false, 'message' => 'The In entry was not found.', 'errors' => ['in_id' => ['The In entry was not found.']]], 422);
+        }
+        if (! $out) {
+            return response()->json(['success' => false, 'message' => 'The Out entry was not found.', 'errors' => ['out_id' => ['The Out entry was not found.']]], 422);
+        }
+        // Both come from the same head's lists: In received by it, Out paid by it.
+        if ((int) $in->recipient_id !== (int) $out->sender_id) {
+            return response()->json(['success' => false, 'message' => 'Both entries must belong to the same head.', 'errors' => ['out_id' => ['Both entries must belong to the same head.']]], 422);
+        }
+        if ($denied = $this->forbidUnlessParty($request, $in->recipient_id)) {
+            return $denied;
+        }
+        if ($in->is_hide || $out->is_hide) {
+            return response()->json(['success' => false, 'message' => 'An entry is already hidden.', 'errors' => ['in_id' => ['An entry is already hidden.']]], 422);
+        }
+        if (bccomp((string) $in->amount, (string) $out->amount, 2) !== 0) {
+            return response()->json(['success' => false, 'message' => 'Amount mismatched.', 'errors' => ['out_id' => ['Amount mismatched.']]], 422);
+        }
+
+        DB::transaction(function () use ($in, $out, $request) {
+            $in->is_hide = true;
+            $in->save();
+            $out->is_hide = true;
+            $out->save();
+
+            \App\Services\SystemLogService::log(
+                'CASH',
+                'CASH_HIDE_PAIR',
+                $this->actingUserId($request),
+                (int) $in->txn_id,
+                'cash_txn_details',
+                "Hid In #{$in->txn_id} and Out #{$out->txn_id} ({$in->amount})",
+                ['in_id' => (int) $in->txn_id, 'out_id' => (int) $out->txn_id, 'amount' => (string) $in->amount],
+            );
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Entries hidden.',
+            'data' => ['in_id' => (int) $in->txn_id, 'out_id' => (int) $out->txn_id],
+        ]);
+    }
+
+    /** The In and Out lists' entry types (getInHistory / getOutHistory). */
+    private const IN_TYPES = ['INCOME', 'SALE_GOLD', 'CASH_TO_GOLD', 'IN_CASH_CONVERTER', 'SALARY'];
+    private const OUT_TYPES = ['EXPENSE', 'PURCHASE_GOLD', 'GOLD_TO_CASH', 'OUT_CASH_CONVERTER', 'AUTO_ENTRY'];
 
     /**
      * ============================================================

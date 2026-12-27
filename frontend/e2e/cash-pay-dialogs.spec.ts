@@ -46,7 +46,7 @@ test.describe('app', () => {
 
   test('Pay has the legacy "Add Expense" fields in the legacy order', async ({ page }, testInfo) => {
     test.skip(!(await openWithUser(page)), 'The signed-in user has no head or user to pick')
-    const button = page.getByRole('button', { name: 'PAY', exact: true })
+    const button = page.getByRole('button', { name: 'OUT', exact: true })
     test.skip(!(await button.count()), 'The signed-in user cannot create cash entries')
     await button.click()
 
@@ -79,7 +79,7 @@ test.describe('app', () => {
 
   test('Gold To Cash has the legacy "Add Gold To Cash" fields in the legacy order', async ({ page }, testInfo) => {
     test.skip(!(await openWithUser(page)), 'The signed-in user has no head or user to pick')
-    const button = page.getByRole('button', { name: 'Gold To Cash', exact: true })
+    const button = page.getByRole('button', { name: 'GoldToCash', exact: true })
     test.skip(!(await button.count()), 'The signed-in user cannot create cash entries')
     await button.click()
 

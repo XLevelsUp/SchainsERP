@@ -307,7 +307,10 @@ class UserDetailController extends Controller
                         $requestedType = strtoupper($request->type);
                         if ($requestedType === 'EMPLOYEE' || $requestedType === 'WORKER') {
                             $query->whereIn('user_id', $mappedIds);
-                        } elseif ($requestedType === 'HEAD') {
+                        } elseif ($requestedType === 'HEAD' && ! $request->has('head_id')) {
+                            // A chosen head's HEAD users are its Head users (links to other
+                            // heads, in the same mappings), as the legacy Cash Management's
+                            // HEAD role lists (2026-12-26); it used to be the head alone.
                             $query->where('user_id', $headId);
                         } else {
                             // Any other role (CUSTOMER, PURCHASE, …) stays within
@@ -337,7 +340,26 @@ class UserDetailController extends Controller
 
             $users = $query->get();
 
-            $formattedUsers = $users->map(function ($user) use ($module) {
+            // Cash Management's "D 21-Dec" (2026-12-26): each user's latest cash
+            // entry, either side. Nothing writes last_cash_txn_date any more.
+            $lastCashDates = [];
+            if (strtolower((string) $module) === 'cash' && $users->isNotEmpty()) {
+                $ids = $users->pluck('user_id')->all();
+                $rows = DB::table('cash_txn_details')->selectRaw('sender_id as uid, max(created_at) as d')
+                    ->whereIn('sender_id', $ids)->groupBy('sender_id')
+                    ->unionAll(
+                        DB::table('cash_txn_details')->selectRaw('recipient_id as uid, max(created_at) as d')
+                            ->whereIn('recipient_id', $ids)->groupBy('recipient_id')
+                    )->get();
+                foreach ($rows as $row) {
+                    $uid = (int) $row->uid;
+                    if ($row->d && (! isset($lastCashDates[$uid]) || strtotime($row->d) > strtotime($lastCashDates[$uid]))) {
+                        $lastCashDates[$uid] = $row->d;
+                    }
+                }
+            }
+
+            $formattedUsers = $users->map(function ($user) use ($module, $lastCashDates) {
                 $data = [
                     'id' => $user->user_id,
                     'full_name' => $user->name,
@@ -369,7 +391,8 @@ class UserDetailController extends Controller
                         $data['hand_cash'] = sprintf('%0.2f', $user->rak_cash_balance ?? 0);
                         $data['rtgs_cash'] = sprintf('%0.2f', $user->rak_rtgs_balance ?? 0);
                     }
-                    $data['last_cash_txn_date'] = $user->last_cash_txn_date ? date('Y-m-d H:i:s', strtotime($user->last_cash_txn_date)) : null;
+                    $lastCash = $lastCashDates[(int) $user->user_id] ?? $user->last_cash_txn_date;
+                    $data['last_cash_txn_date'] = $lastCash ? date('Y-m-d H:i:s', strtotime($lastCash)) : null;
                 } else {
                     if ($showBalance) {
                         $data['gm'] = sprintf('%0.3f', $user->grams_grand_total ?? 0);

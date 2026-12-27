@@ -124,6 +124,9 @@ class CashTxnDetail extends Model
                 if (Cache::supportsTags()) {
                     Cache::tags(["cash_history_{$txn->sender_id}_{$txn->recipient_id}"])->flush();
                     Cache::tags(["cash_history_{$txn->recipient_id}_{$txn->sender_id}"])->flush();
+                    // The head-only lists (no user picked) are tagged with an empty user.
+                    Cache::tags(["cash_history_{$txn->sender_id}_"])->flush();
+                    Cache::tags(["cash_history_{$txn->recipient_id}_"])->flush();
                 }
             }
         };

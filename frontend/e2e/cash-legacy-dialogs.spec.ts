@@ -39,17 +39,19 @@ test.describe('app', () => {
   test('Purchase Gold has the legacy fields in the legacy order', async ({ page }, testInfo) => {
     const head = await openWithUser(page)
     test.skip(head === null, 'The signed-in user has no head or user to pick')
-    const button = page.getByRole('button', { name: 'Purchase Gold', exact: true })
+    const button = page.getByRole('button', { name: 'PurchaseGold', exact: true })
+    await button.waitFor({ timeout: 15_000 }).catch(() => {})
     test.skip(!(await button.count()), 'The signed-in user cannot create cash entries')
     await button.click()
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByTestId('pg-parties')).toContainText(' to ')
-    await expect(dialog.getByRole('columnheader', { name: 'Cash', exact: true }).first()).toBeVisible()
+    // The balances load after the page's own requests (one at a time on the dev server).
+    await expect(dialog.getByRole('columnheader', { name: 'Cash', exact: true }).first()).toBeVisible({ timeout: 30_000 })
     await expect(dialog.getByRole('columnheader', { name: 'RTGS', exact: true }).first()).toBeVisible()
 
-    // Top to bottom, as on the legacy screen.
-    const ids = ['#total_cash', '#taken_total_cash', '#amnt_transfer_to_head', '#per_gram_cash', '#purity', '#taken_purity', '#touch', '#total_grams', '#taken_total_grams', '#images', '#item_id']
+    // Top to bottom, as on the legacy screen (Photos by its label: the file input is hidden).
+    const ids = ['#total_cash', '#taken_total_cash', '#amnt_transfer_to_head', '#per_gram_cash', '#purity', '#taken_purity', '#touch', '#total_grams', '#taken_total_grams', 'label[for="images"]', '#item_id']
     const tops: number[] = []
     for (const id of ids) {
       const box = await dialog.locator(id).first().boundingBox()
@@ -69,13 +71,14 @@ test.describe('app', () => {
   test("Add Auto Entry shows the head's cash and a NEW EXPENSE line", async ({ page }, testInfo) => {
     const head = await openWithUser(page)
     test.skip(head === null, 'The signed-in user has no head or user to pick')
-    const button = page.getByRole('button', { name: 'Auto Entry', exact: true })
+    const button = page.getByRole('button', { name: 'AUTO_ENTRY', exact: true })
+    await button.waitFor({ timeout: 15_000 }).catch(() => {})
     test.skip(!(await button.count()), 'The signed-in user cannot create cash entries')
     await button.click()
 
     const dialog = page.getByRole('dialog', { name: 'Add Auto Entry' })
     await expect(dialog.getByTestId('ae-head')).toContainText(' : ')
-    await expect(dialog.getByTestId('ae-balance')).toContainText('OB')
+    await expect(dialog.getByTestId('ae-balance')).toContainText('OB', { timeout: 30_000 })
     await expect(dialog.getByText('New Expense', { exact: true })).toBeVisible()
     const rows = dialog.getByTestId('ae-rows')
     for (const name of ['Date-Time', 'Category', 'Amount', 'Remarks']) {
@@ -95,12 +98,12 @@ test.describe('app', () => {
     const head = await openWithUser(page)
     test.skip(head === null, 'The signed-in user has no head or user to pick')
 
-    const pay = page.getByRole('button', { name: 'PAY', exact: true })
+    const pay = page.getByRole('button', { name: 'OUT', exact: true })
     if (await pay.count()) {
       await pay.click()
       const dialog = page.getByRole('dialog')
       const left = dialog.getByTestId('balance-change-left')
-      await expect(left.locator('td').first()).toHaveText('Txn')
+      await expect(left.locator('td').first()).toHaveText('Txn', { timeout: 30_000 })
       await expect(left.locator('td').nth(3)).toHaveText('—')
       await dialog.locator('#amount').fill('500')
       // A non-head may not see the head's balance: then it stays "—".
@@ -111,12 +114,12 @@ test.describe('app', () => {
       await expect(dialog).toHaveCount(0)
     }
 
-    const auto = page.getByRole('button', { name: 'Auto Entry', exact: true })
+    const auto = page.getByRole('button', { name: 'AUTO_ENTRY', exact: true })
     if (await auto.count()) {
       await auto.click()
       const dialog = page.getByRole('dialog', { name: 'Add Auto Entry' })
       const change = dialog.getByTestId('ae-balance-change').locator('td').nth(1)
-      await expect(change).toHaveText('—')
+      await expect(change).toHaveText('—', { timeout: 30_000 })
       await dialog.locator('#amount_0').fill('250')
       await expect(change).toHaveText(/^(−250|—)$/)
       await shot(page, testInfo, 'app-auto-entry-balance-change')

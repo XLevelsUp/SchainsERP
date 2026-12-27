@@ -57,7 +57,12 @@ test.describe('app', () => {
     }
 
     // Narrow the users to SALARY and pick the first one, if the head has any.
+    // Wait for the SALARY list: the dev server answers one request at a time.
+    const salaryList = page
+      .waitForResponse((r) => r.url().includes('/user-details?') && r.url().includes('type=SALARY'), { timeout: 30_000 })
+      .catch(() => undefined)
     await pick(page, 'role', 'SALARY').catch(() => undefined)
+    await salaryList
     await page.locator('#user').click()
     const firstUser = page.getByRole('option').first()
     if (!(await firstUser.count())) {
@@ -65,7 +70,7 @@ test.describe('app', () => {
       await shot(page, testInfo, 'app-cash-management-salary-box')
       return
     }
-    const summary = page.waitForResponse((r) => r.url().includes('/cash-txn-details/salary-summary'))
+    const summary = page.waitForResponse((r) => r.url().includes('/cash-txn-details/salary-summary'), { timeout: 30_000 })
     await firstUser.click()
     const body = (await (await summary).json()) as { data?: { period?: unknown } }
 

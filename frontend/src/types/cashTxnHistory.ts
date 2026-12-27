@@ -59,6 +59,7 @@ export interface CashTxnHistoryRow {
   // false = a Pay recorded with "Amount Transfer From Head" No: no balance
   // moved (2026-12-19). Absent from older backends, which means true.
   amnt_transfer_from_head?: boolean
+  // "YYYY-MM-DD HH:MM:SS" since 2026-12-26 (it was the date alone).
   added_at: string | null
   given_by_user: CashTxnHistoryUserRef | null
   given_to_user: CashTxnHistoryUserRef | null
@@ -87,6 +88,9 @@ export interface CashTxnHistoryPage {
     per_page: number
     to: number | null
     total: number
+    // Every matching entry's amount added up, two decimals (2026-12-26): the
+    // legacy total above and below the table. Absent from older backends.
+    total_amount?: string
   }
 }
 
