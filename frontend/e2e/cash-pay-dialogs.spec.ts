@@ -23,11 +23,14 @@ test.describe('app', () => {
     if (await page.locator('#head').getByText('Select a head…').count()) {
       await page.locator('#head').click()
       const firstHead = page.getByRole('option').first()
+      // The list comes from the API: wait for it before deciding it is empty.
+      await firstHead.waitFor({ timeout: 15_000 }).catch(() => {})
       if (!(await firstHead.count())) return false
       await firstHead.click()
     }
     await page.locator('#user').click()
     const firstUser = page.getByRole('option').first()
+    await firstUser.waitFor({ timeout: 15_000 }).catch(() => {})
     if (!(await firstUser.count())) return false
     await firstUser.click()
     return true
@@ -92,6 +95,18 @@ test.describe('app', () => {
     await expect(dialog.locator('input[type="file"]')).toHaveCount(0)
     await expect(dialog.getByRole('heading', { name: 'Amount Sources' })).toBeVisible()
     await expect(dialog.getByTestId('amount-sources')).toContainText('S.No.')
+
+    // The preview shows what is saved: the customer (first table) gains the
+    // gold, the head only pays the cash (2026-12-28). Never submitted.
+    await page.route('**/gold-to-cash', (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()))
+    await dialog.locator('#total_grams').fill('10')
+    await dialog.locator('#touch').fill('91.6')
+    await dialog.locator('#per_gram_cash').fill('100')
+    await dialog.locator('#source_amount_0').fill('916')
+    const change = dialog.getByRole('row', { name: /^Txn/ })
+    await expect(change.nth(0)).toContainText('+9.16')
+    await expect(change.nth(1)).toContainText('−916')
+    await expect(change.nth(1)).not.toContainText('9.16')
     await shot(page, testInfo, 'app-gold-to-cash-legacy')
 
     await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()

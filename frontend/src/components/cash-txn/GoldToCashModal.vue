@@ -16,7 +16,7 @@ import type { BankDetail, CashToGoldAmountSourceInput, CategoryName, GoldCorrect
 
 /*
 |--------------------------------------------------------------------------
-| Gold To Cash modal — customer gives gold, head gives cash
+| Gold To Cash modal — the head pays cash instead of returning gold
 |--------------------------------------------------------------------------
 | Same POST /gold-to-cash flow as the standalone page, minus the head/
 | customer pickers — already fixed by the Cash Management hub selection.
@@ -79,11 +79,10 @@ const totalCash = computed(() => {
   return Number((purity.value * form.per_gram_cash).toFixed(2))
 })
 
-// Balance preview — customer gives gold, head gives cash (see header
-// comment), always in that direction; unlike Purchase Gold there's no
-// alternate Type here to guess around. Gold moves grams/purity 1:1 with
-// total_grams/purity; cash always moves (payment sources are required,
-// no toggle), split across Hand Cash/RTGS by each source's type.
+// Balance preview — what the server does, as the legacy dialog and its saved
+// entries (2026-12-28): the head's cash (or bank) goes down, the customer's
+// GOLD goes up by the entry's grams and purity. The head's gold and the
+// customer's cash don't move.
 const isLoadingBalance = ref(true)
 const headBalance = reactive({ cash: 0, rtgs: 0, grams: 0, purity: 0 })
 const customerBalance = reactive({ cash: 0, rtgs: 0, grams: 0, purity: 0 })
@@ -147,24 +146,16 @@ const cashMoving = computed(() => sourceTotal.value > 0)
 
 const headCbCash = computed(() => (cashMoving.value ? headBalance.cash - sourcesCashTotal.value : null))
 const headCbRtgs = computed(() => (cashMoving.value ? headBalance.rtgs - sourcesBankTotal.value : null))
-const headCbGrams = computed(() =>
-  form.total_grams !== null ? headBalance.grams + form.total_grams : null,
-)
-const headCbPurity = computed(() =>
-  purity.value !== null ? headBalance.purity + purity.value : null,
-)
+const headCbGrams = computed(() => (form.total_grams !== null ? headBalance.grams : null))
+const headCbPurity = computed(() => (purity.value !== null ? headBalance.purity : null))
 
-const customerCbCash = computed(() =>
-  cashMoving.value ? customerBalance.cash + sourcesCashTotal.value : null,
-)
-const customerCbRtgs = computed(() =>
-  cashMoving.value ? customerBalance.rtgs + sourcesBankTotal.value : null,
-)
+const customerCbCash = computed(() => (cashMoving.value ? customerBalance.cash : null))
+const customerCbRtgs = computed(() => (cashMoving.value ? customerBalance.rtgs : null))
 const customerCbGrams = computed(() =>
-  form.total_grams !== null ? customerBalance.grams - form.total_grams : null,
+  form.total_grams !== null ? customerBalance.grams + form.total_grams : null,
 )
 const customerCbPurity = computed(() =>
-  purity.value !== null ? customerBalance.purity - purity.value : null,
+  purity.value !== null ? customerBalance.purity + purity.value : null,
 )
 
 function validate(): boolean {

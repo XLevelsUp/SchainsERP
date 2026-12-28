@@ -32,7 +32,9 @@ use InvalidArgumentException;
  *   3. Links: original.corrected_by_id, reversal.reversal_of_id and
  *      corrected.corrects_id.
  *
- * The parties, the item and the entry type stay as they were. Both new
+ * The parties, the item and the entry type stay as they were, except that a
+ * corrected Gold To Cash is always on GOLD (entries before 2026-12-28 were
+ * booked on item id 3). Both new
  * entries are dated now, so date-filtered reports show the original on its
  * day and the correction on the day it was made.
  */
@@ -113,7 +115,7 @@ class GoldCorrectionService
         ];
 
         if ($kind === 'gold_to_cash') {
-            // GoldToCashService saves the pure gold in `purity` and always uses item 3.
+            // GoldToCashService saves the pure gold in `purity` and always books GOLD.
             $input['total_gold'] = (string) $record->purity;
 
             return $input;
@@ -169,7 +171,12 @@ class GoldCorrectionService
             // 1. Reversal: the original with its money and weight negated.
             $reversalInput = $this->negate($input);
             unset($reversalInput['added_at']);
-            $reversal = $service->store($reversalInput, $actorId, ['reversal' => true]);
+            $reversalOptions = ['reversal' => true];
+            if ($kind === 'gold_to_cash') {
+                // Undone the way it was booked (old entries: another item, and the head's gold).
+                $reversalOptions += $service->undoOptions($record);
+            }
+            $reversal = $service->store($reversalInput, $actorId, $reversalOptions);
             $reversal->reversal_of_id = $id;
             $reversal->remarks = trim("Reversal of #{$id}. " . ($input['remarks'] ?? ''));
             $reversal->save();

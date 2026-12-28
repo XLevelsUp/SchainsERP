@@ -31,7 +31,7 @@ import type {
 
 /*
 |--------------------------------------------------------------------------
-| Gold To Cash — customer gives gold, head gives cash (POST /gold-to-cash)
+| Gold To Cash — the head pays cash instead of returning gold (POST /gold-to-cash)
 |--------------------------------------------------------------------------
 | GoldToCashController also defines index()/show()/destroy(), but only
 | store() is routed in routes/api.php, so this is create-only — no ledger
@@ -258,12 +258,9 @@ const cashMoving = computed(() => sourceTotal.value > 0)
 
 const headCbCash = computed(() => (cashMoving.value ? headBalance.cash - sourcesCashTotal.value : null))
 const headCbRtgs = computed(() => (cashMoving.value ? headBalance.rtgs - sourcesBankTotal.value : null))
-const headCbGrams = computed(() =>
-  totalGrams.value !== null ? headBalance.grams + totalGrams.value : null,
-)
-const headCbPurity = computed(() =>
-  form.total_gold !== null ? headBalance.purity + form.total_gold : null,
-)
+// The head's gold doesn't move; the customer's goes up (legacy, 2026-12-28).
+const headCbGrams = computed(() => (totalGrams.value !== null ? headBalance.grams : null))
+const headCbPurity = computed(() => (form.total_gold !== null ? headBalance.purity : null))
 
 const customerCbCash = computed(() =>
   cashMoving.value ? customerBalance.cash : null,
@@ -272,10 +269,10 @@ const customerCbRtgs = computed(() =>
   cashMoving.value ? customerBalance.rtgs : null,
 )
 const customerCbGrams = computed(() =>
-  totalGrams.value !== null ? customerBalance.grams - totalGrams.value : null,
+  totalGrams.value !== null ? customerBalance.grams + totalGrams.value : null,
 )
 const customerCbPurity = computed(() =>
-  form.total_gold !== null ? customerBalance.purity - form.total_gold : null,
+  form.total_gold !== null ? customerBalance.purity + form.total_gold : null,
 )
 
 const headName = computed(

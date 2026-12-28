@@ -253,6 +253,21 @@ describe('Gold To Cash dialog (legacy "Add Gold To Cash")', () => {
       amount_sources: [{ source: 'CASH_ON_HAND', bank_id: null, amount: 64120 }],
     })
   })
+
+  // As the legacy books it (2026-12-28): cash off the head, gold onto the
+  // customer; the head's gold and the customer's cash don't move.
+  it('previews what is saved: the customer gains gold, the head only pays cash', async () => {
+    const wrapper = await mountGoldToCash()
+    await wrapper.find('#total_grams').setValue('10')
+    await wrapper.find('#touch').setValue('91.6')
+    await wrapper.find('#per_gram_cash').setValue('1000')
+    await wrapper.find('#source_amount_0').setValue('9160')
+    const change = wrapper.findAll('tr').map((tr) => tr.findAll('th,td').map((c) => c.text())).filter((r) => r[0] === 'Txn')
+    expect(change).toEqual([
+      ['Txn', '0', '0', '0', '+10', '+9.16'],
+      ['Txn', '−9,160', '0', '−9,160', '0', '0'],
+    ])
+  })
 })
 
 describe('Amount Sources table', () => {

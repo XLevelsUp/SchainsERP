@@ -7,6 +7,7 @@ use App\Models\BillingEntry;
 use App\Models\CashToGold;
 use App\Models\CashToGoldAmountSource;
 use App\Models\CashTxnDetail;
+use App\Models\Item;
 use App\Models\StockDetails;
 use App\Models\UserDetail;
 use Illuminate\Support\Facades\DB;
@@ -18,13 +19,23 @@ class GoldToCashService extends BaseStockService
     /**
      * Store a full Gold To Cash transaction atomically.
      *
+     * The head pays cash instead of handing gold back, so the customer's GOLD
+     * goes up and no gold leaves the head. Checked against the legacy site
+     * (read-only, 2026-12-28): its dialog posts item 3, which is GOLD there;
+     * in saved entries the customer's GOLD rises by the grams, and the head's
+     * GOLD is the same before and after. Until 2026-12-28 this booked item id
+     * 3 on every database (Chain on ours) and also took the gold off the head.
+     *
+     * $options is for a reversal only (GoldCorrectionService): 'reversal',
+     * plus undoOptions(), so an entry is undone the way it was booked.
+     *
      * Tables written (in order inside one DB::transaction):
      *  1. cash_to_gold                  — type='GOLD_TO_CASH' record
      *  2. cash_to_gold_amount_sources   — N rows (one per source: CASH_ON_HAND or BANK)
      *  3. user_details / bank_details   — head balance DECREMENTED per source
      *  4. cash_txn_details              — audit ledger (given_by=head, given_to=customer)
      *  5. billing_entries               — OB/CB gold snapshot
-     *  6. stock_details                 — gold stock IN + customer grams updated
+     *  6. stock_details                 — GOLD stock IN + customer's gold updated
      *  7. cash_to_gold (update)         — back-fill stock_id
      */
     public function store(array $data, int $addedBy, array $options = []): CashToGold
@@ -81,6 +92,7 @@ class GoldToCashService extends BaseStockService
             $headObPurity     = (float) $head->purity_grand_total;
 
             $createdTxnIds = [];
+            $itemId = (int) ($options['item_id'] ?? $this->goldItemId());
 
             // ── 1. Save primary cash_to_gold record ───────────────────────────
             // Field mapping: total_gold (frontend) → purity (db column)
@@ -94,7 +106,7 @@ class GoldToCashService extends BaseStockService
                 'total_grams'           => $data['total_grams'],       // touch-adjusted weight
                 'touch'                 => $data['touch'],
                 'purity'                => $data['total_gold'],        // total pure gold (swap!)
-                'item_id'               => 3,                          // hardcoded as per legacy
+                'item_id'               => $itemId,
                 'amnt_transfer_to_head' => true,                       // always true for G2C
                 'ob_grams'              => $customerObGrams,
                 'ob_purity'             => $customerObPurity,
@@ -196,9 +208,9 @@ class GoldToCashService extends BaseStockService
             ]);
 
             // ── 6. Create stock_details (gold stock IN — gold deposited back) ─
-            // given_by=head, given_to=customer (gold moves to customer's account)
+            // given_by=head, given_to=customer, as the legacy rows
             $stock = StockDetails::create([
-                'item_id'    => 3,                           // same hardcoded item as legacy
+                'item_id'    => $itemId,
                 'given_by'   => $data['head_id'],
                 'given_to'   => $data['customer_id'],
                 'stock_type' => 'IN',
@@ -216,26 +228,27 @@ class GoldToCashService extends BaseStockService
             // ── Update customer's gold balances (grams & purity increase) ─────
             $this->updateUserItemBalance(
                 $data['customer_id'],
-                3,  // item_id hardcoded as per legacy
+                $itemId,
                 (string) $data['total_grams'],
                 (string) $data['total_gold']
-            );
-
-            // ── Update head's gold balances (loses gold) ─────────────────
-            $this->updateUserItemBalance(
-                $data['head_id'],
-                3,
-                '-' . $data['total_grams'],
-                '-' . $data['total_gold']
             );
 
             $customer->grams_grand_total = $this->add($customer->grams_grand_total, $data['total_grams']);
             $customer->purity_grand_total = $this->add($customer->purity_grand_total, $data['total_gold']);
             $customer->save();
 
-            $head->grams_grand_total = $this->sub($head->grams_grand_total, $data['total_grams']);
-            $head->purity_grand_total = $this->sub($head->purity_grand_total, $data['total_gold']);
-            $head->save();
+            // ── The head's gold stays, except when undoing an old entry that took it
+            if (!empty($options['head_gold_moved'])) {
+                $this->updateUserItemBalance(
+                    $data['head_id'],
+                    $itemId,
+                    '-' . $data['total_grams'],
+                    '-' . $data['total_gold']
+                );
+                $head->grams_grand_total = $this->sub($head->grams_grand_total, $data['total_grams']);
+                $head->purity_grand_total = $this->sub($head->purity_grand_total, $data['total_gold']);
+                $head->save();
+            }
 
             // Refresh customer and head after gold balance update
             $customer->refresh();
@@ -281,6 +294,37 @@ class GoldToCashService extends BaseStockService
 
             return $record->load(['amountSources', 'cashTxnDetails', 'head', 'customer', 'item']);
         });
+    }
+
+    /**
+     * How an existing entry was booked, for undoing it: its own item, and
+     * whether it took gold off the head (entries before 2026-12-28 did; the
+     * bill's head snapshot shows it).
+     *
+     * @return array{item_id: int, head_gold_moved: bool}
+     */
+    public function undoOptions(CashToGold $record): array
+    {
+        $billId = StockDetails::where('stock_id', $record->stock_id)->value('bill_id');
+        $bill = $billId ? BillingEntry::find($billId) : null;
+
+        return [
+            'item_id' => (int) $record->item_id,
+            'head_gold_moved' => $bill !== null
+                && (bccomp($this->num($bill->from_ob_grams), $this->num($bill->from_cb_grams), 4) !== 0
+                    || bccomp($this->num($bill->from_ob_purity), $this->num($bill->from_cb_purity), 4) !== 0),
+        ];
+    }
+
+    /** GOLD, found by name: item ids differ between databases. */
+    private function goldItemId(): int
+    {
+        $id = Item::whereRaw('upper(trim(item_name)) = ?', ['GOLD'])->orderBy('item_id')->value('item_id');
+        if (!$id) {
+            throw new \InvalidArgumentException('Gold To Cash needs an item named GOLD. Add it on the Items page first.');
+        }
+
+        return (int) $id;
     }
 
     /**
@@ -355,13 +399,28 @@ class GoldToCashService extends BaseStockService
                 }
             }
 
-            // Reverse gold balance on customer
+            // Reverse the gold: the customer's, and the head's if this entry took it
+            $undo = $this->undoOptions($record);
             $this->updateUserItemBalance(
                 $record->customer_id,
-                3,
+                $undo['item_id'],
                 '-' . $record->total_grams,
                 '-' . $record->purity
             );
+            $customer->grams_grand_total = $this->sub($customer->grams_grand_total, $record->total_grams);
+            $customer->purity_grand_total = $this->sub($customer->purity_grand_total, $record->purity);
+            $customer->save();
+            if ($undo['head_gold_moved']) {
+                $this->updateUserItemBalance(
+                    $record->head_id,
+                    $undo['item_id'],
+                    (string) $record->total_grams,
+                    (string) $record->purity
+                );
+                $head->grams_grand_total = $this->add($head->grams_grand_total, $record->total_grams);
+                $head->purity_grand_total = $this->add($head->purity_grand_total, $record->purity);
+                $head->save();
+            }
 
             // Soft-delete linked records
             $record->cashTxnDetails()->delete();

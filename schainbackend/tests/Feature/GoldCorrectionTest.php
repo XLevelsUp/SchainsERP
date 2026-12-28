@@ -45,10 +45,11 @@ class GoldCorrectionTest extends TestCase
         $this->head = $this->makeUser('head_a', $headRole->id, '9400000001', 100000, 900);
         $this->customer = $this->makeUser('customer_a', $customerRole->id, '9400000002', 5000, 45);
 
-        // GoldToCashService always books item 3, so make sure ids 1-3 exist.
+        // Gold To Cash books GOLD, found by name.
         $this->metal = $this->item('Metal');
         $this->item('GMS Metal');
         $this->item('Chain');
+        $this->item('GOLD');
 
         $columns = Schema::getColumnListing('bank_details');
         $bank = ['ledger_balance' => 100000];

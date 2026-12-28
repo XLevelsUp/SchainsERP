@@ -247,8 +247,8 @@ Entry editing and corrections are done (2026-11-12; history in
 - **The gold screens don't write `obcb_details` or the `*_op` columns** on
   their own stock rows, so the Items OB/CB report shows no OB/CB for those
   rows.
-- **Gold to Cash always books item 3**, whatever item applies (legacy
-  hard-coding).
+- ~~**Gold to Cash always books item 3**~~: fixed 2026-12-28. It books GOLD,
+  found by name, and the head's gold no longer moves (as the legacy).
 - **Sale Gold without "transfer to head" doesn't move the head's gold or
   cash**, only the customer's (legacy behaviour, unchanged).
 - **Numeric Wastage In stores the piece count in an integer column**
