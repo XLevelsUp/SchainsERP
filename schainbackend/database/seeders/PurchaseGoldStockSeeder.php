@@ -2,12 +2,12 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
+use Database\Seeders\Support\CompanySeeder;
 use App\Models\StockDetails;
 use App\Models\UserDetail;
 use Carbon\Carbon;
 
-class PurchaseGoldStockSeeder extends Seeder
+class PurchaseGoldStockSeeder extends CompanySeeder
 {
     /**
      * Run the database seeds.

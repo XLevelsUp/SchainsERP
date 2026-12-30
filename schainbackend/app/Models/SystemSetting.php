@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class SystemSetting extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'system_settings';
     
     public $timestamps = true;

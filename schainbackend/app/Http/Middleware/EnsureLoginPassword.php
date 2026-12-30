@@ -28,7 +28,7 @@ class EnsureLoginPassword
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        $key = 'login-password:user:' . $user->getAuthIdentifier();
+        $key = ($user instanceof \App\Models\Master ? 'login-password:master:' : 'login-password:user:') . $user->getAuthIdentifier();
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
             $seconds = RateLimiter::availableIn($key);
@@ -42,7 +42,7 @@ class EnsureLoginPassword
         $given = $request->input('current_password');
 
         if (!is_string($given) || $given === '') {
-            return $this->invalid('Deleting needs your login password.', 'Enter your login password to delete.');
+            return $this->invalid('This needs your login password.', $request->isMethod('DELETE') ? 'Enter your login password to delete.' : 'Enter your login password.');
         }
 
         if (!Hash::check($given, (string) $user->getAuthPassword())) {

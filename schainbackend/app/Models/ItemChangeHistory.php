@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ItemChangeHistory extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'item_change_history';
     protected $primaryKey = 'change_id';
 

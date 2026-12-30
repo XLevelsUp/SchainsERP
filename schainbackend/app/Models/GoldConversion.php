@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class GoldConversion extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'gold_conversions';
 
     protected $fillable = [

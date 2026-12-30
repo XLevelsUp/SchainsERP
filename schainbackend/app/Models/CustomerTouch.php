@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class CustomerTouch extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'customer_touch';
 
     protected $primaryKey = 'item_id';

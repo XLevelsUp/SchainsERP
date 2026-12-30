@@ -4,6 +4,7 @@ namespace Tests\Concerns;
 
 use App\Models\Admin;
 use App\Support\AdminAccess;
+use App\Support\CompanyContext;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Passport\Passport;
 
@@ -13,15 +14,15 @@ trait CreatesAdmins
     protected string $adminPassword = 'admin-login-pass';
     protected string $adminSpecialPassword = 'special-123';
 
-    protected function makeAdmin(string $userName = 'admin_a', array $overrides = []): Admin
+    protected function makeAdmin(string $userName = 'admin_a', array $overrides = [], int $company = self::COMPANY): Admin
     {
-        return Admin::create(array_merge([
+        return CompanyContext::run($company, fn () => Admin::create(array_merge([
             'name' => 'Admin ' . strtoupper($userName),
             'user_name' => $userName,
             'password_hash' => Hash::make($this->adminPassword),
             'special_password_hash' => Hash::make($this->adminSpecialPassword),
             'is_active' => true,
-        ], $overrides));
+        ], $overrides)));
     }
 
     /** An admin-console session (admin guard, `admin` scope) without a real token. */

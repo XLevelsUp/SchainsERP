@@ -91,6 +91,7 @@ class WastageReportTest extends TestCase
     private function stock(string $item, string $side, float $grams, float $touch, float $purity, string $at, array $extra = []): int
     {
         return DB::table('stock_details')->insertGetId(array_merge([
+            'company_id' => self::COMPANY,
             'item_id' => $this->items[$item]->item_id, 'given_by' => $this->mithun->user_id, 'given_to' => $this->sakthi->user_id,
             'type' => 'NORMAL', 'entry_type' => 'NORMAL', 'stock_type' => $side,
             'grams' => $grams, 'touch' => $touch, 'purity' => $purity, 'balance' => 0,
@@ -101,6 +102,7 @@ class WastageReportTest extends TestCase
     private function stockIn(string $item, float $grams, float $touch, float $purity, string $at, array $extra = []): int
     {
         return DB::table('stock_in_details')->insertGetId(array_merge([
+            'company_id' => self::COMPANY,
             'item_id' => $this->items[$item]->item_id, 'given_by' => $this->sakthi->user_id, 'given_to' => $this->mithun->user_id,
             'type' => 'NORMAL', 'entry_type' => 'NORMAL', 'stock_type' => 'IN',
             'grams' => $grams, 'touch' => $touch, 'purity' => $purity, 'balance' => $grams,

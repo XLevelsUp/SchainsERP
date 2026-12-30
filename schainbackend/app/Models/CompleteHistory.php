@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CompleteHistory extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'complete_history';
 
     protected $primaryKey = 'complete_id';

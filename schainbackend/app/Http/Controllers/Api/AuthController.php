@@ -70,7 +70,7 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Login successful',
             'data' => [
-                'user' => $user,
+                'user' => $user->setAttribute('company', $user->company()->first()?->summary()),
                 'token' => $token,
                 'token_type' => 'Bearer'
             ]
@@ -122,7 +122,7 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Authenticated user retrieved.',
-            'data' => $user
+            'data' => $user->setAttribute('company', $user->company()->first()?->summary())
         ], 200);
     }
 }

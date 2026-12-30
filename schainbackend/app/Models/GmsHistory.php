@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GmsHistory extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'gms_history';
     protected $primaryKey = 'gms_id';
 

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Reminder extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     use HasFactory;
 
     protected $fillable = [

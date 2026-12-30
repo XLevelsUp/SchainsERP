@@ -4,9 +4,9 @@ namespace Database\Seeders;
 
 use Database\Seeders\Support\SeedPassword;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
+use Database\Seeders\Support\CompanySeeder;
 
-class HeadUserSeeder extends Seeder
+class HeadUserSeeder extends CompanySeeder
 {
     /**
      * Run the database seeds.

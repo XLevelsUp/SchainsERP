@@ -56,9 +56,13 @@ class MetalSettingsTest extends TestCase
     {
         $metal = $this->item('Metal');
         SystemSetting::query()->delete();
+        // The migration is older than companies, so its rows carry none; on a
+        // real database they're given the first company's afterwards.
+        \Illuminate\Support\Facades\DB::statement('DROP TRIGGER system_settings_needs_company');
 
         $migration = require database_path('migrations/2026_11_12_000000_seed_metal_item_settings.php');
         $migration->up();
+        \Illuminate\Support\Facades\DB::table('system_settings')->update(['company_id' => self::COMPANY]);
 
         $this->assertSame([$metal->item_id], SystemSetting::get('metal_popup_items'));
         $this->assertSame([$metal->item_id], SystemSetting::get('live_metal_report_items'));

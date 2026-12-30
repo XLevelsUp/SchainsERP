@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
+use App\Support\CompanyDb;
 use LogicException;
 
 /**
@@ -33,7 +33,7 @@ class StockLedgerEntry extends StockDetails
 
     /** Columns both tables have, in one fixed order for the UNION. */
     private const SHARED_COLUMNS = [
-        'item_id', 'given_by', 'given_to', 'type', 'entry_type', 'stock_type',
+        'company_id', 'item_id', 'given_by', 'given_to', 'type', 'entry_type', 'stock_type',
         'grams', 'no_of_pcs', 'touch', 'purity', 'remarks', 'waste_total', 'waste_value',
         'mtouch', 'gms_mtouch', 'gms_mthouch_wastage', 'waste_id', 'bill_id', 'balance',
         'stock_in_id', 'is_freezed', 'is_completed', 'is_receiver_completed', 'is_hided',
@@ -73,11 +73,11 @@ class StockLedgerEntry extends StockDetails
             self::STOCK_ONLY_COLUMNS,
         ));
 
-        $stockIn = DB::table('stock_in_details')->selectRaw(
+        $stockIn = CompanyDb::table('stock_in_details')->selectRaw(
             "stock_in_detail_id AS stock_id, '" . self::SOURCE_STOCK_IN . "' AS source, {$shared}, {$nulls}"
         );
 
-        return DB::table('stock_details')
+        return CompanyDb::table('stock_details')
             ->selectRaw("stock_id, '" . self::SOURCE_STOCK . "' AS source, {$shared}, {$stockOnly}")
             ->unionAll($stockIn);
     }

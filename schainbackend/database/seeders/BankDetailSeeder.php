@@ -2,11 +2,12 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
+use App\Support\CompanyDb;
+use Database\Seeders\Support\CompanySeeder;
 use Illuminate\Support\Facades\DB;
 use App\Models\BankDetail;
 
-class BankDetailSeeder extends Seeder
+class BankDetailSeeder extends CompanySeeder
 {
     public function run(): void
     {
@@ -16,7 +17,7 @@ class BankDetailSeeder extends Seeder
         ];
 
         foreach ($banks as $bank) {
-            $exists = DB::table('bank_details')->where('account_name', $bank['account_name'])->exists();
+            $exists = CompanyDb::table('bank_details')->where('account_name', $bank['account_name'])->exists();
             if (!$exists) {
                 BankDetail::create($bank);
             }

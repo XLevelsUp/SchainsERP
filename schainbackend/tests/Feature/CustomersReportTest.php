@@ -62,7 +62,7 @@ class CustomersReportTest extends TestCase
 
     private function mapTo(UserDetail $head, int $userId): void
     {
-        DB::table('head_employee_mappings')->insert(['head_id' => $head->user_id, 'employee_id' => $userId]);
+        DB::table('head_employee_mappings')->insert(['company_id' => self::COMPANY, 'head_id' => $head->user_id, 'employee_id' => $userId]);
     }
 
     private function makeUser(string $userName, int $roleId, string $category, float $grams, float $purity, array $extra = []): UserDetail
@@ -123,7 +123,7 @@ class CustomersReportTest extends TestCase
     {
         $this->signInAs($this->head);
         // The app's Roles History lists only the head's mapped users (2026-12-23).
-        \Illuminate\Support\Facades\DB::table('head_employee_mappings')->insert(['head_id' => $this->head->user_id, 'employee_id' => $this->employee->user_id]);
+        \Illuminate\Support\Facades\DB::table('head_employee_mappings')->insert(['company_id' => self::COMPANY, 'head_id' => $this->head->user_id, 'employee_id' => $this->employee->user_id]);
 
         $data = $this->getJson('/api/v1/stock/reports/roles-history', $this->withSpecialPassword())->assertOk()->json('data');
 

@@ -3,10 +3,10 @@
 namespace Database\Seeders;
 
 use Database\Seeders\Support\SeedPassword;
-use Illuminate\Database\Seeder;
+use Database\Seeders\Support\CompanySeeder;
 use App\Models\UserDetail;
 
-class UserDetailSeeder extends Seeder
+class UserDetailSeeder extends CompanySeeder
 {
     public function run(): void
     {

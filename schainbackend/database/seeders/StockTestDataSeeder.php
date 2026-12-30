@@ -14,10 +14,10 @@ use App\Models\BillingEntry;
 use App\Models\OverAllBill;
 use App\Models\WastageDetails;
 use App\Models\BankDetail;
-use Illuminate\Database\Seeder;
+use Database\Seeders\Support\CompanySeeder;
 use Illuminate\Support\Facades\DB;
 
-class StockTestDataSeeder extends Seeder
+class StockTestDataSeeder extends CompanySeeder
 {
     /**
      * Run the database seeds.

@@ -40,7 +40,7 @@ class ItemController extends Controller
             if ($columns === []) {
                 continue;
             }
-            $used = \Illuminate\Support\Facades\DB::table($table)->where(function ($q) use ($columns, $itemId) {
+            $used = \App\Support\CompanyDb::table($table)->where(function ($q) use ($columns, $itemId) {
                 foreach ($columns as $column) {
                     $q->orWhere($column, $itemId);
                 }

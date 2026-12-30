@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Item extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'items';
 
     protected $primaryKey = 'item_id';

@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
+use App\Support\CompanyDb;
 use App\Models\Item;
 use App\Models\SystemLog;
 use App\Models\UserDetail;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The Dashboard, the first menu item in both logins (agreed 2026-12-16).
@@ -169,14 +169,14 @@ class DashboardService
     /** Every role but ADMIN, with its users (deleted left out), active and switched off. */
     private function usersByRole(Collection $roles): array
     {
-        $counts = DB::table('user_details')
+        $counts = CompanyDb::table('user_details')
             ->where('is_delete', false)
             ->selectRaw('role_id, is_active, COUNT(*) AS users')
             ->groupBy('role_id', 'is_active')
             ->get()
             ->groupBy(fn ($row) => (string) $row->role_id);
 
-        $roleActive = DB::table('roles')->pluck('is_active', 'id')->mapWithKeys(fn ($v, $id) => [(string) $id => (bool) $v]);
+        $roleActive = CompanyDb::table('roles')->pluck('is_active', 'id')->mapWithKeys(fn ($v, $id) => [(string) $id => (bool) $v]);
 
         return $roles->map(function (string $name, string $id) use ($counts, $roleActive) {
             $rows = $counts->get($id, collect());
@@ -194,7 +194,7 @@ class DashboardService
     /** Role id (as text, the type of user_details.role_id) => name, ADMIN left out, in id order. */
     private function roles(): Collection
     {
-        return DB::table('roles')->whereRaw('upper(role) <> ?', ['ADMIN'])->orderBy('id')
+        return CompanyDb::table('roles')->whereRaw('upper(role) <> ?', ['ADMIN'])->orderBy('id')
             ->pluck('role', 'id')
             ->mapWithKeys(fn ($name, $id) => [(string) $id => $name]);
     }

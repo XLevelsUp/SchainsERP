@@ -3,19 +3,25 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Company;
 use App\Models\SystemSetting;
+use App\Support\CompanyContext;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 
 class SystemSettingController extends Controller
 {
+    /** The company's name; the companies table is its only source (2026-12-30). */
+    private const COMPANY_NAME = 'company_name';
+
     /**
      * Settings changed only from their own screen: Closing Stock's Per Gram
      * Price (2026-12-02, where the special password is asked) and which items
      * open the lot picker (2026-12-23, the console's Items page). Key => where.
      */
     private const MANAGED_ELSEWHERE = [
+        self::COMPANY_NAME => 'the master console',
         \App\Services\ClosingStockReportService::PER_GRAM_PRICE_KEY => 'the Closing Stock page',
         \App\Support\LotPickerItems::KEY => "the admin console's Items page (Opens Lot Picker)",
     ];
@@ -41,7 +47,7 @@ class SystemSettingController extends Controller
     public function index(): JsonResponse
     {
         try {
-            $settings = SystemSetting::all();
+            $settings = SystemSetting::where('setting_key', '<>', self::COMPANY_NAME)->get();
             return response()->json([
                 'success' => true,
                 'data' => $settings,
@@ -95,6 +101,15 @@ class SystemSettingController extends Controller
      */
     public function show(string $key): JsonResponse
     {
+        // Menus and print headings read the name here, as before.
+        if ($key === self::COMPANY_NAME) {
+            return response()->json([
+                'success' => true,
+                'data' => ['setting_key' => $key, 'setting_value' => Company::findOrFail(CompanyContext::id())->name],
+                'message' => 'System setting retrieved successfully',
+            ], 200);
+        }
+
         try {
             $setting = SystemSetting::where('setting_key', $key)->firstOrFail();
             return response()->json([

@@ -104,6 +104,7 @@ class CustomerFitemReportTest extends TestCase
     private function stock(string $item, string $side, UserDetail $by, UserDetail $to, float $grams, float $touch, float $purity, string $at, array $extra = []): int
     {
         return DB::table('stock_details')->insertGetId(array_merge([
+            'company_id' => self::COMPANY,
             'item_id' => $this->items[$item]->item_id, 'given_by' => $by->user_id, 'given_to' => $to->user_id,
             'type' => 'FITEM', 'entry_type' => 'NORMAL', 'stock_type' => $side,
             'grams' => $grams, 'touch' => $touch, 'purity' => $purity, 'balance' => 0,
@@ -114,6 +115,7 @@ class CustomerFitemReportTest extends TestCase
     private function stockIn(string $item, UserDetail $by, float $grams, float $touch, float $purity, string $at, array $extra = []): int
     {
         return DB::table('stock_in_details')->insertGetId(array_merge([
+            'company_id' => self::COMPANY,
             'item_id' => $this->items[$item]->item_id, 'given_by' => $by->user_id, 'given_to' => $this->head->user_id,
             'type' => 'NORMAL', 'entry_type' => 'NORMAL', 'stock_type' => 'IN',
             'grams' => $grams, 'touch' => $touch, 'purity' => $purity, 'balance' => $grams,

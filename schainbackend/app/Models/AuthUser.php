@@ -9,6 +9,8 @@ use Laravel\Passport\HasApiTokens;
 class AuthUser extends Authenticatable
 {
     use HasApiTokens, Notifiable;
+    use Concerns\AssignsCompany;
+    use Concerns\KnowsCompanyStatus;
 
     protected $table = 'user_details';
 

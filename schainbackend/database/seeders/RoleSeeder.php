@@ -3,9 +3,9 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
+use Database\Seeders\Support\CompanySeeder;
 
-class RoleSeeder extends Seeder
+class RoleSeeder extends CompanySeeder
 {
     /**
      * Run the database seeds.

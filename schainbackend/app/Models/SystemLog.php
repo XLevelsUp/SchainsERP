@@ -7,6 +7,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SystemLog extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
+    /** Master console entries have no company; every company page reads only its own. */
+    protected static function companyIsOptional(): bool
+    {
+        return true;
+    }
+
     protected $table = 'system_logs';
 
     public $timestamps = false; // We use created_at with default current_timestamp
@@ -16,6 +24,7 @@ class SystemLog extends Model
         'action',
         'user_id',
         'admin_id',
+        'master_id',
         'reference_id',
         'reference_table',
         'description',

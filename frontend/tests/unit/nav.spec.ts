@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildAdminNavItems } from '@/admin/lib/nav'
-import { companyNameFrom, DEFAULT_COMPANY_NAME } from '@/lib/companyName'
+import { companyNameFrom, companyReportTitle, DEFAULT_COMPANY_NAME } from '@/lib/companyName'
 import { buildNavItems, visibleNavItems } from '@/lib/nav'
 import type { NavItem } from '@/types/nav'
 
@@ -128,6 +128,7 @@ describe('the side menus (2026-11-24)', () => {
 
   it('falls back to a plain name when the setting is missing or not text', () => {
     expect(companyNameFrom(' NIHAA JEWELS ')).toBe('NIHAA JEWELS')
+    expect(['NIHAA JEWELS', 'Sakthi Chains'].map(companyReportTitle)).toEqual(['Nihaa Customer Report', 'Sakthi Customer Report'])
     expect(companyNameFrom('')).toBe(DEFAULT_COMPANY_NAME)
     expect(companyNameFrom(null)).toBe(DEFAULT_COMPANY_NAME)
     expect(companyNameFrom([1])).toBe(DEFAULT_COMPANY_NAME)

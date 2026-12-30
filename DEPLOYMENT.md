@@ -670,6 +670,31 @@ These are real problems in the code as it stands. The full list is in
 4. **Two cash screens can record the wrong staff member** as the person who
    made an entry.
 
+## More than one company (from 30-Dec-2026)
+
+The system now holds several companies, each with its own admin and users.
+The first deployment with this change needs care:
+
+1. **Deploy when nobody is entering data.** The deployment updates the
+   database twice (`add_companies`, then `require_company_id`). After the
+   second one, the old version of the API can no longer save anything, and a
+   rollback to it won't work without undoing that step.
+2. Deploy the website (Vercel) at the same time.
+3. Create the master login from your computer, pointed at the live database
+   as in Step 1.6. It asks for the password:
+
+   ```powershell
+   php artisan master:create YOUR_USER_NAME
+   ```
+
+4. Check the data: `php artisan company:check` changes nothing and should
+   report no problems.
+5. Sign in at `/master/login` and add the second company there.
+
+Everything already in the database belongs to the first company, NIHAA
+JEWELS. Setup seeders fill the first company unless you name another:
+`$env:SEED_COMPANY = 'SAKTHI'`.
+
 ## Everyday deployments
 
 **Changing the screens:** commit, push, and Vercel rebuilds by itself. If you

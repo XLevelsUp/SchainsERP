@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OverAllBill extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'over_all_bills';
 
     protected $fillable = [

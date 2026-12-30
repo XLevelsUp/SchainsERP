@@ -2,14 +2,15 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
+use App\Support\CompanyDb;
+use Database\Seeders\Support\CompanySeeder;
 use Illuminate\Support\Facades\DB;
 use App\Models\UserDetail;
 use App\Models\Item;
 use App\Services\StockInService;
 use App\Services\StockOutService;
 
-class MassTestDataSeeder extends Seeder
+class MassTestDataSeeder extends CompanySeeder
 {
     public function run(): void
     {
@@ -80,7 +81,8 @@ class MassTestDataSeeder extends Seeder
         
         for ($i = 1; $i <= 40; $i++) {
             $amount = rand(500, 5000);
-            DB::table('cash_txn_details')->insert([
+            CompanyDb::table('cash_txn_details')->insert([
+                ...CompanyDb::owner(),
                 'type' => 'INCOME',
                 'sender_id' => $customer->user_id,
                 'recipient_id' => $head->user_id,
@@ -103,7 +105,8 @@ class MassTestDataSeeder extends Seeder
         
         for ($i = 1; $i <= 40; $i++) {
             $amount = rand(500, 5000);
-            DB::table('cash_txn_details')->insert([
+            CompanyDb::table('cash_txn_details')->insert([
+                ...CompanyDb::owner(),
                 'type' => 'EXPENSE',
                 'sender_id' => $head->user_id,
                 'recipient_id' => $employee->user_id,

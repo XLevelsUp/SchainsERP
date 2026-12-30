@@ -1,3 +1,4 @@
+import { companyReportTitle } from './companyName'
 import { formatDateOnly, formatDateTime } from './date'
 import type { ConsolidatedQuery, ConsolidatedResult, ConsolidatedRow, ConsolidatedTotals, DataTableColumn, UserDetailListItem } from '@/types'
 
@@ -168,4 +169,10 @@ export function consolidatedCsv(
     }
   }
   return lines.join('\n')
+}
+
+/** A print's heading and suggested file name; the first is named after the company. */
+export function consolidatedTitle(kind: 'nihaa' | 'customer' | 'screen', companyName: string): string {
+  if (kind === 'nihaa') return companyReportTitle(companyName)
+  return kind === 'customer' ? 'Customer Report' : 'Consolidated Reports'
 }

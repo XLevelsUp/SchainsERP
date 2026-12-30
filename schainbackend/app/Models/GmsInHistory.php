@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GmsInHistory extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     use HasFactory;
 
     protected $table = 'gms_in_histories';

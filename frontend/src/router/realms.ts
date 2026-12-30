@@ -1,6 +1,7 @@
 import type { RouteMeta } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminAuthStore } from '@/admin/stores/adminAuth'
+import { useMasterAuthStore } from '@/master/stores/masterAuth'
 
 /*
 |--------------------------------------------------------------------------
@@ -23,6 +24,8 @@ export const REALMS = {
   app: { loginRoute: 'login', homeRoute: 'dashboard', homePath: '/' },
   // The console's home is its Dashboard (2026-12-16), as the app's.
   admin: { loginRoute: 'admin-login', homeRoute: 'admin-dashboard', homePath: '/admin' },
+  // The team that runs the system: companies and their admins (2026-12-30).
+  master: { loginRoute: 'master-login', homeRoute: 'master-companies', homePath: '/master' },
 } as const satisfies Record<AuthRealm, { loginRoute: string; homeRoute: string; homePath: string }>
 
 export function realmOf(route: { meta: RouteMeta }): AuthRealm {
@@ -30,5 +33,6 @@ export function realmOf(route: { meta: RouteMeta }): AuthRealm {
 }
 
 export function authStoreFor(realm: AuthRealm) {
+  if (realm === 'master') return useMasterAuthStore()
   return realm === 'admin' ? useAdminAuthStore() : useAuthStore()
 }

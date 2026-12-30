@@ -6,9 +6,10 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import { REALMS, realmOf, type AuthRealm } from './router/realms'
-import { adminSession, appSession, type AuthSessionStore } from '@/lib/authSession'
+import { adminSession, appSession, masterSession, type AuthSessionStore } from '@/lib/authSession'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminAuthStore } from '@/admin/stores/adminAuth'
+import { useMasterAuthStore } from '@/master/stores/masterAuth'
 import type { AuthSession } from '@/types'
 
 const app = createApp(App)
@@ -74,6 +75,7 @@ function wireRealm<TUser>(realm: AuthRealm, session: AuthSessionStore<TUser>, st
 
 wireRealm('app', appSession, useAuthStore)
 wireRealm('admin', adminSession, useAdminAuthStore)
+wireRealm('master', masterSession, useMasterAuthStore)
 
 app.mount('#app')
 
@@ -84,3 +86,4 @@ app.mount('#app')
 // makes no request.
 useAuthStore().validateSession()
 useAdminAuthStore().validateSession()
+useMasterAuthStore().validateSession()

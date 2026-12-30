@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class HeadEmployeeMapping extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'head_employee_mappings';
 
     protected $primaryKey = 'id';

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\CompanyDb;
 use App\Models\OverAllBill;
 use App\Models\BillingEntry;
 use App\Models\StockDetails;
@@ -180,7 +181,8 @@ class StockOutService extends BaseStockService
                 $stock->saveQuietly();
 
                 if ($isFitem) {
-                    DB::table('fitem_histories')->insert([
+                    CompanyDb::table('fitem_histories')->insert([
+                        ...CompanyDb::owner(),
                         'grams' => $grams,
                         'touch' => $touch,
                         'purity' => $purity,

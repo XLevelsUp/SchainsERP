@@ -21,6 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->prefix('api/v1/admin')
                 ->name('admin.')
                 ->group(base_path('routes/admin.php'));
+
+            // The master console: companies and their admins (2026-12-30).
+            Route::middleware('api')
+                ->prefix('api/v1/master')
+                ->name('master.')
+                ->group(base_path('routes/master.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
@@ -29,6 +35,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('api', \App\Http\Middleware\AnnounceSpecialPassword::class);
 
         $middleware->alias([
+            // Sets the signed-in account's company; right after auth on every app and admin route.
+            'company' => \App\Http\Middleware\EnsureCompany::class,
+            'master.session' => \App\Http\Middleware\EnsureMasterSession::class,
             'act.as.head' => \App\Http\Middleware\EnsureCanActAsHead::class,
             'head.only' => \App\Http\Middleware\EnsureHead::class,
             // The company group's pages: an admin's special password on every load (2026-12-02).

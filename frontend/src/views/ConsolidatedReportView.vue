@@ -11,11 +11,12 @@ import ConsolidatedResults from '@/components/reports/ConsolidatedResults.vue'
 import ConsolidatedReportPrint, { type ConsolidatedPrintKind } from '@/components/reports/ConsolidatedReportPrint.vue'
 import StockReceiptSlip from '@/components/stock/StockReceiptSlip.vue'
 import { api, ApiError } from '@/lib/api'
-import { useCompanyName } from '@/lib/companyName'
+import { companyReportTitle, useCompanyName } from '@/lib/companyName'
 import {
   CONSOLIDATED_COLUMNS,
   CONSOLIDATED_TABLE_KEY,
   consolidatedCsv,
+  consolidatedTitle,
   consolidatedUserLabel,
   fetchAllConsolidated,
   type ConsolidatedFilters,
@@ -128,12 +129,6 @@ type Action = ConsolidatedPrintKind | 'export'
 const running = ref<Action | null>(null)
 
 const PRINT_BODY_CLASS = 'printing-consolidated'
-// The PDF's suggested file name.
-const FILE_TITLES: Record<ConsolidatedPrintKind, string> = {
-  nihaa: 'Nihaa Customer Report',
-  customer: 'Customer Report',
-  screen: 'Consolidated Reports',
-}
 
 interface PrintData {
   kind: ConsolidatedPrintKind
@@ -181,7 +176,8 @@ async function run(action: Action) {
       }
       await nextTick()
       const pageTitle = document.title
-      document.title = FILE_TITLES[action]
+      // The PDF's suggested file name.
+      document.title = consolidatedTitle(action, companyName.value)
       document.body.classList.add(PRINT_BODY_CLASS)
       // afterprint, not right after the call: Safari returns from print() at once.
       window.addEventListener(
@@ -272,7 +268,7 @@ useCompactPage()
         <BaseInput id="consolidated_to" v-model="filters.to_date" label="To Date" type="date" size="sm" clearable />
 
         <div class="mt-1 flex flex-wrap gap-2">
-          <BaseButton :loading="running === 'nihaa'" :disabled="!hasChoice || running !== null" @click="run('nihaa')">Nihaa Customer Report</BaseButton>
+          <BaseButton :loading="running === 'nihaa'" :disabled="!hasChoice || running !== null" @click="run('nihaa')">{{ companyReportTitle(companyName) }}</BaseButton>
           <BaseButton variant="secondary" :loading="running === 'screen'" :disabled="!hasChoice || running !== null" @click="run('screen')">Print</BaseButton>
         </div>
         <div class="mt-1 flex flex-wrap items-center gap-2">

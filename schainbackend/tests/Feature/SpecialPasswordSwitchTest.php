@@ -40,14 +40,14 @@ class SpecialPasswordSwitchTest extends TestCase
     public function test_switched_on_both_checks_ask_and_the_header_says_so(): void
     {
         config(['app.special_password_enabled' => true]);
-        $this->makeAdmin('zz_switch_admin');
+        $admin = $this->makeAdmin('zz_switch_admin');
 
         $this->signInToApp();
         $this->postJson('/api/v1/company/verify-password')
             ->assertStatus(422)
             ->assertHeader(SpecialPassword::REQUIRED_HEADER, '1');
 
-        $this->signInToAdminConsoleAs($this->makeAdmin('zz_switch_console'));
+        $this->signInToAdminConsoleAs($admin);
         $this->postJson('/api/v1/admin/company/verify-password')
             ->assertStatus(422)
             ->assertHeader(SpecialPassword::REQUIRED_HEADER, '1');

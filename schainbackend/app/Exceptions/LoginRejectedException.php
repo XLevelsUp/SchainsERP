@@ -36,6 +36,11 @@ class LoginRejectedException extends RuntimeException implements ShouldntReport
         return new self('Your role has been deactivated. Please contact your administrator.', 403);
     }
 
+    public static function companyDeactivated(): self
+    {
+        return new self('Your company has been deactivated. Please contact support.', 403);
+    }
+
     public function status(): int
     {
         return $this->status;

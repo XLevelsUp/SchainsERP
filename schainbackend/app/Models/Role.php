@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Role extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'roles';
 
     public $timestamps = false;

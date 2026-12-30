@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class WastageDetails extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'wastage_details';
 
     protected $primaryKey = 'waste_id';

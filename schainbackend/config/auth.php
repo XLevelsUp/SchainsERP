@@ -54,6 +54,12 @@ return [
             'driver' => 'passport',
             'provider' => 'admins',
         ],
+
+        // Master console (routes/master.php): manages the companies.
+        'master' => [
+            'driver' => 'passport',
+            'provider' => 'masters',
+        ],
     ],
 
     /*
@@ -82,6 +88,11 @@ return [
         'admins' => [
             'driver' => 'eloquent',
             'model' => App\Models\Admin::class,
+        ],
+
+        'masters' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Master::class,
         ],
 
         // 'users' => [

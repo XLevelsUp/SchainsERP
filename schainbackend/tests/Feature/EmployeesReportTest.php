@@ -62,7 +62,7 @@ class EmployeesReportTest extends TestCase
 
     private function mapTo(UserDetail $head, int $userId): void
     {
-        DB::table('head_employee_mappings')->insert(['head_id' => $head->user_id, 'employee_id' => $userId]);
+        DB::table('head_employee_mappings')->insert(['company_id' => self::COMPANY, 'head_id' => $head->user_id, 'employee_id' => $userId]);
     }
 
     private function makeUser(string $userName, int $roleId, float $grams, float $purity, array $extra = []): UserDetail

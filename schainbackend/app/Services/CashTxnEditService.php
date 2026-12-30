@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\CompanyDb;
 use App\Models\BankDetail;
 use App\Models\CashTxnDetail;
 use App\Models\UserDetail;
@@ -254,11 +255,10 @@ class CashTxnEditService
             $opening = "{$side}_opening_{$dim}";
             $closing = "{$side}_closing_{$dim}";
 
-            DB::update(
-                "UPDATE cash_txn_details SET {$opening} = {$opening} + ?, {$closing} = {$closing} + ? "
-                . "WHERE {$side}_id = ? AND txn_id > ?",
-                [$delta, $delta, $userId, $afterTxnId]
-            );
+            CompanyDb::table('cash_txn_details')
+                ->where("{$side}_id", $userId)
+                ->where('txn_id', '>', $afterTxnId)
+                ->incrementEach([$opening => $delta, $closing => $delta]);
         }
     }
 

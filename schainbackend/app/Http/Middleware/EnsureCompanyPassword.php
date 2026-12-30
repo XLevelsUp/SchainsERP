@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * App users have no special password of their own (it belongs to admin
  * accounts), so the password is accepted when it is the special password of
- * any active admin account.
+ * their own company's active admin (2026-12-30).
  *
  * A missing or wrong password is a 422 on `special_password`. Five wrong
  * tries lock the check for that app user for five minutes (429).
@@ -52,7 +52,8 @@ class EnsureCompanyPassword
             return $this->invalid('This page needs the special password.', 'Enter the special password to open this page.');
         }
 
-        $matches = Admin::where('is_active', true)
+        $matches = Admin::where('company_id', \App\Support\CompanyContext::id())
+            ->where('is_active', true)
             ->get(['id', 'special_password_hash'])
             ->contains(fn (Admin $admin) => AdminPasswordPolicy::checkSpecialPassword($admin, $given));
 

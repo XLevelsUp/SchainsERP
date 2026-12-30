@@ -2,10 +2,10 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
+use Database\Seeders\Support\CompanySeeder;
 use App\Models\CashCategory;
 
-class CashCategorySeeder extends Seeder
+class CashCategorySeeder extends CompanySeeder
 {
     /**
      * Run the database seeds.

@@ -2,13 +2,13 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
+use Database\Seeders\Support\CompanySeeder;
 use App\Models\Item;
 use App\Models\StockDetails;
 use App\Models\UserDetail;
 use Carbon\Carbon;
 
-class MetalStockSeeder extends Seeder
+class MetalStockSeeder extends CompanySeeder
 {
     /**
      * Run the database seeds.

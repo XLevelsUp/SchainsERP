@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\CompanyDb;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Closing Stock (agreed 2026-12-02), in the company group of both logins:
@@ -90,7 +90,7 @@ class ClosingStockReportService
     /** The Per Gram Price setting (today's gold rate), or null when it isn't set. */
     public function perGramPrice(): ?string
     {
-        $raw = DB::table('system_settings')->where('setting_key', self::PER_GRAM_PRICE_KEY)->value('setting_value');
+        $raw = CompanyDb::table('system_settings')->where('setting_key', self::PER_GRAM_PRICE_KEY)->value('setting_value');
         $value = $raw === null ? null : json_decode((string) $raw, true);
         if (! is_numeric($value) || bccomp((string) $value, '0', self::SCALE) <= 0) {
             return null;
@@ -104,16 +104,16 @@ class ClosingStockReportService
         $pending = ['purity' => '0.000', 'grams' => '0.000', 'pending' => true];
 
         // Pay entries plus Auto Entry, the head's own petty expense (2026-12-22).
-        $expense = $this->decimal(DB::table('cash_txn_details')
+        $expense = $this->decimal(CompanyDb::table('cash_txn_details')
             ->whereIn('type', self::EXPENSE_TYPES)
             ->where('created_at', '>=', $from)->where('created_at', '<', $to)
             ->sum('amount'));
 
-        $salary = $this->decimal(DB::table('user_details')
+        $salary = $this->decimal(CompanyDb::table('user_details')
             ->where('is_salary_person', true)->where('is_active', true)->where('is_delete', false)
             ->sum('per_day_salary'));
 
-        $complete = $this->round($this->decimal(DB::table('complete_history')
+        $complete = $this->round($this->decimal(CompanyDb::table('complete_history')
             ->where('added_at', '>=', $from)->where('added_at', '<', $to)
             ->sum('closing_purity')), 3);
 
@@ -174,17 +174,17 @@ class ClosingStockReportService
 
     private function headWise(): array
     {
-        $items = DB::table('items')->where('is_active', true)
+        $items = CompanyDb::table('items')->where('is_active', true)
             ->orderBy('order_no')->orderBy('item_name')
             ->get(['item_id', 'item_name', 'closing_stock_touch']);
 
         $headRoleIds = $this->roles()->filter(fn ($name) => strtoupper($name) === 'HEAD')->keys()->all();
-        $heads = empty($headRoleIds) ? collect() : DB::table('user_details')
+        $heads = empty($headRoleIds) ? collect() : CompanyDb::table('user_details')
             ->where('is_delete', false)->whereIn('role_id', $headRoleIds)
             ->orderBy('user_id')
             ->get(['user_id', 'name', 'user_name']);
 
-        $balances = $heads->isEmpty() || $items->isEmpty() ? collect() : DB::table('users_items_mappings')
+        $balances = $heads->isEmpty() || $items->isEmpty() ? collect() : CompanyDb::table('users_items_mappings')
             ->whereIn('user_id', $heads->pluck('user_id')->all())
             ->whereIn('item_id', $items->pluck('item_id')->all())
             ->get(['user_id', 'item_id', 'item_grams_total'])
@@ -238,7 +238,7 @@ class ClosingStockReportService
 
     private function roleCash($roles, ?string $rate): array
     {
-        $bank = $this->decimal(DB::table('bank_details')->sum('ledger_balance'));
+        $bank = $this->decimal(CompanyDb::table('bank_details')->sum('ledger_balance'));
         $rows = [['key' => 'BANK', 'role_id' => null, 'label' => 'BANK', 'total' => $this->round($bank, 2)]];
         $total = $bank;
 
@@ -290,7 +290,7 @@ class ClosingStockReportService
             return [];
         }
 
-        $users = DB::table('user_details')
+        $users = CompanyDb::table('user_details')
             ->where('is_delete', false)
             ->whereIn('role_id', $roles->keys()->all())
             ->get(['role_id', 'category_name', $column]);
@@ -310,7 +310,7 @@ class ClosingStockReportService
     /** Role names by id (as text), ADMIN left out. Matched by name, never by id. */
     private function roles()
     {
-        return DB::table('roles')->whereRaw('upper(role) <> ?', ['ADMIN'])->orderBy('id')
+        return CompanyDb::table('roles')->whereRaw('upper(role) <> ?', ['ADMIN'])->orderBy('id')
             ->pluck('role', 'id')
             ->mapWithKeys(fn ($name, $id) => [(string) $id => $name]);
     }

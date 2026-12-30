@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import {
   cellText,
   chronological,
+  consolidatedTitle,
   figure,
   netTotals,
   numbered,
@@ -38,11 +39,7 @@ const props = defineProps<{
   columns: readonly { key: PropertyKey; label: string; align?: 'left' | 'right' }[]
 }>()
 
-const TITLES: Record<ConsolidatedPrintKind, string> = {
-  nihaa: 'Nihaa Customer Report',
-  customer: 'Customer Report',
-  screen: 'Consolidated Reports',
-}
+const title = computed(() => consolidatedTitle(props.kind, props.companyName))
 
 const NIHAA_HEADINGS = ['Date', 'Item Name', 'Issue & Received', 'Grams', 'Touch', 'Purity', 'OB', 'CB']
 
@@ -90,7 +87,7 @@ const documents = computed(() =>
         <header>
           <div>
             <p class="crp-company">{{ companyName }}</p>
-            <h1>{{ TITLES[kind] }}</h1>
+            <h1>{{ title }}</h1>
             <p v-if="doc.headName">Head : {{ doc.headName }}</p>
             <p>Name : {{ userName ?? 'All users' }}</p>
             <p>{{ dateRange }} · Printed {{ printedAt }}</p>

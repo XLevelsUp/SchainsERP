@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GoldConversionAlloy extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'gold_conversion_alloys';
 
     // No default timestamps columns updated_at, only created_at is managed or set via timestamp

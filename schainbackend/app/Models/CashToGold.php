@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class CashToGold extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'cash_to_gold';
 
     protected $primaryKey = 'cash_to_gold_id';

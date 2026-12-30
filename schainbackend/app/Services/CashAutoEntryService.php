@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\CompanyDb;
 use App\Models\CashTxnDetail;
 use App\Models\CashTxnImage;
 use App\Models\UserDetail;
@@ -93,7 +94,7 @@ class CashAutoEntryService
                 ]);
 
                 // Update the transaction dates
-                DB::table('cash_txn_details')
+                CompanyDb::table('cash_txn_details')
                     ->where('txn_id', $txn->txn_id)
                     ->update([
                         'created_at' => $txnDate,

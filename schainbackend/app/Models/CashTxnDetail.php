@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CashTxnDetail extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     use HasFactory;
 
     protected $table = 'cash_txn_details';

@@ -31,8 +31,11 @@ test.describe('signed in', () => {
     const sidebar = page.getByRole('navigation').first()
     // Every company page is for heads (2026-12-10): others have no company group.
     const isHead = await openCompanyGroup(sidebar)
+    // The group shows 'Company' until the name has loaded.
+    if (isHead) await expect(sidebar.getByRole('button', { name: 'NIHAA JEWELS' })).toBeVisible()
     const top = (await sidebar.locator(':scope > a, :scope > div > button').allInnerTexts()).map((t) => t.trim())
-    expect(top.filter((t) => t !== 'Phone Book')).toEqual([
+    const byPermission = ['Phone Book', 'Item Conversion Group History', 'Item Change History']
+    expect(top.filter((t) => !byPermission.includes(t))).toEqual([
       'Dashboard',
       'Stocks',
       'Cash Management',
@@ -344,7 +347,7 @@ test.describe('signed in', () => {
     if (isHead) {
       await expect(head).not.toContainText('Select a head…')
       // Its users are listed and its history shows, as if the head were picked.
-      await expect(page.getByRole('heading', { name: 'Cash history' })).toBeVisible()
+      await expect(page.getByText('Out :', { exact: true }).first()).toBeVisible()
     } else {
       await expect(head).toContainText('Select a head…')
     }

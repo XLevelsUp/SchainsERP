@@ -24,6 +24,7 @@ class AdminAuthController extends Controller
             'id' => $admin->id,
             'name' => $admin->name,
             'user_name' => $admin->user_name,
+            'company' => $admin->company?->summary(),
             'is_active' => $admin->is_active,
             'last_login_at' => $admin->last_login_at?->toIso8601String(),
             'password_changed_at' => $admin->password_changed_at?->toIso8601String(),

@@ -2,11 +2,12 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
+use App\Support\CompanyDb;
+use Database\Seeders\Support\CompanySeeder;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
-class LiveMetalSeeder extends Seeder
+class LiveMetalSeeder extends CompanySeeder
 {
     /**
      * Run the database seeds.
@@ -16,7 +17,8 @@ class LiveMetalSeeder extends Seeder
     public function run()
     {
         // Add a valid Gold (item_id 2) stock for User 1 (Admin)
-        DB::table('stock_details')->insert([
+        CompanyDb::table('stock_details')->insert([
+            ...CompanyDb::owner(),
             'given_to' => 1,
             'given_by' => 2,
             'item_id' => 2, // Gold
@@ -37,7 +39,8 @@ class LiveMetalSeeder extends Seeder
         ]);
         
         // Add another conversion type stock for User 1
-        DB::table('stock_details')->insert([
+        CompanyDb::table('stock_details')->insert([
+            ...CompanyDb::owner(),
             'given_to' => 1,
             'given_by' => 2,
             'item_id' => 2,

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\CompanyDb;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The Wastage Report and the Gold Wastage Report (agreed 2026-12-03), in
@@ -92,7 +92,7 @@ class WastageReportService
     /** The GOLD item (by name), the Gold Wastage page's default item. */
     public function goldItemId(): ?int
     {
-        $id = DB::table('items')->whereRaw('upper(item_name) = ?', ['GOLD'])->orderBy('item_id')->value('item_id');
+        $id = CompanyDb::table('items')->whereRaw('upper(item_name) = ?', ['GOLD'])->orderBy('item_id')->value('item_id');
 
         return $id === null ? null : (int) $id;
     }
@@ -100,7 +100,7 @@ class WastageReportService
     /** True when the item belongs to this report (FITEM items to 'fitem', the rest to 'gold'). */
     public function itemBelongs(string $kind, int $itemId): bool
     {
-        $fitem = (bool) DB::table('items')->where('item_id', $itemId)->value('is_need_fitem_shown');
+        $fitem = (bool) CompanyDb::table('items')->where('item_id', $itemId)->value('is_need_fitem_shown');
 
         return $kind === 'fitem' ? $fitem : ! $fitem;
     }
@@ -112,7 +112,7 @@ class WastageReportService
             return $this->itemBelongs($kind, $itemId) ? [$itemId] : [];
         }
 
-        return DB::table('items')
+        return CompanyDb::table('items')
             ->where('is_need_fitem_shown', $kind === 'fitem')
             ->pluck('item_id')->map(fn ($id) => (int) $id)->all();
     }
@@ -141,7 +141,7 @@ class WastageReportService
     /** The FITEM items (Orders No order), for the Customer FITEM page's Items filter. */
     public function fitemItems(): array
     {
-        return DB::table('items')->where('is_need_fitem_shown', true)
+        return CompanyDb::table('items')->where('is_need_fitem_shown', true)
             ->orderBy('order_no')->orderBy('item_name')
             ->get(['item_id', 'item_name'])
             ->map(fn ($i) => ['item_id' => (int) $i->item_id, 'item_name' => (string) $i->item_name])
@@ -152,13 +152,13 @@ class WastageReportService
     {
         $columns = ['item_id', 'type', 'given_by', 'given_to', 'grams', 'touch', 'purity', 'waste_value', 'mtouch', 'remarks', 'added_at'];
 
-        $stock = DB::table('stock_details')
+        $stock = CompanyDb::table('stock_details')
             ->whereIn('item_id', $itemIds)
             ->where('added_at', '>=', $from)->where('added_at', '<', $to)
             ->get(['stock_id as id', 'stock_type', ...$columns])
             ->map(fn ($r) => $this->row($kind, $r, 'stock', strtoupper((string) $r->stock_type) === 'IN' ? 'in' : 'out'));
 
-        $stockIn = DB::table('stock_in_details')
+        $stockIn = CompanyDb::table('stock_in_details')
             ->whereIn('item_id', $itemIds)
             ->where('added_at', '>=', $from)->where('added_at', '<', $to)
             ->get(['stock_in_detail_id as id', ...$columns])
@@ -167,10 +167,10 @@ class WastageReportService
         $rows = $stock->concat($stockIn)->filter(fn (array $row) => ! $withWastageOnly || $row['_keep']);
 
         $userIds = $rows->pluck('_given_by')->concat($rows->pluck('_given_to'))->filter()->unique()->values()->all();
-        $names = $userIds === [] ? collect() : DB::table('user_details')->whereIn('user_id', $userIds)
+        $names = $userIds === [] ? collect() : CompanyDb::table('user_details')->whereIn('user_id', $userIds)
             ->get(['user_id', 'name', 'user_name'])
             ->mapWithKeys(fn ($u) => [(int) $u->user_id => (string) ($u->name ?: $u->user_name)]);
-        $items = DB::table('items')->whereIn('item_id', $itemIds)->pluck('item_name', 'item_id');
+        $items = CompanyDb::table('items')->whereIn('item_id', $itemIds)->pluck('item_name', 'item_id');
 
         return $rows
             ->map(function (array $row) use ($names, $items) {

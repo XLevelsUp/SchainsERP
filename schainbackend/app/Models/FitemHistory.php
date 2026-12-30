@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class FitemHistory extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'fitem_histories';
 
     protected $fillable = [

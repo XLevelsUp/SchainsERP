@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class UsersItemsMapping extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'users_items_mappings';
 
     protected $primaryKey = 'id';

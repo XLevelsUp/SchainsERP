@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '@/components/layout/AppShell.vue'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import { adminRoutes } from '@/admin/routes'
+import { masterRoutes } from '@/master/routes'
 import { authGuard } from './guards'
 import { COMING_SOON_PAGES } from '@/lib/nav'
 
@@ -235,6 +236,7 @@ const router = createRouter({
     // The admin console (admin accounts create users and assign them to
     // heads) has its own sign-in and layout under /admin — admin/routes.ts.
     ...adminRoutes,
+    ...masterRoutes,
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

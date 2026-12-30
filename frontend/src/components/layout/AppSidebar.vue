@@ -117,7 +117,9 @@ const markClass = props.variant === 'admin' ? 'bg-white/10 text-gold-500' : 'bg-
     </div>
 
     <nav class="flex-1 space-y-1 overflow-y-auto" :class="legacyFrame ? 'p-3 lg:p-2' : 'p-3'">
-      <template v-for="item in items" :key="item.label">
+      <!-- Not keyed by label: the company group's label changes once its name
+           has loaded, which would close a group already opened. -->
+      <template v-for="item in items" :key="item.type === 'group' ? `group:${item.children[0]?.to ?? item.label}` : item.to">
         <NavGroupItem
           v-if="item.type === 'group'"
           :group="item"

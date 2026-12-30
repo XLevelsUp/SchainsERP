@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Cache;
 
 class StockDetails extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'stock_details';
     protected $primaryKey = 'stock_id';
 

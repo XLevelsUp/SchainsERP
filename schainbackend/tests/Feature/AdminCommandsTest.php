@@ -46,10 +46,10 @@ class AdminCommandsTest extends TestCase
 
     public function test_admin_create_refuses_a_second_admin(): void
     {
-        // The admin is a single person (agreed 2026-12-05).
+        // One admin per company (agreed 2026-12-05, per company 2026-12-30).
         $this->makeAdmin('admin');
         $this->artisan('admin:create', ['user_name' => 'office'])
-            ->expectsOutputToContain('there is only one')
+            ->expectsOutputToContain('a company has only one')
             ->assertFailed();
         $this->assertSame(1, Admin::count());
     }

@@ -70,7 +70,7 @@ class RolesHistoryReportTest extends TestCase
     private function mapToHead(array $userIds): void
     {
         foreach ($userIds as $id) {
-            DB::table('head_employee_mappings')->insert(['head_id' => $this->head->user_id, 'employee_id' => $id]);
+            DB::table('head_employee_mappings')->insert(['company_id' => self::COMPANY, 'head_id' => $this->head->user_id, 'employee_id' => $id]);
         }
     }
 
@@ -160,7 +160,7 @@ class RolesHistoryReportTest extends TestCase
         // Another head's user, and a mapped user switched off.
         $otherHead = $this->makeUser('rh_head2', $this->headRole->id, 'BOTH', 10, 9);
         $other = $this->makeUser('rh_others', $this->employeeRole->id, 'BOTH', 50, 40);
-        DB::table('head_employee_mappings')->insert(['head_id' => $otherHead->user_id, 'employee_id' => $other->user_id]);
+        DB::table('head_employee_mappings')->insert(['company_id' => self::COMPANY, 'head_id' => $otherHead->user_id, 'employee_id' => $other->user_id]);
         $off = $this->makeUser('rh_off', $this->employeeRole->id, 'BOTH', 60, 50, ['is_active' => false]);
         $this->mapToHead([$off->user_id]);
 
@@ -235,14 +235,15 @@ class RolesHistoryReportTest extends TestCase
         $this->getJson($url)->assertStatus(422)->assertJsonValidationErrors('special_password');
         $this->getJson($url, $this->withSpecialPassword('wrong-one'))->assertStatus(422)->assertJsonValidationErrors('special_password');
         $this->getJson($url, $this->withSpecialPassword())->assertOk();
-        // Any active admin's special password will do, since app users have none.
-        $this->makeAdmin('rh_other', ['special_password_hash' => \Illuminate\Support\Facades\Hash::make('other-special')]);
-        $this->getJson($url, $this->withSpecialPassword('other-special'))->assertOk();
+        // Only their own company's admin's: another company's is refused (2026-12-30).
+        $other = \App\Models\Company::create(['name' => 'OTHER CO', 'code' => 'OTHER', 'is_active' => true]);
+        $this->makeAdmin('rh_other', ['special_password_hash' => \Illuminate\Support\Facades\Hash::make('other-special')], $other->id);
+        $this->getJson($url, $this->withSpecialPassword('other-special'))->assertStatus(422);
     }
 
     public function test_an_inactive_admins_special_password_is_refused(): void
     {
-        $this->makeAdmin('rh_off', [
+        $this->admin->update([
             'is_active' => false,
             'special_password_hash' => \Illuminate\Support\Facades\Hash::make('off-special'),
         ]);

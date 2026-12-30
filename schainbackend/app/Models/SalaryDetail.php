@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class SalaryDetail extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'salary_details';
 
     protected $primaryKey = 'salary_id';

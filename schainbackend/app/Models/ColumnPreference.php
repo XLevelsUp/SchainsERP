@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 /** One account's column setup for one listing table. */
 class ColumnPreference extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'column_preferences';
 
     protected $fillable = [

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 /** One manual balance change (see the create_opening_balance_updates_table migration). */
 class OpeningBalanceUpdate extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     public const UPDATED_AT = null;
 
     protected $table = 'opening_balance_updates';

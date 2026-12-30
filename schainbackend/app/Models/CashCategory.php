@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CashCategory extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     use HasFactory, SoftDeletes;
 
     protected $table = 'cash_categories';

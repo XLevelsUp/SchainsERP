@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class SalaryComponent extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'salary_components';
 
     protected $primaryKey = 'component_id';

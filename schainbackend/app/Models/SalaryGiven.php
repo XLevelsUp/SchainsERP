@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class SalaryGiven extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     public const SOURCE_CASH = 'CASH';
     public const SOURCE_MANUAL = 'MANUAL';
 

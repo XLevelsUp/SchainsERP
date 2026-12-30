@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\CompanyDb;
 use App\Http\Controllers\Controller;
 use App\Services\ClosingStockReportService;
 use App\Services\SystemLogService;
@@ -70,10 +71,11 @@ class ClosingStockController extends Controller
         try {
             $key = ClosingStockReportService::PER_GRAM_PRICE_KEY;
             $row = ['setting_value' => json_encode($value), 'updated_at' => now()];
-            if (DB::table('system_settings')->where('setting_key', $key)->exists()) {
-                DB::table('system_settings')->where('setting_key', $key)->update($row);
+            if (CompanyDb::table('system_settings')->where('setting_key', $key)->exists()) {
+                CompanyDb::table('system_settings')->where('setting_key', $key)->update($row);
             } else {
-                DB::table('system_settings')->insert($row + [
+                CompanyDb::table('system_settings')->insert($row + [
+                    ...CompanyDb::owner(),
                     'setting_key' => $key,
                     'description' => "Closing Stock's Per Gram Price (today's gold rate)",
                     'created_at' => now(),
@@ -118,12 +120,12 @@ class ClosingStockController extends Controller
                     $touch = ($entry['touch'] ?? null) === null || $entry['touch'] === ''
                         ? null
                         : number_format((float) $entry['touch'], 3, '.', '');
-                    $before = DB::table('items')->where('item_id', $entry['item_id'])->value('closing_stock_touch');
+                    $before = CompanyDb::table('items')->where('item_id', $entry['item_id'])->value('closing_stock_touch');
                     $beforeText = $before === null ? null : number_format((float) $before, 3, '.', '');
                     if ($beforeText === $touch) {
                         continue;
                     }
-                    DB::table('items')->where('item_id', $entry['item_id'])->update(['closing_stock_touch' => $touch]);
+                    CompanyDb::table('items')->where('item_id', $entry['item_id'])->update(['closing_stock_touch' => $touch]);
                     $changes[] = ['item_id' => (int) $entry['item_id'], 'from' => $beforeText, 'to' => $touch];
                 }
             });

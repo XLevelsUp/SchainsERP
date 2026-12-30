@@ -87,6 +87,9 @@ class QuickAddUserController extends Controller
             if ($name !== '' && UserDetail::where('user_name', $name)->exists()) {
                 $validator->errors()->add('name', 'A user with this name already exists.');
             }
+            (new \App\Rules\FreeSignInName($request->input('role_id')))->validate('name', $name, function (string $message) use ($validator) {
+                $validator->errors()->add('name', $message);
+            });
         });
 
         if ($validator->fails()) {

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\CompanyDb;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The Completed History Report (2026-12-02), in the company group of both
@@ -21,7 +21,7 @@ class CompleteHistoryReportService
 
     public function report(array $filters): array
     {
-        $query = DB::table('complete_history as ch')
+        $query = CompanyDb::table('complete_history as ch')
             ->leftJoin('user_details as u', 'u.user_id', '=', 'ch.user_id')
             ->leftJoin('user_details as adder', 'adder.user_id', '=', 'ch.added_by');
 

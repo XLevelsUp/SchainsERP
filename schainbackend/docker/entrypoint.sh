@@ -99,7 +99,7 @@ fi
 # Non-fatal: a bug in this block should not be able to brick every deploy.
 echo "Ensuring a Passport personal access client exists..."
 
-# One per provider: the app (`users`) and the admin console (`admins`,
+# One per provider: the app (`users`), the master console (`masters`) and the admin console (`admins`,
 # App\Support\AdminAccess). Each client is pinned to its provider, which is
 # what stops a token from one realm being accepted by the other.
 if ! php artisan tinker --execute='
@@ -107,6 +107,7 @@ if ! php artisan tinker --execute='
     $clients = [
         config("auth.guards.api.provider") => "SchainsERP Personal Access Client",
         config("auth.guards.admin.provider") => "SchainsERP Admin Console Personal Access Client",
+        config("auth.guards.master.provider") => "SchainsERP Master Console Personal Access Client",
     ];
     foreach ($clients as $provider => $name) {
         try {

@@ -42,7 +42,7 @@ Route::post('login', [AdminAuthController::class, 'login'])
     ->middleware('throttle:admin-login')
     ->name('login');
 
-Route::middleware(['auth:admin', 'admin.session', 'admin.audit'])->group(function () {
+Route::middleware(['auth:admin', 'company', 'admin.session', 'admin.audit'])->group(function () {
     Route::post('logout', [AdminAuthController::class, 'logout'])->name('logout');
     Route::get('me', [AdminAuthController::class, 'me'])->name('me');
 

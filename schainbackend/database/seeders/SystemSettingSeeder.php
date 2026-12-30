@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Item;
 use App\Models\SystemSetting;
-use Illuminate\Database\Seeder;
+use Database\Seeders\Support\CompanySeeder;
 
 /**
  * Default system settings for a fresh database (BACKEND_TODO §2). Existing
@@ -14,7 +14,7 @@ use Illuminate\Database\Seeder;
  * Balance's default (agreed 2026-11-12). Found by name, because ids differ
  * between databases. A key that already holds a non-empty value is kept.
  */
-class SystemSettingSeeder extends Seeder
+class SystemSettingSeeder extends CompanySeeder
 {
     public function run(): void
     {

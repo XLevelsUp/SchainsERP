@@ -2,11 +2,11 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
+use Database\Seeders\Support\CompanySeeder;
 use App\Models\HeadEmployeeMapping;
 use App\Models\UserDetail;
 
-class HeadEmployeeMappingSeeder extends Seeder
+class HeadEmployeeMappingSeeder extends CompanySeeder
 {
     public function run(): void
     {

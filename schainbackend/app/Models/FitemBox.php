@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class FitemBox extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'fitem_boxes';
 
     protected $primaryKey = 'box_id';

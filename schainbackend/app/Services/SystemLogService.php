@@ -29,6 +29,11 @@ class SystemLogService
         'special_password',
         'special_password_confirmation',
         'current_special_password',
+        // A company's admin, set from the master console.
+        'admin_password',
+        'admin_password_confirmation',
+        'admin_special_password',
+        'admin_special_password_confirmation',
         'x-special-password',
     ];
 
@@ -44,6 +49,7 @@ class SystemLogService
      * @param array|null $payload Request data (will be automatically sanitized)
      * @param array|null $metadata Contextual summary (totals, grams, balances)
      * @param int|null $adminId Acting admin console account (admins.id), for ADMIN entries
+     * @param int|null $masterId Acting master console account (masters.id), for MASTER entries
      * @return SystemLog|null
      */
     public static function log(
@@ -55,7 +61,8 @@ class SystemLogService
         ?string $description = null,
         ?array $payload = null,
         ?array $metadata = null,
-        ?int $adminId = null
+        ?int $adminId = null,
+        ?int $masterId = null
     ): ?SystemLog {
         try {
             $sanitizedPayload = $payload ? self::sanitize($payload) : null;
@@ -74,6 +81,8 @@ class SystemLogService
                 $actor = request()->user();
                 if ($actor instanceof Admin) {
                     $adminId ??= $actor->getKey();
+                } elseif ($actor instanceof \App\Models\Master) {
+                    $masterId ??= $actor->getKey();
                 } elseif (!$userId && $actor) {
                     $userId = $actor->user_id ?? null;
                 }
@@ -90,6 +99,7 @@ class SystemLogService
                 'action' => strtoupper($action),
                 'user_id' => $userId,
                 'admin_id' => $adminId,
+                'master_id' => $masterId,
                 'reference_id' => $referenceId,
                 'reference_table' => $referenceTable,
                 'description' => $description,

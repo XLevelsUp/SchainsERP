@@ -2,6 +2,19 @@
 
 Notable changes to SchainsERP, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- **Added**
+  - Several companies in one system: each has its own admin, users, roles, items and entries, and sees only its own
+  - Master console (`/master/login`) to add companies and their admins, and to switch a company off
+- **Changed**
+  - The company name is changed in the master console, not in System Settings
+  - The app's company pages accept only the own company's admin's special password
+  - Consolidated Reports' "Nihaa Customer Report" is named after the signed-in company
+- **Fixed**
+  - The company name shows in the menu and on prints instead of "Company"
+  - A menu group no longer closes when the company name loads
+
 ## [1.0.0-rc.1] - 2026-12-28
 
 First formal release: a candidate for client testing. It covers all work since 22-Jul-2026.

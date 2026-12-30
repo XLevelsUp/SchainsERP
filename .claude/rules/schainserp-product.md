@@ -14,15 +14,33 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 
 # Architecture Already in Place
 
-## Two realms, two sign-ins
+## Companies (agreed 2026-12-30)
+
+* The system serves several companies (Nihaa Jewels, Sakthi Chains, ...) from **one database** for now; separate databases may come later. Every user, role, item, setting and entry belongs to one company, and each company has **one admin** of its own. All data from before 2026-12-30 is Nihaa's (company 1).
+* **The company comes from the signed-in account, never from the browser** (`EnsureCompany`, the `company` middleware right after auth on every app and console route; held in `App\Support\CompanyContext`). With none set, a company query throws `MissingCompanyException` rather than reading everyone's rows.
+* **New backend code must keep to this:**
+  * a table with company data has a `company_id`, is listed in `CompanyContext::TABLES`, and its model uses `BelongsToCompany`;
+  * `CompanyDb::table()`, never `DB::table()`, for those tables; its inserts add `...CompanyDb::owner()`. No raw SQL on them;
+  * `exists:` / `unique:` rules are narrowed to the company by `CompanyPresenceVerifier`;
+  * a unique index includes `company_id`.
+  `CompanyIsolationTest` opens every parameterless GET route as both companies, so a new list is covered; add a case for a new write. No company's name is written into the code (`companyReportTitle`).
+* **The same person can be in both companies** as separate records (names and phones are unique within a company). User names of accounts that **sign in** differ across companies (`App\Rules\FreeSignInName`).
+* **Master console** (`/master/login`, `masters` table, `routes/master.php`, `frontend/src/master/`): only the team that runs the system. One page, **Companies**: add (with its admin and a **copy of another company's setup lists**: roles, items, cash categories, wastage types, descriptions, salary components; no users, balances or entries), edit (name, code, phone, address, logo), change its admin (name, user name, passwords, active), and switch it off or on. Switching off and admin changes ask for the master's own login password. **No delete.** It shows nothing from inside a company. No Columns button (a master keeps no table setups).
+  * A switched-off company's users and admin can't sign in, and open sessions end on their next request.
+  * Accounts: `php artisan master:create <user_name> [--name=] [--reset]`. `php artisan company:check` (read-only) looks for rows without a company or linked across companies.
+* The **`company_name` setting is now the company's own name**, changed on the Companies page only; System Settings refuses it.
+* The company pages' special password in the app is the **own company's** admin's.
+* Uploaded files share one public disk; which company a file belongs to is known only from its row.
+
+## Three realms, three sign-ins
 
 * **App:** `/login`, for `user_details` accounts (heads, employees, customers, ...). API in `routes/api.php`.
 * **Admin console:** `/admin/login`, for accounts in the `admins` table, which are not heads. API in `routes/admin.php`; frontend in `frontend/src/admin/`.
-  * **The admin is one person, the top of the hierarchy** (agreed 2026-12-05): the single `admin` console login. Below it: **heads** (2nd), then **employees, customers, salary people and purchase** under their heads. The admin sees every head and manages everyone else.
-  * `php artisan admin:create` refuses once an admin exists; passwords change with `admin:reset-password` or My account.
+  * **The admin is one person, the top of the hierarchy** (agreed 2026-12-05): the single `admin` console login (one per company since 2026-12-30). Below it: **heads** (2nd), then **employees, customers, salary people and purchase** under their heads. The admin sees every head and manages everyone else.
+  * `php artisan admin:create` (`--company=CODE`) refuses once the company has an admin; passwords change with `admin:reset-password` or My account.
   * The admin holds **no gold or cash** and is never Given By / Given To (agreed 2026-12-05). Starting stock goes to a head (sample data: `head1` got 1000 g GOLD, purity 1000, ₹1,00,000 as opening balances).
   * **No user can be given the ADMIN role**: the ADMIN profile is `assignable: false`, so create or a role change to it is a 422 (`ApplyUserFormProfile`) and the console's Role list leaves it out (`roleOffered`). A user already holding it (legacy data) can still be edited.
-* Tokens never cross: Passport providers are pinned (`users` / `admins`) and admin tokens carry the `admin` scope (`App\Support\AdminAccess`).
+* Tokens never cross: Passport providers are pinned (`users` / `admins` / `masters`); admin tokens carry the `admin` scope (`App\Support\AdminAccess`), master tokens `master` (`App\Support\MasterAccess`).
 
 ## What the admin console holds
 
@@ -49,7 +67,7 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
   * **Nothing loads until a user or an item is chosen** (agreed 2026-12-22): the page opens empty with the four buttons disabled, and clearing both empties it again. Dates and the console's Head alone load nothing.
   * "Out :" and "In :" tables with Load More, then OUT / TOTAL / IN **once, at the bottom** (**TOTAL = OUT − IN**; the legacy top copy was removed on request, 2026-12-22). **Gold entries only** (agreed); the headings keep the legacy wording (Grams/Category, Touch/Source, Wastage/Cash, Purity/Type). The row receipt button is app only.
   * **Opening / Closing Balance** = the party's whole purity before and after the entry (the chosen user, else whoever dealt with the head), from the entry's snapshot, or the bill for gold-cash entries; "—" when none was saved. With no user chosen, a self entry (item change / conversion) reads 0 / 0.
-  * Four buttons, each covering every matching entry, not only the loaded ones: **Nihaa Customer Report** (one list, oldest first, OUT black, IN red, OB / CB; portrait), **Customer Report** (OUT on the left, IN on the right; landscape), **Print** (Out table, In table, totals) and **Export** (CSV). Print and Export follow the shown columns. PDFs come from the browser's print dialog; the heading is the `company_name` setting only (agreed). The console prints one section per head, each on a new page.
+  * Four buttons, each covering every matching entry, not only the loaded ones: **Nihaa Customer Report** (named after the signed-in company since 2026-12-30: "Sakthi Customer Report"; one list, oldest first, OUT black, IN red, OB / CB; portrait), **Customer Report** (OUT on the left, IN on the right; landscape), **Print** (Out table, In table, totals) and **Export** (CSV). Print and Export follow the shown columns. PDFs come from the browser's print dialog; the heading is the `company_name` setting only (agreed). The console prints one section per head, each on a new page.
 * **Items OB & CB** (2026-12-22, legacy layout), in both logins: the legacy screen, read off the live legacy site (read-only). `ItemsObcbReportView`, `ItemsObcbResults`, `ItemsObcbPrint`, rules in `lib/itemsObcb.ts`. No backend change: same endpoint, same figures (the head's, or the picked user's, item balance before / after each entry, newest first, 50 a page).
   * Filters: **User** ("NAME(ROLE, phone) ==> G = …, P = …, D = …"), **Item**, **From Date**, **To Date**; the console adds Head. **No Search**: the table reloads as any filter changes (dates too; the legacy screen missed those). Party role, Flow and the times were dropped (agreed; the endpoint still takes them).
   * Heading "Report: NAME ==> ITEM Items OB & CB" with a "Total: N" count. Columns as the legacy screen: Sno., ID, Added At, Given By, Give To, Type, Entry Type, Item, Grams, Touch, Purity, OB Grams, CB Grams, OB Purity, CB Purity; **Remarks starts hidden** (switch it on in Columns).
@@ -345,7 +363,7 @@ Agreed with the user on 2026-11-21. Applies to all work in this repository, fron
 
 * **App:** Dashboard (first since 2026-12-16), Stocks, Cash Management, Consolidated Reports, Items OB CB, One Day Action Report, Item Conversion Group History, Item Change History (2026-11-25, each with its permission), *company group*, ID Wise, Phone Book. Every other screen is in **More** at the bottom (Wastage Report and Gold Wastage Report there since 2026-12-03, heads only).
 * **Console:** Dashboard (first since 2026-12-16), Roles, Phone Book, Users, ID Wise, One Day Action Report, Item Conversion Group History, Item Change History, Consolidated Reports, Items OB CB, Wastage Report, Gold Wastage Report (2026-12-03), *company group*, Customer Touch, Items, Salary (a group since 2026-12-10: Salary Components, Salary Details, Salary Given Details), then Head Employee Mappings and My account.
-* **Company group** (both logins): headed with the `company_name` system setting (NIHAA JEWELS; heads can change it in System Settings). Children: Roles History, Customers, Employees, Customer FITEM, Completed History Report, Closing Stock (2026-12-02). Retailers is hidden in both logins since 2026-12-16.
+* **Company group** (both logins): headed with the signed-in account's company name (NIHAA JEWELS; changed in the master console, 2026-12-30). Children: Roles History, Customers, Employees, Customer FITEM, Completed History Report, Closing Stock (2026-12-02). Retailers is hidden in both logins since 2026-12-16.
 * **Not built yet:** none. Every company page is built since Customer FITEM (2026-12-10), so `COMING_SOON_PAGES` is empty and every company page is heads only in the app (a non-head has no company group). `ComingSoonView` stays for a future page.
 * The menus live in `lib/nav.ts` (`buildNavItems`, `companyGroup`, `COMPANY_PAGES`) and `admin/lib/nav.ts` (`buildAdminNavItems`).
 * **Items** (2026-11-24): in the console only. Heads read items (`GET /items`, every dropdown) but can't change them.
@@ -397,7 +415,7 @@ The admin's second password is required for:
 * Every special-password field (and the app's login-password prompt, which shares `SpecialPasswordDialog`) has an **eye** to show / hide what was typed and a **copy** button (2026-12-10): `BaseInput` `secret`, `lib/clipboard.ts`. Ctrl+C still does nothing while it's masked.
 * switching a role on or off;
 * **every load of a company group page** (2026-12-02), in **both logins**: opening it from the menu (moving between company pages asks again), a refresh, every filter change, Refresh and Export. The password goes with that one request (`X-Special-Password`) and is never stored.
-  * Console: the admin's own special password (`special.password`). App: any active admin's special password (`company.password`, `EnsureCompanyPassword`), since app users have none. 5 wrong tries lock it for 5 minutes (per admin / per app user).
+  * Console: the admin's own special password (`special.password`). App: the own company's admin's special password (`company.password`, `EnsureCompanyPassword`), since app users have none. 5 wrong tries lock it for 5 minutes (per admin / per app user).
   * Pages that load data check it on their endpoint (Roles History, Customers, Employees, Completed History Report). Pages not built yet check it with `POST /company/verify-password` (app) / `/admin/company/verify-password` (console) through `CompanyPageGate`. Each new company page must do the same.
   * Page opens are not written to the audit log (it records changes only).
 * **Development switch** (2026-12-23): `SPECIAL_PASSWORD_ENABLED=false` in the backend's `.env` turns the special password off everywhere, in both logins. `App\Support\SpecialPassword::enabled()` is read by the only two checks (`RequireSpecialPassword`, `EnsureCompanyPassword`); every API response carries `X-Special-Password-Required: 1|0` (`AnnounceSpecialPassword` on the `api` group, CORS-exposed), which the API client copies into `lib/specialPasswordSwitch.ts`. While off, `SpecialPasswordDialog` confirms itself with an empty password and shows nothing (it appears only if the server still refuses), and the inline fields (user form, opening balances, Head Employee Mappings) are hidden and not required. **A production server always asks**, whatever `.env` says. The app's login-password prompt for deletes (`kind: 'login'`) is not affected. A new special-password check uses those two middlewares or `SpecialPassword::enabled()`; a new inline field hides on `specialPasswordRequired`.

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CashTxn extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'cash_txn_details';
     protected $primaryKey = 'txn_id';
     public $timestamps = false;

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class CustomerTouchUserMapping extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'customer_touch_user_mappings';
 
     public $timestamps = false; // We manage added_at and updated_at explicitly

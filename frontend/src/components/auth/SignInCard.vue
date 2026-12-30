@@ -10,7 +10,7 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 
 /*
 | The sign-in form shared by the app (LoginView) and the admin console
-| (AdminLoginView). Each passes its own store's login and where it lives;
+| (AdminLoginView) and the master console (MasterLoginView). Each passes its own store's login and where it lives;
 | the form, validation and error handling are the same.
 */
 const props = withDefaults(
@@ -23,7 +23,7 @@ const props = withDefaults(
     // ?redirect is only followed inside this path, so the admin sign-in
     // never sends someone into the app or the reverse.
     redirectScope?: string
-    variant?: 'app' | 'admin'
+    variant?: 'app' | 'admin' | 'master'
   }>(),
   { redirectScope: '/', variant: 'app' },
 )
@@ -106,9 +106,9 @@ async function handleSubmit() {
     <div class="mb-6 text-center">
       <div
         class="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-md text-base font-semibold text-white"
-        :class="variant === 'admin' ? 'bg-slate-900' : 'bg-brand-600'"
+        :class="variant === 'app' ? 'bg-brand-600' : 'bg-slate-900'"
       >
-        <ShieldCheck v-if="variant === 'admin'" class="h-5 w-5" aria-hidden="true" />
+        <ShieldCheck v-if="variant !== 'app'" class="h-5 w-5" aria-hidden="true" />
         <template v-else>S</template>
       </div>
       <h1 class="text-lg font-semibold text-slate-900">{{ title }}</h1>
@@ -132,7 +132,7 @@ async function handleSubmit() {
         label="Username"
         type="text"
         autocomplete="username"
-        placeholder="admin"
+        :placeholder="variant === 'app' ? undefined : variant"
         required
         :error="errors.user_name"
       />

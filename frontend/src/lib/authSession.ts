@@ -1,4 +1,4 @@
-import type { AdminUser, AuthSession, AuthUser } from '@/types'
+import type { AdminUser, AuthSession, AuthUser, MasterUser } from '@/types'
 
 /*
 |--------------------------------------------------------------------------
@@ -171,3 +171,7 @@ export const appSession = createAuthSession<AuthUser>('schainserp:auth', isAuthU
 // v2: admins became their own accounts (2026-11-20); a session stored by the
 // short-lived "admin = head" build has a different user shape.
 export const adminSession = createAuthSession<AdminUser>('schainserp:admin-auth:v2', isAdminUser)
+
+// The master console (2026-12-30).
+const isMasterUser = (value: unknown): value is MasterUser => hasNumber(value, 'id')
+export const masterSession = createAuthSession<MasterUser>('schainserp:master-auth', isMasterUser)

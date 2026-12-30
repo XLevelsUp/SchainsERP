@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\CompanyDb;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The two lists behind the Stocks page's NEW OUT row (agreed 2026-12-24,
@@ -16,7 +16,7 @@ class StockLookupController extends Controller
 {
     public function wastageTypes(): JsonResponse
     {
-        $rows = DB::table('wastage_details')
+        $rows = CompanyDb::table('wastage_details')
             ->orderBy('waste_id')
             ->get()
             ->map(fn ($row) => [
@@ -32,7 +32,7 @@ class StockLookupController extends Controller
 
     public function itemDescriptions(): JsonResponse
     {
-        $rows = DB::table('item_descriptions')
+        $rows = CompanyDb::table('item_descriptions')
             ->where('is_active', true)
             ->orderBy('description')
             ->get(['id', 'description'])

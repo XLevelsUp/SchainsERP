@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\DB;
+use App\Support\CompanyDb;
 
 /**
  * Roles History (agreed 2026-12-01), in the company group of both logins:
@@ -62,7 +62,7 @@ class RolesHistoryReportService
             ->when($roleId !== null, fn ($q) => $q->where('id', $roleId)));
 
         return [
-            'role' => $roleId === null ? null : DB::table('roles')->where('id', $roleId)->select('id', 'role')->first(),
+            'role' => $roleId === null ? null : CompanyDb::table('roles')->where('id', $roleId)->select('id', 'role')->first(),
             ...$this->sheet($roles, false, 3, false, $this->listed($headId, true)),
         ];
     }
@@ -75,7 +75,7 @@ class RolesHistoryReportService
                 $query->where('is_active', true);
             }
             if ($headId !== null) {
-                $query->whereIn('user_id', DB::table('head_employee_mappings')
+                $query->whereIn('user_id', CompanyDb::table('head_employee_mappings')
                     ->where('head_id', $headId)
                     ->select('employee_id'));
             }
@@ -127,7 +127,7 @@ class RolesHistoryReportService
      */
     private function roles(callable $filter)
     {
-        return $filter(DB::table('roles'))
+        return $filter(CompanyDb::table('roles'))
             ->pluck('role', 'id')
             ->mapWithKeys(fn ($name, $id) => [(string) $id => $name]);
     }
@@ -135,7 +135,7 @@ class RolesHistoryReportService
     /** The OUT / IN tables and the totals for these roles' users. */
     private function sheet($roles, bool $withOrders, int $places = 3, bool $retail = false, ?callable $scope = null): array
     {
-        $users = $roles->isEmpty() ? collect() : DB::table('user_details')
+        $users = $roles->isEmpty() ? collect() : CompanyDb::table('user_details')
             ->where('is_delete', false)
             ->whereIn('role_id', $roles->keys()->all())
             ->when($scope !== null, fn ($query) => $scope($query))

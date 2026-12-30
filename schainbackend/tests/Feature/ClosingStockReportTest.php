@@ -98,6 +98,7 @@ class ClosingStockReportTest extends TestCase
     {
         foreach ($grams as $name => $value) {
             DB::table('users_items_mappings')->insert([
+                'company_id' => self::COMPANY,
                 'user_id' => $user->user_id, 'item_id' => $this->items[$name]->item_id,
                 'item_grams_total' => $value, 'item_purity_total' => 0, 'added_at' => now(), 'is_primary' => false,
             ]);
@@ -113,6 +114,7 @@ class ClosingStockReportTest extends TestCase
     {
         $id = $this->ramesh->user_id;
         DB::table('cash_txn_details')->insert([
+            'company_id' => self::COMPANY,
             'type' => $type, 'amount' => $amount, 'sender_id' => $id, 'recipient_id' => $id, 'added_by' => $id,
             'created_at' => $at, 'updated_at' => $at,
         ]);
@@ -121,6 +123,7 @@ class ClosingStockReportTest extends TestCase
     private function setRate(string $value): void
     {
         DB::table('system_settings')->insert([
+            'company_id' => self::COMPANY,
             'setting_key' => 'per_gram_price', 'setting_value' => json_encode($value), 'created_at' => now(), 'updated_at' => now(),
         ]);
     }

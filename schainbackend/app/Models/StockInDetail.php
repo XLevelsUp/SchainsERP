@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StockInDetail extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     use HasFactory;
 
     protected $table = 'stock_in_details';

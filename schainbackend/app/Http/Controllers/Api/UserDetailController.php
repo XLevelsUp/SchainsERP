@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\CompanyDb;
 use App\Http\Controllers\Controller;
 
 use App\Http\Requests\UpdateCcRequest;
@@ -345,10 +346,10 @@ class UserDetailController extends Controller
             $lastCashDates = [];
             if (strtolower((string) $module) === 'cash' && $users->isNotEmpty()) {
                 $ids = $users->pluck('user_id')->all();
-                $rows = DB::table('cash_txn_details')->selectRaw('sender_id as uid, max(created_at) as d')
+                $rows = CompanyDb::table('cash_txn_details')->selectRaw('sender_id as uid, max(created_at) as d')
                     ->whereIn('sender_id', $ids)->groupBy('sender_id')
                     ->unionAll(
-                        DB::table('cash_txn_details')->selectRaw('recipient_id as uid, max(created_at) as d')
+                        CompanyDb::table('cash_txn_details')->selectRaw('recipient_id as uid, max(created_at) as d')
                             ->whereIn('recipient_id', $ids)->groupBy('recipient_id')
                     )->get();
                 foreach ($rows as $row) {
@@ -445,7 +446,7 @@ class UserDetailController extends Controller
             'name' => 'required|string|max:55',
 
             'user_name' =>
-                'required|string|max:55|unique:user_details,user_name',
+                ['required', 'string', 'max:55', 'unique:user_details,user_name', new \App\Rules\FreeSignInName($request->input('role_id'))],
 
             'password' =>
                 'required_without:new_password|nullable|string|min:6',
@@ -1387,9 +1388,7 @@ class UserDetailController extends Controller
                         'sometimes|string|max:55',
 
                     'user_name' =>
-                        'sometimes|string|max:55|unique:user_details,user_name,' .
-                        $id .
-                        ',user_id',
+                        ['sometimes', 'string', 'max:55', "unique:user_details,user_name,{$id},user_id", new \App\Rules\FreeSignInName($request->input('role_id', $user->role_id))],
 
                     'password' =>
                         'nullable|string|min:6',
@@ -1427,7 +1426,12 @@ class UserDetailController extends Controller
                         'sometimes|string|max:155',
 
                     'role_id' =>
-                        'sometimes|integer',
+                        ['sometimes', 'integer', function (string $attribute, mixed $roleId, \Closure $fail) use ($request, $user) {
+                            // A record that starts signing in keeps its user name only if it's free.
+                            if (!$request->has('user_name')) {
+                                (new \App\Rules\FreeSignInName($roleId))->validate('user_name', $user->user_name, $fail);
+                            }
+                        }],
 
                     'customer_commants' =>
                         'nullable|string|max:1500',

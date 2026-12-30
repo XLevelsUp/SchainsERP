@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CashTxnImage extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     use HasFactory;
 
     protected $table = 'cash_txn_images';

@@ -327,7 +327,7 @@ test.describe('signed in', () => {
     const sidebar = page.getByRole('navigation').first()
     await sidebar.getByRole('link', { name: 'Dashboard', exact: true }).click()
     await expect(page).toHaveURL(/\/admin$/)
-    await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Dashboard', exact: true, level: 1 })).toBeVisible()
     await expect(page.getByTestId('tile-gold')).toHaveCount(0)
     if (!(await answerCompanyPrompt(page))) {
       await shot(page, testInfo, 'admin-dashboard-locked')
@@ -381,7 +381,7 @@ test.describe('signed in', () => {
     // Customer FITEM is built (2026-12-10): every listed person's FITEM Out and In.
     await sidebar.getByRole('link', { name: 'Customer FITEM', exact: true }).click()
     await expect(page).toHaveURL(/\/admin\/company\/customer-fitem$/)
-    await expect(page.getByTestId('company-locked').getByRole('heading', { name: 'Customer FITEM' })).toBeVisible()
+    await expect(page.getByTestId('company-locked')).toContainText('Customer FITEM needs the special password')
     await shot(page, testInfo, 'admin-company-password-prompt')
     await expectCustomerFitemPage(page)
     await shot(page, testInfo, 'admin-customer-fitem')

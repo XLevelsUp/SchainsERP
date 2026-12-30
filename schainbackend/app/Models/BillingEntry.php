@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BillingEntry extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'billing_entries';
     protected $primaryKey = 'bill_id';
 

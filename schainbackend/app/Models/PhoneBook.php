@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class PhoneBook extends Model
 {
+    use \App\Models\Concerns\BelongsToCompany;
+
     protected $table = 'phone_book';
 
     protected $fillable = ['name', 'phone_no', 'role_id', 'is_active', 'user_id'];

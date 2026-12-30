@@ -34,7 +34,7 @@ Route::prefix('v1')->group(function () {
     // `admins` provider and Passport refuses them on this guard
     // (App\Support\AdminAccess). A user whose role was switched off in the
     // admin console is signed out on their next request (EnsureAppSession).
-    Route::middleware(['auth:api', 'app.session'])->group(function () {
+    Route::middleware(['auth:api', 'company', 'app.session'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
         // The Dashboard, the first menu item (2026-12-16): own figures, every user.
@@ -216,7 +216,7 @@ Route::prefix('v1')->group(function () {
     });
 });
 
-Route::prefix('v1/stock')->middleware(['auth:api', 'app.session'])->group(function () {
+Route::prefix('v1/stock')->middleware(['auth:api', 'company', 'app.session'])->group(function () {
     // Entering stock values: heads, or users with the "can act as head"
     // permission (EnsureCanActAsHead).
     Route::middleware('act.as.head')->group(function () {

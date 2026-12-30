@@ -12,6 +12,8 @@ use Laravel\Passport\HasApiTokens;
 class Admin extends Authenticatable
 {
     use HasApiTokens;
+    use Concerns\AssignsCompany;
+    use Concerns\KnowsCompanyStatus;
 
     protected $table = 'admins';
 

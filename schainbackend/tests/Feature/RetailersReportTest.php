@@ -105,7 +105,7 @@ class RetailersReportTest extends TestCase
     {
         $this->signInAs($this->head);
         // The app's Customers lists only the head's mapped customers (2026-12-23).
-        DB::table('head_employee_mappings')->insert(['head_id' => $this->head->user_id, 'employee_id' => UserDetail::where('user_name', 'rt_customer')->value('user_id')]);
+        DB::table('head_employee_mappings')->insert(['company_id' => self::COMPANY, 'head_id' => $this->head->user_id, 'employee_id' => UserDetail::where('user_name', 'rt_customer')->value('user_id')]);
 
         $data = $this->getJson('/api/v1/stock/reports/customers', $this->withSpecialPassword())->assertOk()->json('data');
 

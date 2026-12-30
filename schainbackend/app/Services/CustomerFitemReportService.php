@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\DB;
+use App\Support\CompanyDb;
 
 /**
  * The company group's Customer FITEM page (agreed 2026-12-10): the legacy
@@ -128,10 +128,10 @@ class CustomerFitemReportService
     private function people(): array
     {
         // user_details.role_id is a varchar and roles.id a bigint: compare as text.
-        $adminRoles = DB::table('roles')->whereRaw('upper(role) = ?', ['ADMIN'])->pluck('id')
+        $adminRoles = CompanyDb::table('roles')->whereRaw('upper(role) = ?', ['ADMIN'])->pluck('id')
             ->map(fn ($id) => (string) $id)->all();
 
-        return DB::table('user_details')
+        return CompanyDb::table('user_details')
             ->where(fn ($q) => $q->where('is_customerfitem_cal_enabled', true)->orWhere('is_customerfitem_cal_in_enabled', true))
             ->where(fn ($q) => $q->where('is_delete', false)->orWhereNull('is_delete'))
             ->when($adminRoles !== [], fn ($q) => $q->where(fn ($w) => $w->whereNotIn('role_id', $adminRoles)->orWhereNull('role_id')))
