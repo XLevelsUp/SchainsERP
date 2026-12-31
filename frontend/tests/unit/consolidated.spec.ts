@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ConsolidatedReportPrint from '@/components/reports/ConsolidatedReportPrint.vue'
 import ConsolidatedReportView from '@/views/ConsolidatedReportView.vue'
+import DataTable from '@/components/ui/DataTable.vue'
 import {
   chronological,
   CONSOLIDATED_COLUMNS,
@@ -87,6 +88,18 @@ it('exports the dates, Out, In and the totals, for the shown columns', () => {
   ])
 })
 
+it('heads the figure columns with one short name each, and keeps them narrow', () => {
+  const narrow = CONSOLIDATED_COLUMNS.filter((c) => c.narrow)
+  expect(narrow.map((c) => c.label)).toEqual(['Grams', 'Touch', 'Wastage', 'Purity', 'Opening Balance', 'Closing Balance'])
+  expect(CONSOLIDATED_COLUMNS.some((c) => c.label.includes('/'))).toBe(false)
+  const table = mount(DataTable, { props: { columns: CONSOLIDATED_COLUMNS as never, rows: [] } })
+  const heads = table.findAll('th')
+  for (const [i, column] of CONSOLIDATED_COLUMNS.entries()) {
+    expect(heads[i]!.element.style.width).toBe(column.narrow ?? '')
+    expect(heads[i]!.classes().includes('whitespace-nowrap')).toBe(!column.narrow)
+  }
+})
+
 describe('the documents', () => {
   const out = row({ stock_id: 9, source: 'stock', added_at: '2026-06-01T10:00:00', item_name: 'GOLD', item_remarks: null })
   const print = (kind: 'nihaa' | 'customer' | 'screen') =>
@@ -108,6 +121,7 @@ describe('the documents', () => {
   it('Customer Report: OUT fills the left, IN the right, under their own headings', () => {
     const doc = print('customer')
     expect(doc.findAll('th')).toHaveLength(18)
+    expect(doc.findAll('th').slice(3, 7).map((th) => th.text())).toEqual(['Grams', 'Touch', 'Wastage', 'Purity'])
     const [inLine, outLine] = doc.findAll('tbody tr').map((tr) => tr.findAll('td').map((td) => td.text()))
     expect(inLine!.slice(0, 8).join('')).toBe('')
     expect(inLine!.slice(8, 14)).toEqual(['0', '-250.01', '30-May-2026 04:37 PM', 'METAL (1ST INVEST 29/05/26)', '', '250.26'])

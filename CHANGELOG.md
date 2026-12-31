@@ -11,6 +11,7 @@ Notable changes to SchainsERP, newest first. Versions follow [Semantic Versionin
   - The company name is changed in the master console, not in System Settings
   - The app's company pages accept only the own company's admin's special password
   - Consolidated Reports' "Nihaa Customer Report" is named after the signed-in company
+  - Consolidated Reports: narrower figure columns, headed Grams, Touch, Wastage and Purity
 - **Fixed**
   - The company name shows in the menu and on prints instead of "Company"
   - A menu group no longer closes when the company name loads

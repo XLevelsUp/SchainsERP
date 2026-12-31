@@ -48,10 +48,10 @@ const SIDE: { key: keyof ConsolidatedListRow; label: string }[] = [
   { key: 'added_at', label: 'Added At' },
   { key: 'item_name', label: 'Item Name' },
   { key: 'no_of_pcs', label: 'Pcs' },
-  { key: 'grams', label: 'Grams/ Category' },
-  { key: 'touch', label: 'Touch/ Source' },
-  { key: 'waste_value', label: 'Wastage/ Cash' },
-  { key: 'purity', label: 'Purity/ Type' },
+  { key: 'grams', label: 'Grams' },
+  { key: 'touch', label: 'Touch' },
+  { key: 'waste_value', label: 'Wastage' },
+  { key: 'purity', label: 'Purity' },
   { key: 'remarks', label: 'Remarks' },
 ]
 const CUSTOMER_HEADINGS = [...SIDE.map((c) => c.label), 'Opening Balance', 'Closing Balance', ...SIDE.map((c) => c.label)]

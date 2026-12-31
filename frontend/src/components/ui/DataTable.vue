@@ -39,6 +39,21 @@ const props = withDefaults(
 
 const pageCompact = useIsCompact()
 const dense = (): boolean => pageCompact && props.size === 'compact'
+
+/** A `narrow` column (types/table.ts) replaces the size's side padding with its own. */
+function headClass(narrow: boolean): string {
+  if (narrow) return `px-1.5 ${dense() ? 'py-1.5' : 'py-2.5'}`
+  if (props.size === 'sm') return 'px-2.5 py-2'
+  if (dense()) return 'px-2 py-1.5 whitespace-nowrap'
+  return props.size === 'compact' ? 'px-3 py-2.5 whitespace-nowrap' : 'px-4 py-3'
+}
+
+function cellClass(narrow: boolean): string {
+  if (narrow) return `px-1.5 whitespace-nowrap text-[13px] ${dense() ? 'py-1' : 'py-2'}`
+  if (props.size === 'sm') return 'px-2.5 py-1.5 text-[13px]'
+  if (dense()) return 'px-2 py-1 text-[13px]'
+  return props.size === 'compact' ? 'px-3 py-2 text-[13px]' : 'px-4 py-3 text-sm'
+}
 </script>
 
 <template>
@@ -57,10 +72,12 @@ const dense = (): boolean => pageCompact && props.size === 'compact'
             v-for="column in columns"
             :key="String(column.key)"
             scope="col"
-            class="bg-slate-50 text-xs font-semibold tracking-wide text-slate-500 uppercase"
+            class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase"
+            :style="column.narrow ? { width: column.narrow } : undefined"
             :class="[
+              column.narrow ? '' : 'tracking-wide',
               column.align === 'right' ? 'text-right' : 'text-left',
-              size === 'sm' ? 'px-2.5 py-2' : dense() ? 'px-2 py-1.5 whitespace-nowrap' : size === 'compact' ? 'px-3 py-2.5 whitespace-nowrap' : 'px-4 py-3',
+              headClass(Boolean(column.narrow)),
               maxHeight ? 'sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--color-slate-200)]' : '',
             ]"
           >
@@ -86,7 +103,7 @@ const dense = (): boolean => pageCompact && props.size === 'compact'
             class="text-slate-700"
             :class="[
               column.align === 'right' ? 'text-right' : '',
-              size === 'sm' ? 'px-2.5 py-1.5 text-[13px]' : dense() ? 'px-2 py-1 text-[13px]' : size === 'compact' ? 'px-3 py-2 text-[13px]' : 'px-4 py-3 text-sm',
+              cellClass(Boolean(column.narrow)),
             ]"
           >
             <slot :name="String(column.key)" :row="row" :value="row[column.key]">

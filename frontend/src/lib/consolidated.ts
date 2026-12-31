@@ -13,7 +13,8 @@ import type { ConsolidatedQuery, ConsolidatedResult, ConsolidatedRow, Consolidat
 |  - Print / Export: the Out and In tables on screen, with their totals.
 | All four cover every entry matching the filters, not only the loaded
 | ones. The PDFs come from the browser's print dialog ("Save as PDF").
-| Gold entries only (agreed): the headings keep the legacy wording.
+| Gold entries only (agreed), so the headings are Grams / Touch / Wastage /
+| Purity, without the legacy "/Category", "/Source"... (2026-12-31).
 |--------------------------------------------------------------------------
 */
 
@@ -24,6 +25,9 @@ export type ConsolidatedListRow = ConsolidatedRow & { sno: number; print: null }
 
 export const CONSOLIDATED_TABLE_KEY = 'consolidated'
 
+// Fits 9999.999, the largest figure expected in an entry, and its minus sign.
+const FIGURE_WIDTH = '4rem'
+
 // Column keys are saved in users' column setups: never rename one.
 export const CONSOLIDATED_COLUMNS: DataTableColumn<ConsolidatedListRow>[] = [
   { key: 'print', label: 'Print', pinned: 'start' },
@@ -33,12 +37,12 @@ export const CONSOLIDATED_COLUMNS: DataTableColumn<ConsolidatedListRow>[] = [
   { key: 'item_name', label: 'Item Name' },
   { key: 'given_to_name', label: 'Given To' },
   { key: 'no_of_pcs', label: 'Pcs', align: 'right' },
-  { key: 'grams', label: 'Grams/Category', align: 'right' },
-  { key: 'touch', label: 'Touch/Source', align: 'right' },
-  { key: 'waste_value', label: 'Wastage/Cash', align: 'right' },
-  { key: 'purity', label: 'Purity/Type', align: 'right' },
-  { key: 'ob_purity', label: 'Opening Balance', align: 'right' },
-  { key: 'cb_purity', label: 'Closing Balance', align: 'right' },
+  { key: 'grams', label: 'Grams', align: 'right', narrow: FIGURE_WIDTH },
+  { key: 'touch', label: 'Touch', align: 'right', narrow: FIGURE_WIDTH },
+  { key: 'waste_value', label: 'Wastage', align: 'right', narrow: FIGURE_WIDTH },
+  { key: 'purity', label: 'Purity', align: 'right', narrow: FIGURE_WIDTH },
+  { key: 'ob_purity', label: 'Opening Balance', align: 'right', narrow: FIGURE_WIDTH },
+  { key: 'cb_purity', label: 'Closing Balance', align: 'right', narrow: FIGURE_WIDTH },
   { key: 'remarks', label: 'Remarks' },
   { key: 'added_at', label: 'Added At' },
 ]
